@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>noya</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ground: #f2f4ed;
+      --forest: #102920;
+      --field: #19372c;
+      --cover-ink: #f1f4e8;
+      --mint: #bde7c9;
+      --grid: #a6ccae26;
+      --sprite: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2232%22%20viewBox%3D%220%200%20160%2032%22%20shape-rendering%3D%22crispEdges%22%3E%3Cg%20transform%3D%22translate(0%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V15H19V16H14V15H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V15H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(32%200)%22%3E%3Cg%20transform%3D%22translate(32%200)%20scale(-1%201)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM18%2025H22V27H24V29H17V27H18Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H21V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M3%2016H6V18H9V16H13V14H23V17H25V23H23V26H20V28H10V27H7V25H5V22H3Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M4%2018H6V20H9V18H13V16H22V18H24V23H22V25H20V26H10V25H7V23H6V21H4Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M7%2024H11V25H20V24H23V23H24V24H22V25H20V26H10V25H7Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M9%2019H17V20H19V23H16V24H11V23H9Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M10%2019H15V20H11V21H10Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M15%204H23V5H25V7H27V11H29V13H31V16H29V18H25V20H15V18H13V15H12V9H13V6H15Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M15%206H23V7H25V9H26V13H25V16H23V18H15V16H14V9H15Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M15%206H22V7H24V8H16V9H14V8H15Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M26%2012H28V13H30V15H28V16H25V14H26Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2215%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(64%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM18%2025H22V27H24V29H17V27H18Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H21V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M3%2016H6V18H9V16H13V14H23V17H25V23H23V26H20V28H10V27H7V25H5V22H3Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M4%2018H6V20H9V18H13V16H22V18H24V23H22V25H20V26H10V25H7V23H6V21H4Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M7%2024H11V25H20V24H23V23H24V24H22V25H20V26H10V25H7Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M9%2019H17V20H19V23H16V24H11V23H9Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M10%2019H15V20H11V21H10Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M15%204H23V5H25V7H27V11H29V13H31V16H29V18H25V20H15V18H13V15H12V9H13V6H15Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M15%206H23V7H25V9H26V13H25V16H23V18H15V16H14V9H15Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M15%206H22V7H24V8H16V9H14V8H15Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M26%2012H28V13H30V15H28V16H25V14H26Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2215%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(96%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V15H19V16H14V15H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V15H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(128%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V16H19V18H14V16H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V16H19V17H14V16H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2215%22%20width%3D%223%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      padding: 28px;
+      background: var(--ground);
+      color: var(--cover-ink);
+      font: 400 1rem/1.55 system-ui, sans-serif;
+    }
+
+    .cover {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+      width: min(100%, 1060px);
+      min-height: 470px;
+      overflow: hidden;
+      border: 1px solid #18382a;
+      border-radius: 23px;
+      background: var(--forest);
+      box-shadow: 0 16px 44px #1c302819;
+    }
+
+    .identity {
+      z-index: 1;
+      display: grid;
+      align-content: center;
+      justify-items: start;
+      gap: 24px;
+      min-width: 0;
+      padding: clamp(34px, 7vw, 82px);
+    }
+
+    h1 {
+      margin: 0;
+      font: 400 clamp(5rem, 12vw, 9rem)/.85 Georgia, "Times New Roman", serif;
+      letter-spacing: -.073em;
+    }
+
+    .identity a {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      color: var(--mint);
+      font-size: .9rem;
+      font-weight: 620;
+      text-decoration: none;
+      text-underline-offset: 5px;
+    }
+
+    .identity a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+
+    .field {
+      --duck-size: clamp(87px, 13.4vw, 140px);
+      --pet-x: 55%;
+      position: relative;
+      isolation: isolate;
+      min-height: 300px;
+      overflow: hidden;
+      background: var(--field);
+    }
+
+    .field::before {
+      position: absolute;
+      z-index: -2;
+      inset: 0;
+      content: "";
+      background: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-position: center center;
+      background-size: 24px 24px;
+      mask-image: linear-gradient(90deg, transparent, #000 33%, #000 86%, #0008);
+    }
+
+    .field::after {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      background: linear-gradient(90deg, var(--forest), transparent 21%), linear-gradient(0deg, #132c235e, transparent 32%);
+      pointer-events: none;
+    }
+
+    .chart {
+      position: absolute;
+      z-index: -1;
+      top: 48%;
+      left: 55%;
+      width: min(77%, 380px);
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      border: 1px solid #85b19658;
+      border-radius: 50%;
+    }
+
+    .chart::before, .chart::after {
+      position: absolute;
+      content: "";
+      border: 1px solid #85b19646;
+      border-radius: 50%;
+    }
+
+    .chart::before { inset: 13%; }
+    .chart::after { inset: 28%; }
+
+    .chart-dot {
+      position: absolute;
+      top: 23%;
+      right: 15%;
+      width: 6px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--mint);
+      opacity: .75;
+    }
+
+    .floor {
+      position: absolute;
+      top: calc(61% + var(--duck-size) * .44);
+      left: var(--pet-x);
+      width: calc(var(--duck-size) * 1.35);
+      height: 1px;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, transparent, #86ad917d 20%, #86ad917d 80%, transparent);
+    }
+
+    .pet {
+      position: absolute;
+      z-index: 2;
+      top: 61%;
+      left: var(--pet-x);
+      width: var(--duck-size);
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .sprite {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--sprite) var(--frame, 0%) 0 / 500% 100% no-repeat;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    .pet[data-frame="west"] .sprite { --frame: 25%; }
+    .pet[data-frame="east"] .sprite { --frame: 50%; }
+    .pet[data-frame="blink"] .sprite { --frame: 75%; }
+    .pet[data-frame="happy"] .sprite { --frame: 100%; }
+
+    .pet.is-walking .sprite {
+      animation: duck-step .32s ease-in-out infinite alternate;
+    }
+
+    @keyframes duck-step {
+      from { transform: translateY(0); }
+      to { transform: translateY(-3px); }
+    }
+
+    .reticle {
+      position: absolute;
+      z-index: 1;
+      width: 17px;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      color: #c4e7cc;
+      opacity: 0;
+      transition: opacity .18s ease;
+      pointer-events: none;
+    }
+
+    .reticle::before, .reticle::after { position: absolute; inset: 50% auto auto 50%; content: ""; background: currentColor; transform: translate(-50%, -50%); }
+    .reticle::before { width: 17px; height: 1px; }
+    .reticle::after { width: 1px; height: 17px; }
+    .field.has-pointer .reticle { opacity: .65; }
+
+    .speck {
+      position: absolute;
+      z-index: 3;
+      width: 4px;
+      height: 4px;
+      background: var(--mint);
+      pointer-events: none;
+    }
+
+    .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    @media (max-width: 690px) {
+      body { padding: 18px; }
+      .cover { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 18px; }
+      .identity { gap: 13px; padding: 33px 28px 14px; }
+      .field { min-height: 255px; }
+      .field::before { mask-image: linear-gradient(0deg, #0008, #000 19%, #000 80%, transparent); }
+      .field::after { background: linear-gradient(var(--forest), transparent 24%); }
+      .chart { width: min(68%, 290px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reticle { display: none; transition: none; }
+      .pet.is-walking .sprite { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="cover">
+    <div class="identity">
+      <h1>noya</h1>
+      <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="field" id="field">
+      <div class="chart" aria-hidden="true"><span class="chart-dot"></span></div>
+      <span class="floor" aria-hidden="true"></span>
+      <span class="reticle" id="reticle" aria-hidden="true"></span>
+      <button class="pet" type="button" id="pet" data-frame="idle" aria-label="Pet the duck">
+        <span class="sprite" id="sprite" aria-hidden="true"></span>
+      </button>
+      <span class="status" id="pet-status" role="status"></span>
+    </div>
+  </main>
+
+  <script>
+    {
+      const field = document.getElementById("field");
+      const reticle = document.getElementById("reticle");
+      const pet = document.getElementById("pet");
+      const sprite = document.getElementById("sprite");
+      const status = document.getElementById("pet-status");
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      const directions = [[-28, -20], [-18, -36], [4, -43], [22, -33], [33, -15]];
+      let gaze = "idle";
+      let hop;
+      let happy = false;
+      let restingTimer;
+      let walkingFrame;
+      let duckX = .55;
+      let walking = false;
+
+      const canWander = () => !document.hidden &&
+        !reducedMotion.matches &&
+        !field.classList.contains("has-pointer") &&
+        !pet.matches(":focus-visible") &&
+        hop?.playState !== "running";
+
+      function stopWander() {
+        clearTimeout(restingTimer);
+        cancelAnimationFrame(walkingFrame);
+        if (walking) {
+          walking = false;
+          pet.classList.remove("is-walking");
+          pet.dataset.frame = gaze;
+        }
+      }
+
+      function scheduleWander(delay = 2800 + Math.random() * 3000) {
+        clearTimeout(restingTimer);
+        if (canWander()) restingTimer = setTimeout(wander, delay);
+      }
+
+      function wander() {
+        if (!canWander()) return;
+        const area = field.getBoundingClientRect();
+        if (!area.width) { scheduleWander(); return; }
+        const halfWidth = pet.getBoundingClientRect().width * .72 + 10;
+        const edge = Math.min(.49, Math.max(.22, halfWidth / area.width));
+        const minX = edge;
+        const maxX = 1 - edge;
+        const target = duckX > .5
+          ? minX + Math.random() * (maxX - minX) * .27
+          : maxX - Math.random() * (maxX - minX) * .27;
+        const start = duckX;
+        const distance = Math.abs(target - start) * area.width;
+        if (distance < 9) { scheduleWander(); return; }
+        const duration = Math.max(700, Math.min(2400, distance * 12));
+        const started = performance.now();
+        walking = true;
+        pet.classList.add("is-walking");
+        pet.dataset.frame = target < start ? "west" : "east";
+        function step(now) {
+          if (!canWander()) { stopWander(); return; }
+          const t = Math.min(1, (now - started) / duration);
+          const smooth = t * t * (3 - 2 * t);
+          duckX = start + (target - start) * smooth;
+          field.style.setProperty("--pet-x", (duckX * 100) + "%");
+          if (t < 1) walkingFrame = requestAnimationFrame(step);
+          else {
+            walking = false;
+            pet.classList.remove("is-walking");
+            pet.dataset.frame = "idle";
+            scheduleWander();
+          }
+        }
+        walkingFrame = requestAnimationFrame(step);
+      }
+
+      function refreshWander() {
+        stopWander();
+        if (reducedMotion.matches) {
+          duckX = .55;
+          field.style.setProperty("--pet-x", "55%");
+          pet.dataset.frame = happy ? "happy" : "idle";
+        } else scheduleWander(1400);
+      }
+
+      document.addEventListener("visibilitychange", refreshWander);
+      reducedMotion.addEventListener("change", refreshWander);
+      window.addEventListener("resize", () => {
+        stopWander();
+        const width = field.getBoundingClientRect().width;
+        if (width > 0) {
+          const edge = Math.min(.49, (pet.getBoundingClientRect().width * .72 + 10) / width);
+          duckX = Math.min(1 - edge, Math.max(edge, duckX));
+          field.style.setProperty("--pet-x", (duckX * 100) + "%");
+        }
+        scheduleWander();
+      });
+      pet.addEventListener("focus", () => {
+        if (pet.matches(":focus-visible")) stopWander();
+      });
+      pet.addEventListener("blur", () => scheduleWander());
+
+      field.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse" || reducedMotion.matches) return;
+        stopWander();
+        const area = field.getBoundingClientRect();
+        const duck = pet.getBoundingClientRect();
+        const direction = event.clientX - duck.left - duck.width / 2;
+        gaze = direction < -18 ? "west" : direction > 18 ? "east" : "idle";
+        if (hop?.playState !== "running") pet.dataset.frame = gaze;
+        reticle.style.left = (event.clientX - area.left) + "px";
+        reticle.style.top = (event.clientY - area.top) + "px";
+        field.classList.add("has-pointer");
+      });
+
+      field.addEventListener("pointerleave", () => {
+        gaze = "idle";
+        if (hop?.playState !== "running") pet.dataset.frame = gaze;
+        field.classList.remove("has-pointer");
+        scheduleWander(1800);
+      });
+
+      setInterval(() => {
+        if (document.hidden || reducedMotion.matches || walking || field.classList.contains("has-pointer") || hop?.playState === "running") return;
+        pet.dataset.frame = "blink";
+        setTimeout(() => {
+          if (pet.dataset.frame === "blink") pet.dataset.frame = gaze;
+        }, 140);
+      }, 6800);
+
+      pet.addEventListener("click", () => {
+        if (hop?.playState === "running") return;
+        stopWander();
+        if (reducedMotion.matches) {
+          happy = !happy;
+          pet.dataset.frame = happy ? "happy" : "idle";
+          status.textContent = happy ? "The duck perks up." : "The duck settles down.";
+          return;
+        }
+
+        pet.dataset.frame = "happy";
+        status.textContent = "The duck perks up.";
+        hop = sprite.animate([{ transform: "translateY(0)" }, { transform: "translateY(-6px)", offset: .38 }, { transform: "translateY(0)" }], { duration: 390, easing: "ease-out" });
+        const settle = () => { pet.dataset.frame = gaze; scheduleWander(); };
+        hop.finished.then(settle, settle);
+        const area = field.getBoundingClientRect();
+        const duck = pet.getBoundingClientRect();
+
+        for (const [dx, dy] of directions) {
+          const speck = document.createElement("span");
+          speck.className = "speck";
+          speck.setAttribute("aria-hidden", "true");
+          speck.style.left = (duck.left - area.left + duck.width * .5) + "px";
+          speck.style.top = (duck.top - area.top + duck.height * .23) + "px";
+          field.append(speck);
+          const flight = speck.animate([{ transform: "translate(0, 0) rotate(45deg)", opacity: .9 }, { transform: "translate(" + dx + "px, " + dy + "px) rotate(45deg)", opacity: 0 }], { duration: 470, easing: "ease-out" });
+          flight.finished.then(() => speck.remove(), () => speck.remove());
+        }
+      });
+
+      scheduleWander(2100);
+    }
+  </script>
+</body>
+</html>
