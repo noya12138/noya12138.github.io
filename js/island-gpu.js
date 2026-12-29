@@ -1,3 +1,4 @@
+import {createPeople} from "./island-people-render.js?v=residents-1";
 import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=growth-1";
 import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
@@ -9,7 +10,7 @@ import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuf
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh} from "./island-world.js?v=growth-1";
+import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=residents-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -102,11 +103,11 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   for(let index=0;index<letters.length;index++){
     const grid=letters[index],b=buildingZones[index],cx=(b.x1+b.x2)/2,z=(b.z1+b.z2)/2,group=tag(new THREE.Group(),{kind:"building",index});scene.add(group);
     const wall=brickFinish(material([0xe3d6b1,0xcbd9c0,0xe6c18e,0xd9d5c7][index],{map:plasterMicro.map,normalMap:plasterMicro.normalMap,normalScale:new THREE.Vector2(.34,.34)}),index+1),roof=material(0xb7b19d,{map:plasterMicro.map,normalMap:plasterMicro.normalMap}),frame=material(0xb7b5a1),glass=material(0x486c76,{roughness:.16,metalness:.22,emissive:0xffb862,emissiveIntensity:0}),door=material(0x59766d,{normalMap:barkMicro.normalMap,normalScale:new THREE.Vector2(.20,.20)}),plinth=material(0x798779,{map:stoneMicro.map,normalMap:stoneMicro.normalMap}),trim=material(0xebe3cb),metal=material(0x647979,{metalness:.45,roughness:.46}),brass=material(0xcaa75d,{metalness:.55,roughness:.4}),grime=material(0x9a9c8b);
-    const occupied=(r,c)=>r>=0&&r<grid.length&&c>=0&&c<5&&grid[r][c]==="1";
+    const doorLeaves=[],interior=material(0x43504a);const hasDoor=(r,c)=>r===grid.length-1&&(c+index)%4===0&&grid[r][c]==="1";const occupied=(r,c)=>r>=0&&r<grid.length&&c>=0&&c<5&&grid[r][c]==="1";
     box(group,plinth,cx,.045,z,2.62,.09,1.23);for(let j=0;j<10;j++)box(group,trim,cx-1.19+j*.265,.086,z+.60,.249,.028,.095);
     for(let r=0;r<grid.length;r++){
       for(let c=0;c<5;){
-        if(!occupied(r,c)){c++;continue;}let end=c+1;while(end<5&&occupied(r,end))end++;
+        if(!occupied(r,c)){c++;continue;}if(hasDoor(r,c)){const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09;box(group,wall,x,y,z-.065,bw,bh,.91);box(group,wall,x-bw*.375,y,z+.474,bw*.25,bh,.13);box(group,wall,x+bw*.375,y,z+.474,bw*.25,bh,.13);box(group,wall,x,.572,z+.474,bw*.50,.116,.13);box(group,interior,x,.29,z+.392,.225,.40,.014);c++;continue;}let end=c+1;while(end<5&&occupied(r,end)&&!hasDoor(r,end))end++;
         const x=startX+index*(5*bw+gap)+(c+end)*bw/2,y=(grid.length-r-.5)*bh+.09;
         box(group,wall,x,y,z,(end-c)*bw,bh,1.04);
         c=end;
@@ -120,10 +121,10 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
           if(!occupied(r,c+1)){box(group,metal,x+bw*.48,y+bh*.5-.28,z+.563,.025,.53,.027);box(group,metal,x+bw*.48,y+bh*.5-.55,z+.585,.03,.04,.06);}
         }
         if(r===grid.length-1&&((c+index)%4===0)){
-          box(group,trim,x,.32,z+.533,.32,.43,.048);box(group,frame,x,.31,z+.56,.27,.39,.026);box(group,door,x,.30,z+.581,.21,.345,.021);
+          for(const side of [-1,1]){box(group,trim,x+side*.144,.31,z+.533,.038,.43,.048);box(group,frame,x+side*.114,.30,z+.560,.018,.39,.026);}box(group,trim,x,.525,z+.533,.32,.038,.048);box(group,frame,x,.490,z+.560,.25,.035,.026);const doorLeaf=new THREE.Group();doorLeaf.position.set(x-.105,.30,z+.581);group.add(doorLeaf);box(doorLeaf,door,.105,0,0,.21,.345,.021);doorLeaves.push({c,leaf:doorLeaf,angle:0,last:null});
           box(group,trim,x,.515,z+.575,.32,.032,.051);box(group,plinth,x,.091,z+.60,.34,.075,.18);box(group,plinth,x,.047,z+.69,.38,.04,.15);
-          for(let j=0;j<3;j++)box(group,frame,x-.068+j*.067,.30,z+.594,.008,.315,.008);
-          box(group,brass,x+.072,.30,z+.603,.022,.025,.027);
+          for(let j=0;j<3;j++)box(doorLeaf,frame,.037+j*.067,0,.013,.008,.315,.008);
+          box(doorLeaf,brass,.177,0,.022,.022,.025,.027);
         }else if((r+c)%2===1){
           const ww=.275+random01(index*79+r*7+c)*.035,hh=.20+random01(index*111+r*11+c)*.038;
           box(group,trim,x,y,z+.53,ww+.035,hh+.045,.055);box(group,frame,x,y,z+.561,ww,hh,.026);box(group,glass,x,y,z+.579,ww-.047,hh-.037,.014);
@@ -142,8 +143,9 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const crackPoints=[];for(let r=0;r<grid.length;r++)for(let c=0;c<5;c++){if(!occupied(r,c)||random01(index*217+r*17+c*7)>.58)continue;const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09,seed=index*117+r*17+c,xx=x+(random01(seed+111)-.5)*bw*.42,zz=z+.524;const points=[[xx,y+bh*.41,zz],[xx+bw*.13,y+bh*.12,zz],[xx-bw*.12,y-bh*.05,zz],[xx+bw*.05,y-bh*.40,zz]];for(let k=0;k<points.length-1;k++)crackPoints.push(...points[k],...points[k+1]);}
     const crackGeo=new THREE.BufferGeometry();crackGeo.setAttribute("position",new THREE.Float32BufferAttribute(crackPoints,3));crackGeo.setDrawRange(0,0);const cracks=new THREE.LineSegments(crackGeo,new THREE.LineBasicMaterial({color:0x5e5147,transparent:true,opacity:.72,depthWrite:false}));cracks.visible=false;group.add(cracks);
     const eaves=[];for(let c=0;c<5;c++){const r=grid.findIndex(row=>row[c]==="1");if(r>=0)eaves.push({x:startX+index*(5*bw+gap)+(c+.5)*bw,y:(grid.length-r)*bh+.12,z:z+.615});}
-    buildings.push({group,cx,z,eaves,drips:createRoofDrips(),wall,roof,glass,metal,metalBase:metal.color.clone(),crackGeo,cracks,segments:crackPoints.length/6,wallBase:wall.color.clone(),transformKey:null});
+    buildings.push({group,cx,z,eaves,doorLeaves,drips:createRoofDrips(),wall,roof,glass,metal,metalBase:metal.color.clone(),crackGeo,cracks,segments:crackPoints.length/6,wallBase:wall.color.clone(),transformKey:null});
   }
+  const people=createPeople(scene,islandResidents);people.models.forEach((p,index)=>tag(p.root,{kind:"resident",index}));
   // Multiple branch orders and individually oriented instanced needles/leaves:
   // the two species retain distinct silhouettes even after seasonal transitions.
   const trees=[],leafGeo=leafShape(),sprigGeo=needleSprig(71);
@@ -382,7 +384,9 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);lastGrass=t;}
     turfSide.color.set(p.rim);
-    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*1.6));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);b.glass.emissiveIntensity=s.light*(.35+night*1.6);}
+    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*1.6));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);const occupants=v.residents?.filter(person=>person.building===i)||[],home=occupants.filter(person=>person.mode==="home"||person.mode==="sheltering").length;
+      b.glass.emissiveIntensity=s.light*(.35+night*1.6)*(occupants.length?.16+.84*home/occupants.length:1);
+      for(const door of b.doorLeaves){const person=occupants.find(person=>person.door===door.c),distance=person?.distance??10,open=person?.visible&&distance<.55?smooth(1-distance/.55):0;const dt=door.last===null?0:clamp(t-door.last,0,.25);door.last=t;door.angle=reducedMotion()?open*1.43:door.angle+(open*1.43-door.angle)*(1-Math.exp(-dt/.09));door.leaf.rotation.y=-door.angle;}}
     for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),stress=v.shakeStress[i],vital=v.treeVital[i],grown=crownAppearance(v.treeBiomass?.[i],p,vital,stress,i===0);
       const airCell=cellAt(x,z),wx=airCell?.windX??at.windX??0,wz=airCell?.windZ??at.windZ??0,strength=clamp(.48*w.wind*(1-(airCell?.shelter??0)*.45)+.52*(airCell?.wind??Math.hypot(wx,wz)/5.8)+.30*local.wind,0,1);
       const flex=clamp((.76+.24*grown.fill)*grown.width,.70,1.15),scale=[grown.width,grown.height,grown.width];
@@ -402,6 +406,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     puddleMeshes.forEach((m,i)=>{const [x,z,rx,rz]=puddles[i],c=cellAt(x,z),amount=clamp((c?.water||0)*.88+(c?.ice||0)*.67+Math.max(0,(c?.moisture||0)-.58)*.80,0,1);m.visible=amount>.025;const size=.27+.73*Math.sqrt(amount);m.scale.set(rx*size,rz*size,1);m.position.y=terrainHeight([x,z])+Math.min(.10,(c?.surfaceDepth||0))+.013;});
     const bed=terrainHeight(v.duckPos),swim=v.iceCover>.58||eco.pondLiquid<.01?0:clamp((level-bed)/.17,0,1)*(1-smooth(v.iceCover/.58));const hop=(t-v.hop)/.55,jump=hop>=0&&hop<1?Math.sin(hop*Math.PI)*.48:0,walk=v.walking&&!reducedMotion(),stride=walk?Math.sin(t*12):0;
     duck.position.set(v.duckPos[0],bed*(1-swim)+level*swim+jump-swim*.15,v.duckPos[1]);duck.rotation.y=-v.duckYaw;duckBody.position.y=Math.abs(stride)*.025;duckBody.rotation.z=walk?stride*.027:0;head.rotation.z=t<v.peckUntil&&!reducedMotion()?-Math.abs(Math.sin(t*10))*.27:0;tail.rotation.y=Math.sin(t*3)*.08;wings.forEach((g,i)=>g.rotation.x=(i?1:-1)*stride*.09);feet.forEach((f,i)=>{f.visible=swim<.45;f.position.x=(i?1:-1)*stride*.12;f.position.y=Math.max(0,(i?1:-1)*stride)*.07;});eyes.forEach(e=>e.scale.y=t%5.9>5.74?.010:.064);plumage.color.set(0xf4d36a).lerp(scratch.set(0xad9057),v.duckWet*.28);wingMat.roughness=.76-v.duckWet*.20;plumage.roughness=.73-v.duckWet*.17;
+    const visiblePeople=people.update(v,terrainHeight,buildings,reducedMotion());canvas.dataset.residentsVisible=String(visiblePeople);canvas.dataset.residentStates=(v.residents||[]).map(r=>r.mode).join(",");
     syncItems(v);const inspected=v.worldItems.find(o=>o.id===hoverId);hoverRing.visible=!!inspected;if(inspected)hoverRing.position.set(inspected.p[0],terrainHeight(inspected.p)+.068,inspected.p[1]);
     aimGuide.visible=!!aim;
     if(aim){const {p,kind,strength}=aim,r=["rain","wind","heat","cold","shade"].includes(kind)?1.65+.65*strength:kind==="nutrient"?.55:Math.max(.22,(Math.round(1+strength*3)-1)*.19);
@@ -420,7 +425,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   // Absolute azimuth: 0° faces the long building frontage from +Z.
   // Fit the full allowed range once, not the current angle. The same orthographic
   // projection is used throughout a drag, so rotation never zooms the world.
-  const framePoints=[];
+  const framePoints=[];for(const e of islandResidents.exits){framePoints.push(new THREE.Vector3(e.x+e.dir*.75,.57,e.z-.30),new THREE.Vector3(e.x+e.dir*.75,.57,e.z+.30));}
   for(const [x,z] of outline)for(const y of [-1.45,.32])for(const dx of [-.36,.36])for(const dz of [-.36,.36])framePoints.push(new THREE.Vector3(x+dx,y,z+dz));
   scene.updateMatrixWorld(true);
   for(const obj of pickable){if(!["building","tree"].includes(obj.userData.hit?.kind))continue;const b=new THREE.Box3().setFromObject(obj);if(b.isEmpty())continue;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])framePoints.push(new THREE.Vector3(x,y,z));}
@@ -436,7 +441,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function pick(e){
     const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return null;
     ndc.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(ndc,camera);
-    for(const intersect of ray.intersectObjects(pickable,true)){let o=intersect.object;while(o&&!o.userData.hit)o=o.parent;const hit=o?.userData.hit;if(!hit)continue;if(hit.kind==="ground"){const p=[intersect.point.x,intersect.point.z];if(onIsland(p))return {kind:"ground",p};}else return {...hit};}
+    for(const intersect of ray.intersectObjects(pickable,true)){let o=intersect.object;while(o&&!o.userData.hit)o=o.parent;const hit=o?.userData.hit;if(!hit||hit.kind==="resident"&&!o.visible)continue;if(hit.kind==="ground"){const p=[intersect.point.x,intersect.point.z];if(onIsland(p))return {kind:"ground",p};}else return {...hit};}
     return null;
   }
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});

@@ -1,0 +1,71 @@
+// Autonomous residents share the island clock and local weather. Commutes
+// are kinematic pedestrian paths; off-island work is an explicit hidden state.
+const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const smooth=x=>{x=C(x);return x*x*(3-2*x);};
+const len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+export const EXIT_Z=-.43,EXIT_LENGTH=.66,EXIT_INSET=.58;
+export function residentLayout({outline,letters,bw,gap,startX,buildingZones}){
+ const xs=[];
+ for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length];if((a[1]<=EXIT_Z&&b[1]>EXIT_Z)||(b[1]<=EXIT_Z&&a[1]>EXIT_Z))xs.push(a[0]+(b[0]-a[0])*(EXIT_Z-a[1])/(b[1]-a[1]));}
+ const exits=[{x:Math.min(...xs),dir:-1,z:EXIT_Z},{x:Math.max(...xs),dir:1,z:EXIT_Z}];
+ const plans=[];for(let i=0;i<letters.length;i++){
+  const b=buildingZones[i],z=(b.z1+b.z2)/2,grid=letters[i],row=grid.at(-1);
+  for(let c=0;c<5;c++)if(row[c]==="1"&&(c+i)%4===0){
+   const id=plans.length,x=startX+i*(5*bw+gap)+(c+.5)*bw,exit=exits[x<0?0:1],dir=exit.dir,lane=EXIT_Z+[-.13,.09,.20,-.09,.04][id%5],edge=exit.x;
+   const pts=[[x,z+.55],[x,z+.80],[x+dir*.22,lane],[edge-dir*.82,lane],[edge-dir*.48,EXIT_Z+(id%2?.08:-.08)],[edge+dir*EXIT_LENGTH,EXIT_Z+(id%2?.08:-.08)]],dist=[0];for(let k=1;k<pts.length;k++)dist.push(dist[k-1]+len(pts[k-1],pts[k]));
+   plans.push({id,building:i,door:c,home:[x,z+.55],exit:dir,pts,dist,length:dist.at(-1),height:[.345,.325,.365,.335,.352][id%5],offset:[0,.030,.016,.043,.023][id%5]});
+  }
+ }
+ return {plans,exits};
+}
+export function residentPosition(plan,distance){
+ const d=C(distance,0,plan.length);let k=1;while(k<plan.dist.length-1&&plan.dist[k]<d)k++;
+ const a=plan.pts[k-1],b=plan.pts[k],f=C((d-plan.dist[k-1])/Math.max(.001,plan.dist[k]-plan.dist[k-1]));
+ return {p:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],yaw:Math.atan2(b[0]-a[0],b[1]-a[1])};
+}
+function schedule(plan,season,day){
+ const winter=season==="winter",summer=season==="summer",variation=.009*Math.sin(day*1.7+plan.id*2.1);
+ return {depart:(winter?.285:summer?.247:.260)+plan.offset+variation,returnAt:(winter?.675:summer?.735:.706)+plan.offset*.65+variation};
+}
+export function makeResidents(plans,phase=.34,season="spring",day=0){
+ return plans.map(p=>{const s=schedule(p,season,day),away=phase>s.depart+.17&&phase<s.returnAt,home=!away;
+  return {id:p.id,distance:away?p.length:0,direction:1,yaw:residentPosition(p,0).yaw,mode:home?"home":"away",walking:false,gait:0,wet:0,warmth:.5,coat:false,umbrella:false,hat:false,scarf:false,shortSleeves:false,lantern:false,steps:0,trips:0,returns:0};});
+}
+export function checkResidents(residents,plans){
+ const modes=["home","outbound","away","inbound","sheltering","yielding"];
+ return Array.isArray(residents)&&residents.length===plans.length&&residents.every((p,i)=>p&&p.id===i&&modes.includes(p.mode)&&[p.distance,p.yaw,p.gait,p.wet,p.warmth,p.steps,p.trips,p.returns].every(Number.isFinite)&&p.distance>=0&&p.distance<=plans[i].length+1e-8&&p.wet>=0&&p.wet<=1&&p.warmth>=0&&p.warmth<=1&&[p.direction===1||p.direction===-1,p.walking,p.coat,p.umbrella,p.hat,p.scarf,p.shortSleeves,p.lantern].slice(1).every(v=>typeof v==="boolean")&&[1,-1].includes(p.direction)&&[p.steps,p.trips,p.returns].every(n=>Number.isSafeInteger(n)&&n>=0));
+}
+export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTemperature,night,localEnv,duckPos,impact=()=>{}}){
+ const previous=people.map((p,i)=>residentPosition(plans[i],p.distance).p);
+ for(let i=0;i<people.length;i++){
+  const r=people[i],p=plans[i],pos=previous[i],c=localEnv(pos)||{},s=schedule(p,season,day),rain=C(Math.max(c.rain||0,weather.rain*.55)),snow=C(Math.max(c.snowRate||0,weather.snow*.55)),wind=C(Math.max(c.wind||0,weather.wind*.45)),temp=c.temp??airTemperature;
+  const danger=weather.storm>.68&&rain>.48||wind>.90&&snow>.65,wantAway=phase>=s.depart&&phase<s.returnAt;
+  const atHome=r.distance<=1e-6,atExit=r.distance>=p.length-1e-6,outside=!atHome&&!atExit,work=wantAway&&(!danger||atExit);
+  r.walking=false;
+  if(atHome&&(!work)){r.mode=wantAway&&danger?"sheltering":"home";}
+  else if(atExit&&wantAway){r.mode="away";}
+  else{
+   const direction=work?1:-1;r.direction=direction;
+   // Late arrivals and rough ground change pace, but there is no teleport.
+   const speed=1.52*(1-.24*rain-.38*snow-.22*C(c.ice||0)-.14*C(c.water||0)-.10*wind)*(.82+.18*C(r.warmth*1.6));
+   let yieldFactor=1;
+   if(duckPos&&len(pos,duckPos)<.40&&outside)yieldFactor=.30;
+   for(let j=0;j<people.length;j++)if(j!==i&&people[j].distance>0&&people[j].distance<plans[j].length&&len(pos,previous[j])<.24&&j<i)yieldFactor=Math.min(yieldFactor,.35);
+   const old=r.distance;r.distance=C(old+dt*speed*direction*yieldFactor,0,p.length);const move=Math.abs(r.distance-old);r.walking=move>1e-6;r.gait+=move;
+   const angle=residentPosition(p,r.distance).yaw+(direction===1?0:Math.PI),delta=((angle-r.yaw+3*Math.PI)%(2*Math.PI))-Math.PI;r.yaw+=delta*(1-Math.exp(-dt*12));
+   r.mode=yieldFactor<.5?"yielding":direction===1?"outbound":"inbound";
+   if(r.distance>=p.length-1e-6){r.mode="away";r.walking=false;if(old<p.length-1e-6)r.trips++;}
+   if(r.distance<=1e-6){r.mode="home";r.walking=false;if(old>1e-6)r.returns++;}
+   const steps=Math.floor(r.gait/.19);if(steps>r.steps){r.steps=steps;impact(residentPosition(p,r.distance).p,.0017*(.65+.35*r.wet));}
+  }
+  const exposed=r.distance>1e-6&&r.distance<p.length-1e-6;
+  if(atHome||atExit){r.coat=temp<(r.coat?15:13)||rain>.36&&wind>.66||snow>.10;r.shortSleeves=temp>(r.shortSleeves?21:23)&&!r.coat&&rain<.24;r.hat=temp<(r.hat?10:8)||temp>26||snow>.18;r.scarf=temp<(r.scarf?7:5);}r.umbrella=exposed&&rain>(r.umbrella?.22:.32)&&wind<(r.umbrella?.68:.62)&&weather.storm<.65;r.lantern=exposed&&night>(r.lantern?.55:.70);
+  r.wet=C(r.wet+dt*(exposed?rain*(r.umbrella?.08:r.coat?.18:.42)-(.035+Math.max(0,temp)*.002)*r.wet:-.18*r.wet));
+  const warmGoal=C(.50+(temp-17)*.025+(r.coat?.23:0)+(r.scarf?.04:0)-r.wet*.18-wind*.09);r.warmth+=(warmGoal-r.warmth)*(1-Math.exp(-dt*.5));
+ }
+}
+export function residentViews(people,plans){
+ return people.map((r,i)=>{const p=plans[i],q=residentPosition(p,r.distance),visible=r.distance>.015&&r.distance<p.length-.015;
+  return {...r,p:q.p,height:p.height,building:p.building,door:p.door,exit:p.exit,visible,arrival:smooth(Math.min(r.distance,p.length-r.distance)/.18)};
+ });
+}
