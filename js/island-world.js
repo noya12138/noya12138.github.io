@@ -71,7 +71,10 @@ import {PLANTS,regionalWeather,initAir,advanceAtmosphere,reliefSampler,reliefMes
 const residentConfig={outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor};
 export const islandResidents=residentLayout(residentConfig);
 const legacyResidents=legacyResidentLayout(residentConfig),trailResidents=residentLayout(residentConfig,5),tenResidents=residentLayout(residentConfig,10);
-export const yPier={x:startX+2*(5*bw+gap)+.5*bw,z:(buildingZones[2].z1+buildingZones[2].z2)/2,y:.09+bh*1.5,w:.27,h:bh*3,d:.72};
+// Twin steel transfer girders carry the elevated left arm into the existing
+// right-hand core. No new vertical member in the letter's negative space.
+const yLeft=startX+2*(5*bw+gap)+.5*bw,yRight=yLeft+4*bw,yCenterZ=(buildingZones[2].z1+buildingZones[2].z2)/2;
+export const yTransferBeams=Object.freeze([-1,1].map(side=>Object.freeze({x:(yLeft+yRight)/2,z:yCenterZ+side*.26,y:.09+3*bh-.12,w:yRight-yLeft+.40,h:.24,d:.18})));
 const terrain=createTerrain(outline,pond,puddles,buildingZones);
 export const terrainHeight=terrain.height,terrainMesh=terrain.mesh;
 export {forceLabels,clamp,outline,allowedWeather,seasonLabel,weatherLabel,mixHex,smooth,wave,random01,trailZ,letters,bw,bh,gap,span,startX,treeSpecs,buildingZones,dist,free,clearSegment,itemTypes,puddles,pond,pondFactor,onIsland};
@@ -690,11 +693,11 @@ function snapshot(){
 function saveState(){
   const state={config,seconds,stepCount,accumulator,revision,regionalNow,autoWeather,autoWeatherAt,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemory,memoryAt,duckMetabolism,brain,treeCarbon,litter,residents,residentRouteVersion:3,actionText,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,timeChoice,timeFrom,timeAt,hop,held,disturbances,influenceEvents,duckAlarm,avoidedAt,seasonName,weatherName,sFrom,sAt,wFrom,wAt,seasonNow,weatherNow,priorSeasonChoice,manualSeasonStart,seasonFade,lastIntensity,tempFrom,tempMean,dayLengthNow,lengthFrom,duckPos,duckYaw,route,routeAt,pause,walking,destination,activityKind,intentWeather,wetness,snowCover,stepDistance,footSide,actionUntil,peckUntil,duckEnergy,duckFull,duckWet,duckFeels,carried,carryUntil,nextItemId,nextNaturalDrop,lastRetarget,fieldClock,fieldTick,treeN,duckN,nInput,nLost,nInitial,lastDropping,births,germinations,decomposed,drinks,treeShake,treeDropAt,footprints,bursts,ripples,shakeStress,treeVital,buildingState,worldItems};
   state.carryUntil=Number.isFinite(carryUntil)?carryUntil:null;
-  return structuredClone({version:12,seed,random:[simulationRandom.state(),visualRandom.state()],state,
+  return structuredClone({version:13,seed,random:[simulationRandom.state(),visualRandom.state()],state,
     field:fieldCells.map(({neighbors,...c})=>c),hydrology:hydro.saveState(),thermal:landHeat.saveState(),carbon:carbon.save(),physics:physics?.saveState()??null});
 }
 function restoreState(raw){
-  if(![1,2,3,4,5,6,7,8,9,10,11,12].includes(raw?.version)||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13].includes(raw?.version)||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
   const {state:s,field:cells,hydrology}=structuredClone(raw);
   const reference=saveState().state;
   if(raw.version<12){
@@ -815,7 +818,7 @@ function restoreState(raw){
   worldItems.splice(0,worldItems.length,...s.worldItems);
   for(let i=0;i<cells.length;i++)Object.assign(fieldCells[i],cells[i]);
   if(raw.version<3)landHeat.reset(true);else landHeat.restoreState(raw.thermal);hydro.restoreFields(raw.version);if(raw.version<5)carbon.reset();else carbon.restore(raw.carbon);for(const i of migrateTurf)initTurf(fieldCells[i],hydro);for(const i of migrateSoil)initSoilLife(fieldCells[i],hydro);hydro.initCarbon(carbon,cells,raw.version);if(raw.version<5)carbon.captureInitial();for(const i of migrateNutrients){const [c,n]=initNutrient(fieldCells[i],treeSpecs,roofAt,trailZ);carbon.input(c);nInput+=n;}
-  if(physics)physics.restoreState(raw.physics,worldItems);
+  if(physics)physics.restoreState(raw.physics,worldItems,buildingState);
   cached=null;cachedRevision=-1;
 }
 climateAt(0);updatePhysics();

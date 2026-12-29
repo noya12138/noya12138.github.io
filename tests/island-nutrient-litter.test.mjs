@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {createIslandWorld,treeSpecs,yPier,bh,letters} from "../js/island-world.js";
+import {createIslandWorld,treeSpecs,yTransferBeams,bw,bh,letters} from "../js/island-world.js";
 import {crownAppearance} from "../js/island-vegetation.js";
 const advance=(w,s)=>{for(let i=0;i<s*30;i++)w.advance(1/30);};
 const balance=v=>{assert(Math.abs(v.ecology.carbon.error)<1e-8);assert(Math.abs(v.ecology.nError)<1e-8);assert(Math.abs(v.ecology.waterError)<1e-8);};
@@ -24,4 +24,4 @@ test("seasonal actual foliage sheds into airborne particles, accumulates on soil
  w.configure({season:"spring",weather:"cloudy",intensity:"light",time:"day"},{immediate:true});advance(w,110);const spring=w.snapshot();balance(spring);assert(spring.treeBiomass[1].leaf>wl*4&&spring.ecology.nutrients.decayed>.002);assert(crownAppearance(spring.treeBiomass[1],spring.renderPalette,spring.treeVital[1],0,false).fill>crownAppearance(winter.treeBiomass[1],winter.renderPalette,winter.treeVital[1],0,false).fill);
  console.log({initial,peak,maxGround,winter:wl,spring:spring.treeBiomass[1].leaf,decayed:spring.ecology.nutrients.decayed});w.dispose();
 });
-test("the y pier spans the previously unsupported left arm down to its foundation",()=>{assert.equal(letters[2][3][0],"1");assert(Math.abs(yPier.y-yPier.h/2-.09)<1e-10);assert(Math.abs(yPier.y+yPier.h/2-(.09+3*bh))<1e-10);});
+test("two transfer girders support the elevated y arm from the existing core without filling the open lower silhouette",()=>{assert.equal(letters[2][3][0],"1");assert.equal(letters[2][5][4],"1");assert.equal(yTransferBeams.length,2);for(const b of yTransferBeams){assert(Math.abs(b.y+b.h/2-(.09+3*bh))<1e-10);assert(b.y-b.h/2>.09+2*bh);assert(b.w>4*bw);assert(b.d<.3);}assert(yTransferBeams[0].z<yTransferBeams[1].z);});

@@ -11,7 +11,7 @@ import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuf
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {yPier,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=nutrient-1";
+import {yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=full-window-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -136,8 +136,8 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
         if(c===4&&!occupied(r,c+1)&&r%2===0){box(group,trim,x+bw*.51,y,z,.04,.26,.32);box(group,frame,x+bw*.55,y,z,.024,.22,.28);box(group,glass,x+bw*.58,y,z,.014,.17,.24);box(group,trim,x+bw*.60,y-.115,z,.07,.027,.35);box(group,frame,x+bw*.59,y,z,.017,.18,.017);}
       }
     }
-    // Structural pier closes the load path from the elevated left y leg to the foundation.
-     if(index===2){box(group,wall,yPier.x,yPier.y,yPier.z,yPier.w,yPier.h,yPier.d);box(group,plinth,yPier.x,.13,yPier.z,.38,.08,.82);box(group,trim,yPier.x,yPier.y+yPier.h/2-.048,yPier.z,.44,.10,.90);}
+    // Steel transfer girders are recessed from the façade and anchored in the right core.
+     if(index===2)for(const beam of yTransferBeams)box(group,metal,beam.x,beam.y,beam.z,beam.w,beam.h,beam.d);
      // Batch the static letter blocks, window frames and roof pieces by material.
     const batches=new Map();for(const part of [...group.children]){if(part.geometry!==cube)continue;let batch=batches.get(part.material);if(!batch){batch=[];batches.set(part.material,batch);}part.updateMatrix();batch.push(part.matrix.clone());group.remove(part);}
     for(const [mat,matrices] of batches){const batch=new THREE.InstancedMesh(cube,mat,matrices.length);matrices.forEach((m,i)=>batch.setMatrixAt(i,m));batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;group.add(batch);}
@@ -367,7 +367,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const dn=Math.min(debrisN,v.bursts.length);for(let i=0;i<dn;i++){const q=v.bursts[i],j=i*3;debrisArr[j]=q.x;debrisArr[j+1]=q.y;debrisArr[j+2]=q.z;color.set(q.type==="snow"?0xf4f8f5:q.type==="water"?0xb6dde2:q.type==="flower"?0xf0b4c7:0xb88a4c);debrisCol[j]=color.r;debrisCol[j+1]=color.g;debrisCol[j+2]=color.b;}
     debrisG.setDrawRange(0,dn);debrisG.attributes.position.needsUpdate=debrisG.attributes.color.needsUpdate=true;debris.visible=dn>0&&!reducedMotion();
   }
-  const cloudMotion=createCloudMotion(),cloudOpacity=clouds.map(()=>0);let atmosphereView=null,renderedFrames=0;
+  const cloudMotion=createCloudMotion(),cloudOpacity=clouds.map(()=>0);let atmosphereView=null,renderedFrames=0;const cloudScreenPoint=new THREE.Vector3();
   function animateVisuals(){
     if(!atmosphereView)return;
     const {at,w,night}=atmosphereView,reduced=reducedMotion(),motion=cloudMotion.sample(performance.now()*.001,at,reduced);
@@ -380,6 +380,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
       o.position.set(p.x,6.1+random01(i+837)*1.1,p.z);o.material.opacity=cloudOpacity[i]*p.fade;
       o.material.color.set(mixHex(mixHex("#e7ebe5","#a5b0b0",clamp(w.rain*.65+w.snow*.22,0,1)),"#8197a7",night));o.visible=o.material.opacity>.002;
     }
+    if(renderedFrames%15===0){const b=[];for(const o of clouds){if(!o.visible)continue;cloudScreenPoint.copy(o.position).project(camera);const x=(cloudScreenPoint.x+1)*viewWidth/2,y=(1-cloudScreenPoint.y)*viewHeight/2,w=o.scale.x*viewWidth/(camera.right-camera.left),h=o.scale.y*viewHeight/(camera.top-camera.bottom);if(x+w/2>=0&&x-w/2<=viewWidth&&y+h/2>=0&&y-h/2<=viewHeight)b.push([x-w/2,y-h/2,x+w/2,y+h/2].map(Math.round));}canvas.dataset.cloudViewportBounds=JSON.stringify(b);}
     for(const tree of trees){tree.flutterWind=smoothLeafWind(tree.flutterWind,tree.flutterTarget,motion.dt,reduced);tree.flutter.time.value=motion.time;tree.flutter.wind.value=tree.flutterWind;}
     canvas.dataset.cloudDrift=motion.x+","+motion.z;canvas.dataset.cloudMotionTime=String(motion.time);canvas.dataset.leafFlutter=trees.map(tree=>tree.flutterWind).join(",");
   }
