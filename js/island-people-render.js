@@ -38,12 +38,12 @@ export function createPeople(scene,layout){
    const [x,z]=p.p;let y=terrainHeight([x,z]);
    if(p.distance<.75){const b=buildings[p.building],home=layout.plans[i].home;rot.set(home[0],.09,home[1]).applyQuaternion(b.group.quaternion).add(b.group.position);y=rot.y*(1-smooth(p.distance/.75))+y*smooth(p.distance/.75);}
    m.root.position.set(x,y+.008,z);m.root.rotation.y=p.yaw;
-   const walk=p.walking&&!reduced,cycle=p.gait/.38*2*Math.PI,stride=walk?Math.sin(cycle):0,wet=p.wet;
-   m.body.position.y=walk?.014*Math.abs(Math.sin(cycle)):0;m.body.rotation.z=walk?.032*Math.sin(cycle):0;m.body.rotation.x=walk?.08+.02*wet:0;
+   const walk=p.walking&&!reduced,cycle=p.gait/.38*2*Math.PI,stride=walk?Math.sin(cycle)*(1-.28*(p.needs?.fatigue||0)-.18*(p.needs?.slipRisk||0)):0,wet=p.wet;
+   m.body.position.y=walk?.014*Math.abs(Math.sin(cycle)):0;m.body.rotation.z=walk?.032*Math.sin(cycle):0;m.body.rotation.x=walk?.06+.02*wet+.07*(p.needs?.fatigue||0):0;
    m.torso.visible=!p.coat;m.jacket.visible=p.coat;m.hat.visible=p.hat;m.scarf.visible=p.scarf;m.umbrella.visible=p.umbrella;m.lantern.visible=p.lantern;
    m.shirt.color.set(m.base).lerp(wetColor,wet*.25);m.coat.color.copy(m.shirt.color).multiplyScalar(p.coat?.86:1);
    for(let j=0;j<2;j++){const s=j===0?1:-1,leg=m.legs[j],arm=m.arms[j];leg.hip.rotation.x=s*stride*.58;leg.knee.rotation.x=walk?Math.max(0,-s*stride)*.62:0;arm.a.rotation.x=(j===1&&p.umbrella)?-.82:(j===0&&p.lantern)?-.25:-s*stride*.42;arm.elbow.rotation.x=(j===1&&p.umbrella)?-.7:-.13;arm.sleeve.visible=!p.shortSleeves;arm.forearm.visible=p.shortSleeves;}
-   m.umbrella.rotation.z=(v.weatherNow.wind||0)*.10;m.head.rotation.y=walk?.03*Math.sin(cycle*.5):0;
+   m.umbrella.rotation.z=(v.weatherNow.wind||0)*.10;m.head.rotation.y=p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):0;
   }
   return actual;
  }

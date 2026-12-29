@@ -1,3 +1,4 @@
+import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=behavior-1";
 // Autonomous residents share the island clock and local weather. Commutes
 // are kinematic pedestrian paths; off-island work is an explicit hidden state.
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -29,25 +30,27 @@ function schedule(plan,season,day){
 }
 export function makeResidents(plans,phase=.34,season="spring",day=0){
  return plans.map(p=>{const s=schedule(p,season,day),away=phase>s.depart+.17&&phase<s.returnAt,home=!away;
-  return {id:p.id,distance:away?p.length:0,direction:1,yaw:residentPosition(p,0).yaw,mode:home?"home":"away",walking:false,gait:0,wet:0,warmth:.5,coat:false,umbrella:false,hat:false,scarf:false,shortSleeves:false,lantern:false,steps:0,trips:0,returns:0};});
+  return {id:p.id,distance:away?p.length:0,direction:1,yaw:residentPosition(p,0).yaw,mode:home?"home":"away",walking:false,gait:0,wet:0,warmth:.5,coat:false,umbrella:false,hat:false,scarf:false,shortSleeves:false,lantern:false,steps:0,trips:0,returns:0,needs:initResidentNeeds()};});
 }
 export function checkResidents(residents,plans){
  const modes=["home","outbound","away","inbound","sheltering","yielding"];
- return Array.isArray(residents)&&residents.length===plans.length&&residents.every((p,i)=>p&&p.id===i&&modes.includes(p.mode)&&[p.distance,p.yaw,p.gait,p.wet,p.warmth,p.steps,p.trips,p.returns].every(Number.isFinite)&&p.distance>=0&&p.distance<=plans[i].length+1e-8&&p.wet>=0&&p.wet<=1&&p.warmth>=0&&p.warmth<=1&&[p.direction===1||p.direction===-1,p.walking,p.coat,p.umbrella,p.hat,p.scarf,p.shortSleeves,p.lantern].slice(1).every(v=>typeof v==="boolean")&&[1,-1].includes(p.direction)&&[p.steps,p.trips,p.returns].every(n=>Number.isSafeInteger(n)&&n>=0));
+ return Array.isArray(residents)&&residents.length===plans.length&&residents.every((p,i)=>p&&p.id===i&&(p.needs===undefined||validNeeds(p.needs))&&modes.includes(p.mode)&&[p.distance,p.yaw,p.gait,p.wet,p.warmth,p.steps,p.trips,p.returns].every(Number.isFinite)&&p.distance>=0&&p.distance<=plans[i].length+1e-8&&p.wet>=0&&p.wet<=1&&p.warmth>=0&&p.warmth<=1&&[p.direction===1||p.direction===-1,p.walking,p.coat,p.umbrella,p.hat,p.scarf,p.shortSleeves,p.lantern].slice(1).every(v=>typeof v==="boolean")&&[1,-1].includes(p.direction)&&[p.steps,p.trips,p.returns].every(n=>Number.isSafeInteger(n)&&n>=0));
 }
-export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTemperature,night,localEnv,duckPos,impact=()=>{}}){
+export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTemperature,night,localEnv,duckPos,impact=()=>{},rooms=null,heightAt=null}){
  const previous=people.map((p,i)=>residentPosition(plans[i],p.distance).p);
  for(let i=0;i<people.length;i++){
   const r=people[i],p=plans[i],pos=previous[i],c=localEnv(pos)||{},s=schedule(p,season,day),rain=C(Math.max(c.rain||0,weather.rain*.55)),snow=C(Math.max(c.snowRate||0,weather.snow*.55)),wind=C(Math.max(c.wind||0,weather.wind*.45)),temp=c.temp??airTemperature;
   const danger=weather.storm>.68&&rain>.48||wind>.90&&snow>.65,wantAway=phase>=s.depart&&phase<s.returnAt;
-  const atHome=r.distance<=1e-6,atExit=r.distance>=p.length-1e-6,outside=!atHome&&!atExit,work=wantAway&&(!danger||atExit);
+  const atHome=r.distance<=1e-6,atExit=r.distance>=p.length-1e-6,outside=!atHome&&!atExit;const room=rooms?.[p.building],n=r.needs??=initResidentNeeds(),sick=n.health<.60||n.sleepPressure>.94||n.thirst>.96;const work=wantAway&&(!danger||atExit)&&(!sick||atExit);
+  if(atHome&&wantAway&&!work){n.workDelay+=dt;if(n.lastMissedDay!==day&&phase>s.depart+.10){n.lastMissedDay=day;n.missedTrips++;}}
   r.walking=false;
-  if(atHome&&(!work)){r.mode=wantAway&&danger?"sheltering":"home";}
+  if(atHome&&(!work)){r.mode=wantAway&&(danger||sick)?"sheltering":"home";}
   else if(atExit&&wantAway){r.mode="away";}
   else{
    const direction=work?1:-1;r.direction=direction;
    // Late arrivals and rough ground change pace, but there is no teleport.
-   const speed=1.68*(1-.24*rain-.38*snow-.22*C(c.ice||0)-.14*C(c.water||0)-.10*wind)*(.82+.18*C(r.warmth*1.6));
+   const probe=residentPosition(p,C(r.distance+.18*direction,0,p.length)).p,slope=heightAt?Math.min(1,Math.abs(heightAt(probe)-heightAt(pos))/.18):0;
+   const speed=1.68*(1-.24*rain-.38*snow-.22*C(c.ice||0)-.14*C(c.water||0)-.10*wind)*(.82+.18*C(r.warmth*1.6))*(1-.11*n.fatigue-.10*n.slipRisk-.16*(1-n.health))*(1-.22*slope);
    let yieldFactor=1;
    if(duckPos&&len(pos,duckPos)<.40&&outside)yieldFactor=.30;
    for(let j=0;j<people.length;j++)if(j!==i&&people[j].distance>0&&people[j].distance<plans[j].length&&len(pos,previous[j])<.24&&j<i)yieldFactor=Math.min(yieldFactor,.35);
@@ -61,7 +64,7 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
   const exposed=r.distance>1e-6&&r.distance<p.length-1e-6;
   if(atHome||atExit){r.coat=temp<(r.coat?15:13)||rain>.36&&wind>.66||snow>.10;r.shortSleeves=temp>(r.shortSleeves?21:23)&&!r.coat&&rain<.24;r.hat=temp<(r.hat?10:8)||temp>26||snow>.18;r.scarf=temp<(r.scarf?7:5);}r.umbrella=exposed&&rain>(r.umbrella?.22:.32)&&wind<(r.umbrella?.68:.62)&&weather.storm<.65;r.lantern=exposed&&night>(r.lantern?.55:.70);
   r.wet=C(r.wet+dt*(exposed?rain*(r.umbrella?.08:r.coat?.18:.42)-(.035+Math.max(0,temp)*.002)*r.wet:-.18*r.wet));
-  const warmGoal=C(.50+(temp-17)*.025+(r.coat?.23:0)+(r.scarf?.04:0)-r.wet*.18-wind*.09);r.warmth+=(warmGoal-r.warmth)*(1-Math.exp(-dt*.5));
+  const warmGoal=C(.50+(temp-17)*.025+(r.coat?.23:0)+(r.scarf?.04:0)-r.wet*.18-wind*.09);r.warmth+=(warmGoal-r.warmth)*(1-Math.exp(-dt*.5));const inside=r.distance<=1e-6,away=r.distance>=p.length-1e-6,near=residentPosition(p,C(r.distance+.18*r.direction,0,p.length)).p,position=residentPosition(p,r.distance).p,grade=heightAt?Math.min(1,Math.abs(heightAt(near)-heightAt(position))/.18):0;stepResidentNeeds(n,dt,{atHome:inside,atExit:away,phase,walking:r.walking,temp:inside?(room?.temp??temp):temp,wet:r.wet,wind:inside?0:wind,room,yielding:r.mode==="yielding",ice:C(c.ice||0),water:C(c.water||0),slope:grade,elapsed:(day+phase)*30});
  }
 }
 export function residentViews(people,plans){

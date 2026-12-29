@@ -65,9 +65,9 @@ export function senseItems({items,pos,yaw,daylight,fog,rain,occluded,canSee,seco
  const remembered=Object.values(brain.food).sort((a,b)=>b.seenAt-a.seenAt);for(const m of remembered.slice(24))delete brain.food[m.id];
  return brain.visible;
 }
-export function chooseDuckAction({hydration,energy,full,alarm,feels,wet,waterAvailable,food,curiosity,localRisk=0}){
+export function chooseDuckAction({hydration,energy,full,alarm,feels,wet,waterAvailable,food,curiosity,localRisk=0,sleepPressure=0,waterRisk=0}){
  const hunger=C((.73-full)/.73),thirst=C((.73-hydration)/.73),fatigue=C((.68-energy)/.68),discomfort=C(Math.max(0,6-feels)/16+Math.max(0,feels-30)/14+wet*.22+localRisk*.35);
- const scores={drink:waterAvailable?1.65*thirst:0,rest:1.40*fatigue,forage:food?Math.max(0,1.53*hunger+.10*food.quality-.035*food.distance-.12*(food.remembered?1:0)):0,shelter:.88*discomfort+.65*alarm,curiosity:curiosity?.39*(1-.65*Math.max(hunger,thirst,fatigue))*(1-alarm):0,roam:.34+.13*(food?0:hunger)};
+ const scores={drink:waterAvailable?1.65*thirst*(1-.34*waterRisk*(1-thirst)):0,rest:1.40*fatigue+.58*sleepPressure,forage:food?Math.max(0,1.53*hunger+.10*food.quality-.035*food.distance-.12*(food.remembered?1:0)):0,shelter:.88*discomfort+.65*alarm,curiosity:curiosity?.39*(1-.65*Math.max(hunger,thirst,fatigue))*(1-alarm):0,roam:.34+.13*(food?0:hunger)};
  const priority=["drink","rest","forage","shelter","curiosity","roam"];const action=priority.reduce((a,b)=>scores[b]>scores[a]+1e-12?b:a,"roam");
  return {action,score:scores[action],scores,reason:({drink:"Hydration",rest:"Fatigue",forage:"Hunger / food memory",shelter:"Thermal comfort / safety",curiosity:"Visible object",roam:"Exploration"})[action]};
 }

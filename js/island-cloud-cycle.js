@@ -1,5 +1,5 @@
-import {vaporCapacityRatio} from "./island-environment.js?v=chemistry-1";
-import {WORLD,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=chemistry-1";
+import {vaporCapacityRatio} from "./island-environment.js?v=behavior-1";
+import {WORLD,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=behavior-1";
 // Reduced-order atmospheric circulation and cloud microphysics. The calendar
 // drives boundary conditions; no weather preset deposits water directly.
 // All cloud water is liquid-equivalent m³; coefficients and height are scaled.

@@ -1,6 +1,6 @@
 // Render-only interpolation, periodic cloud fades and the projection of
 // the real movable plinth. No ecological state is modified.
-import {rotatePoint,transformPoint} from "./island-materials.js?v=precision-5";
+import {rotatePoint,transformPoint} from "./island-materials.js?v=behavior-1";
 const C=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=v=>{v=C(v,0,1);return v*v*(3-2*v);};
 export function createCloudMotion(){

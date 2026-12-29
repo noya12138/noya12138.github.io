@@ -1,6 +1,6 @@
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=chemistry-1";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=chemistry-1";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=chemistry-1";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=behavior-1";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=behavior-1";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=behavior-1";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.
@@ -56,12 +56,12 @@ export function initRoof(){return {wet:0,snow:0,light:0,roofWater:0,roofSnow:0,r
 export function thermalBuilding(b,dt,{air,sun,rain,snow,night,cloud}){
   const previous=b.wallTemp,solar=5*sun,evap=2.5*b.wet;
   b.wallTemp=C(mix(b.wallTemp,air+solar-evap+.18*(b.interiorTemp-air),dt*.12),-35,65);
-  const conduct=dt*.055*(1+.55*b.wet);b.interiorTemp=C(mix(b.interiorTemp,b.wallTemp,conduct)+dt*.055*(b.light+.15),-35,65);
+  const conduct=dt*.055*(1+.55*b.wet);if(!b.room)b.interiorTemp=C(mix(b.interiorTemp,b.wallTemp,conduct)+dt*.055*(b.light+.15),-35,65);else b.interiorTemp=b.room.temp;
   const frozen=b.wallTemp<0&&b.wet>.10;if(b.frozen&&!frozen)b.freezeCycles++;
   b.frozen=frozen;b.weathering=C(b.weathering+dt*(.00007+.00036*b.wet+.00012*Math.abs(b.wallTemp-previous)+.00015*rain)+(b.freezeCycles>0&&previous<0&&b.wallTemp>=0?.002:0));
   b.wet=C(b.wet+dt*(rain*.20*(1-b.wet)+b.roofFlow*4-(.025+Math.max(0,b.wallTemp)*.002+sun*.03)*b.wet));
   b.snow=C(b.roofSnow/.045);
-  const lit=night>.43||cloud>.76;b.light=C(b.light+dt*(lit?1:-1)*.90);
+  const lit=(night>.43||cloud>.76)&&(!b.room||b.room.awake>0);b.light=C(b.light+dt*(lit?1:-1)*.90);
 }
 // Aquatic pools hold nitrogen mass, so growth cannot create matter.
 // Oxygen and pH are reduced-order water-quality states, not lab chemistry.
