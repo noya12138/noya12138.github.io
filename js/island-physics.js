@@ -2,7 +2,7 @@ import {materialResponse,buildingTransform,transformPoint} from "./island-materi
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=full-window-1";
+import {DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=calendar-1";
 
 let boot;
 export async function createIslandPhysics(){
@@ -46,8 +46,8 @@ export async function createIslandPhysics(){
   for(const [x,z,size] of treeSpecs)world.createCollider(RAPIER.ColliderDesc.cylinder(size*.78,size*.115).setTranslation(x,terrainHeight([x,z])+size*.78,z).setFriction(.82));
   // The duck follows its own navigation, while its kinematic body physically
   // pushes loose objects. Neither the input adapter nor the renderer can move it.
-  let duck=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0,.33,2.12));
-  world.createCollider(RAPIER.ColliderDesc.roundCuboid(.31,.17,.20,.025).setFriction(.4),duck);transferColliders=makeTransfer();for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);
+  let duck=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0,.33*DUCK_SCALE,2.12));
+  world.createCollider(RAPIER.ColliderDesc.roundCuboid(.31*DUCK_SCALE,.17*DUCK_SCALE,.20*DUCK_SCALE,.025*DUCK_SCALE).setFriction(.4),duck);transferColliders=makeTransfer();for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);
   function remove(rec){world.removeRigidBody(rec.body);records.delete(rec.id);poses.delete(rec.id);}
   function make(o,env){
     const s=specs[o.kind];if(!s)return;
@@ -89,7 +89,7 @@ export async function createIslandPhysics(){
   }
   function step(items,env){
     sync(items,env);updateIce(env);
-    const y=(env.groundY??bed(env.duckPos,env))+.33+(env.jump||0)-(env.swim||0)*.15,translation={x:env.duckPos[0],y,z:env.duckPos[1]},rotation={x:0,y:Math.sin(-env.duckYaw/2),z:0,w:Math.cos(-env.duckYaw/2)};
+    const y=(env.groundY??bed(env.duckPos,env))+.33*DUCK_SCALE+(env.jump||0)-(env.swim||0)*.15*DUCK_SCALE,translation={x:env.duckPos[0],y,z:env.duckPos[1]},rotation={x:0,y:Math.sin(-env.duckYaw/2),z:0,w:Math.cos(-env.duckYaw/2)};
     if(!duckReady){duck.setTranslation(translation,true);duck.setRotation(rotation,true);duckReady=true;}
     const start=duck.translation(),lookup=new Map(items.map(o=>[o.id,o])),responses=new Map(Array.from(records.values(),r=>[r.id,materialResponse(lookup.get(r.id))]));for(const r of records.values()){r.impactEnergy=0;r.impactImpulse=0;r.impactBuildings=[];}
     for(let sub=1;sub<=2;sub++){
@@ -114,7 +114,7 @@ export async function createIslandPhysics(){
     // Rapier's native snapshot retains sleeping state, momentum, constraints,
     // contacts, collider handles, and the remaining physics integration state.
     const bytes=world.takeSnapshot();let binary="";for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
-    return {version:RAPIER.version(),data:btoa(binary),duck:duck.handle,ice:ice?.handle??null,iceKey,steps,lost,contacts,iceEnabled,duckReady,ground:groundCollider.handle,terrainVersion,ySupportVersion:2,ySupports:transferColliders.map(c=>c.handle),buildingHandles:buildingParts.map(parts=>parts.map(p=>p.handle)),buildingKeys:buildingKeys.slice(),
+    return {version:RAPIER.version(),data:btoa(binary),duck:duck.handle,duckScale:DUCK_SCALE,ice:ice?.handle??null,iceKey,steps,lost,contacts,iceEnabled,duckReady,ground:groundCollider.handle,terrainVersion,ySupportVersion:2,ySupports:transferColliders.map(c=>c.handle),buildingHandles:buildingParts.map(parts=>parts.map(p=>p.handle)),buildingKeys:buildingKeys.slice(),
       records:Array.from(records.values(),r=>({id:r.id,kind:r.kind,body:r.body.handle,coll:r.coll.handle,submerged:r.submerged,sleepCount:r.sleepCount,shapeScale:r.shapeScale.slice(),shapeKey:r.shapeKey,dryMass:r.dryMass,friction:r.friction,restitution:r.restitution,impactEnergy:r.impactEnergy,impactImpulse:r.impactImpulse,impactBuildings:r.impactBuildings.slice(),contactCount:r.contactCount})),
       poses:Array.from(poses.entries())};
   }
@@ -125,9 +125,10 @@ export async function createIslandPhysics(){
     const bytes=Uint8Array.from(atob(s.data),c=>c.charCodeAt(0)),next=RAPIER.World.restoreSnapshot(bytes);
     try{const d=next.getRigidBody(s.duck),ic=s.ice===null?null:next.getCollider(s.ice),ground=next.getCollider(s.ground??0),nextRecords=new Map();
       if(!d?.isValid()||!ground?.isValid()||(s.ice!==null&&!ic?.isValid()))throw new Error("Missing terrain physics handles");
+       const oldDuck=s.duckScale===undefined;if(!oldDuck&&s.duckScale!==DUCK_SCALE)throw Error("Invalid duck scale");if(oldDuck){const col=d.collider(0);if(!col?.isValid())throw Error("Missing duck collider");col.setShape(new RAPIER.RoundCuboid(.31*DUCK_SCALE,.17*DUCK_SCALE,.20*DUCK_SCALE,.025*DUCK_SCALE));}
       for(const r of s.records){const body=next.getRigidBody(r.body),coll=next.getCollider(r.coll);if(!body?.isValid()||!coll?.isValid()||!specs[r.kind])throw new Error("Missing item physics handles");const spec=specs[r.kind];nextRecords.set(r.id,{...r,s:spec,body,coll,shapeScale:r.shapeScale??[1,1,1],shapeKey:r.shapeKey??"1,1,1",dryMass:r.dryMass??spec.mass,friction:r.friction??spec.friction,restitution:r.restitution??spec.restitution,impactEnergy:r.impactEnergy??0,impactImpulse:r.impactImpulse??0,impactBuildings:r.impactBuildings??[],contactCount:r.contactCount??0});}
       for(let i=0;i<buildingParts.length;i++)for(let j=0;j<buildingParts[i].length;j++){const h=buildingParts[i][j].handle;if(!next.getCollider(h)?.isValid()||(s.buildingHandles&&s.buildingHandles[i]?.[j]!==h))throw Error("Missing building physics handles");}
-      const existing=s.ySupportVersion===2&&Array.isArray(s.ySupports)?s.ySupports.map(h=>next.getCollider(h)):null;if(s.ySupportVersion!==undefined&&(s.ySupportVersion!==2||!existing||existing.length!==yTransferBeams.length||existing.some(c=>!c?.isValid())||new Set(s.ySupports).size!==existing.length))throw Error("Missing transfer girder");const oldPier=s.ySupport!==undefined?next.getCollider(s.ySupport):null;if(s.ySupport!==undefined&&!oldPier?.isValid())throw Error("Missing legacy y support");if(oldPier)next.removeCollider(oldPier,true);for(const c of transferColliders)buildingHandleIndex.delete(c.handle);buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;transferColliders=existing||makeTransfer();for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);if(!existing){buildingKeys[2]=null;if(buildingState)updateBuildings({buildingState});}duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
+      const existing=s.ySupportVersion===2&&Array.isArray(s.ySupports)?s.ySupports.map(h=>next.getCollider(h)):null;if(s.ySupportVersion!==undefined&&(s.ySupportVersion!==2||!existing||existing.length!==yTransferBeams.length||existing.some(c=>!c?.isValid())||new Set(s.ySupports).size!==existing.length))throw Error("Missing transfer girder");const oldPier=s.ySupport!==undefined?next.getCollider(s.ySupport):null;if(s.ySupport!==undefined&&!oldPier?.isValid())throw Error("Missing legacy y support");if(oldPier)next.removeCollider(oldPier,true);for(const c of transferColliders)buildingHandleIndex.delete(c.handle);buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;transferColliders=existing||makeTransfer();for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);if(!existing){buildingKeys[2]=null;if(buildingState)updateBuildings({buildingState});}duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);if(oldDuck)duckReady=false;records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
     }catch(err){if(world!==next)next.free();throw err;}
   }
   return Object.freeze({sync,step,stats,saveState,restoreState,dispose(){world.free();}});
