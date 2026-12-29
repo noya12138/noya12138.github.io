@@ -1,8 +1,8 @@
 // Run all tests: node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createIslandPhysics} from "../island-physics.js";
-import {createIslandWorld,free} from "../island-world.js";
+import {createIslandPhysics} from "../js/island-physics.js";
+import {createIslandWorld,free} from "../js/island-world.js";
 const still=()=>({seconds:0,weather:{wind:0},iceCover:0,duckPos:[-5,0],duckYaw:0,local:()=>({wind:0,water:0,ice:0}),influence:()=>({wind:0})});
 const obj=(id,kind,p,spawnY)=>({id,kind,stage:"loose",p,spawnY,moisture:0});
 test("Rapier gravity, contact and density-dependent pond buoyancy",async()=>{

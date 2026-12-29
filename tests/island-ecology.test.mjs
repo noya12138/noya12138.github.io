@@ -1,8 +1,8 @@
 // Ecological conservation and causal-cycle regression tests.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createIslandWorld,terrainHeight,terrainMesh,pond} from "../island-world.js";
-import {createIslandPhysics} from "../island-physics.js";
+import {createIslandWorld,terrainHeight,terrainMesh,pond} from "../js/island-world.js";
+import {createIslandPhysics} from "../js/island-physics.js";
 test("terrain uses one indexed mesh and the pond has an actual basin",()=>{
  const m=terrainMesh();assert.ok(m.indices.length/3>3000);
  for(const i of m.indices)assert.ok(i>=0&&i<m.vertices.length/3);

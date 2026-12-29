@@ -2,7 +2,7 @@ import {reliefSampler,PLANTS} from "./island-systems.js?v=ecosystem-v2";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind} from "./island-detail.js";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
-import * as THREE from "./vendor/three/three.module.js";
+import * as THREE from "../vendor/three/three.module.js";
 import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh} from "./island-world.js?v=ecosystem-v2";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){

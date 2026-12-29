@@ -1,7 +1,7 @@
 // Run with: node --test tests/island-world.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createIslandWorld,free} from "../island-world.js";
+import {createIslandWorld,free} from "../js/island-world.js";
 
 test("fixed time step and deterministic simulation across refresh rates",()=>{
   function run(hz){

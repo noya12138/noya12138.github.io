@@ -12,4 +12,4 @@ The models are deliberately reduced-order and accelerated, not calibrated CFD, l
 
 Run tests with Node.js: `node --test tests/*.test.mjs`.
 
-All rendering and physics dependencies are vendored. Open through a local HTTP server or GitHub Pages; no backend or CDN is required.
+Site JavaScript modules live in `js/`, tests in `tests/`, and third-party rendering and physics dependencies in `vendor/`. Open through a local HTTP server or GitHub Pages; no backend or CDN is required.

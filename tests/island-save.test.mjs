@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createIslandWorld,FIXED_DT} from "../island-world.js";
-import {createIslandPhysics} from "../island-physics.js";
-import {createIslandSave,encodeCheckpoint,decodeCheckpoint,SAVE_KEY,BACKUP_KEY} from "../island-save.js";
+import {createIslandWorld,FIXED_DT} from "../js/island-world.js";
+import {createIslandPhysics} from "../js/island-physics.js";
+import {createIslandSave,encodeCheckpoint,decodeCheckpoint,SAVE_KEY,BACKUP_KEY} from "../js/island-save.js";
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
 const step=(w,n)=>{for(let i=0;i<n;i++)w.advance(FIXED_DT);};
 function perturb(w){

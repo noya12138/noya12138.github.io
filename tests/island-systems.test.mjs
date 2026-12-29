@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createIslandWorld,terrainHeight,terrainMesh,pond} from "../island-world.js";
-import {createIslandPhysics} from "../island-physics.js";
-import {reliefSampler,reliefMesh,aquaticN} from "../island-systems.js";
+import {createIslandWorld,terrainHeight,terrainMesh,pond} from "../js/island-world.js";
+import {createIslandPhysics} from "../js/island-physics.js";
+import {reliefSampler,reliefMesh,aquaticN} from "../js/island-systems.js";
 const step=(world,n)=>{for(let i=0;i<n;i++)world.advance(1/30);};
 test("coupled climate, relief, roof, plants, aquatic life, animal memory and matter balance",()=>{
   const w=createIslandWorld({seed:20261228});let sawFruit=false,peakRoof=0,peakRunoff=0,peakFruit=0,rootLow=1,maxWater=0,maxN=0,maxSed=0,species=new Set(),temps=[],press=[],oxygen=[],drift=0;

@@ -1,6 +1,6 @@
 // Procedural visual assets for the island. Pure geometry/material generation;
 // no ecosystem state, commands, or Rapier bodies are modified.
-import * as THREE from "./vendor/three/three.module.js";
+import * as THREE from "../vendor/three/three.module.js";
 export function seededRandom(seed){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),fract=x=>x-Math.floor(x);
 function hash(x,y,seed=0){return fract(Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453);}
