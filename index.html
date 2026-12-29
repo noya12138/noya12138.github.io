@@ -266,105 +266,136 @@
     .world-mode .island-caption,.world-mode .island-caption a {color:var(--world-text,#365e48)}
     .world-mode .view-switch {background:var(--station-paper);color:var(--station-muted);border-color:var(--station-rule)}
     .world-mode .view-switch[aria-pressed="true"] .choice-3d{background:var(--station-active);color:var(--station-button-ink)}
+
     .world-entry {position:fixed;top:24px;left:28px;z-index:20;display:flex;align-items:center;gap:6px;color:var(--station-ink)}
     .world-entry button,.world-back{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--station-rule);border-radius:3px;background:var(--station-paper);color:inherit;font:550 .8rem/1.2 system-ui,sans-serif;cursor:pointer}
     .world-entry svg,.world-back svg{width:19px;height:19px;flex:none}
     .world-entry .world-cancel,.world-back{width:40px;padding:0;font-size:1.25rem}
-    .world-entry[data-armed="true"] #world-open {border-color:var(--station-accent);background:var(--station-accent-bg);color:var(--station-accent)}
+    .world-entry[data-armed="true"] #world-open{border-color:var(--station-accent);background:var(--station-accent-bg);color:var(--station-accent)}
     .world-entry button:hover,.world-back:hover{background:var(--station-field)}
-    body.world-page-open {--sidebar-width:clamp(318px,30vw,410px);height:100dvh;min-height:0;overflow:hidden;padding:72px calc(var(--sidebar-width) + 22px) 24px 22px}
-    body.world-page-open .island-view {width:min(100%,1060px);height:100%;aspect-ratio:auto;min-height:0;max-height:750px}
-    body.world-page-open .view-switch {right:calc(var(--sidebar-width) + 24px)}
-    body.world-page-open .island-caption {bottom:2%;left:2%}
-    .world-entry #world-open[aria-expanded="true"] {background:var(--station-field);border-color:var(--station-muted)}
-    .world-page {position:fixed;inset:0 0 0 auto;z-index:30;width:var(--sidebar-width,370px);height:100dvh;max-width:100%;margin:0;overflow:auto;overscroll-behavior:contain;background:var(--station-paper,#f0efe7);color:var(--station-ink,#263c32);border-left:1px solid var(--station-rule,#c7c9bc);font:400 .875rem/1.5 system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--station-rule) transparent;animation:station-enter .18s ease-out}
-    @keyframes station-enter {from{opacity:.4;transform:translateX(9px)}to{opacity:1;transform:translateX(0)}}
-    .world-page-shell {min-height:100%;display:flex;flex-direction:column;padding:0 22px}
-    .world-page-header {padding:25px 0 0;position:sticky;top:0;z-index:3;background:var(--station-paper)}
-    .station-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:21px}
-    .station-heading small{display:block;letter-spacing:.09em;font-size:.68rem;color:var(--station-muted);margin-bottom:4px}
-    .world-page-header h1{margin:0;font:400 2rem/.98 Georgia,"Times New Roman",serif;letter-spacing:-.045em}
-    .world-back{background:transparent;border-color:transparent;color:var(--station-muted)}
-    .station-tabs {display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--station-rule)}
-    .station-tabs button {position:relative;min-height:44px;padding:8px 4px 10px;border:0;background:transparent;color:var(--station-muted);font:550 .8rem/1.2 system-ui,sans-serif;cursor:pointer}
+    body.world-page-open{--sidebar-width:clamp(326px,29vw,414px);height:100dvh;min-height:0;overflow:hidden;padding:62px 22px 24px calc(var(--sidebar-width) + 22px)}
+    body.world-page-open .world-entry{visibility:hidden}
+    body.world-page-open .island-view{width:min(100%,1060px);height:100%;aspect-ratio:auto;min-height:0;max-height:750px}
+    body.world-page-open .island-caption{bottom:2%;left:2%}
+    body.world-page-open .view-orbit{bottom:2%;right:2%}
+    .world-entry #world-open[aria-expanded="true"]{background:var(--station-field);border-color:var(--station-muted)}
+    .world-page{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--sidebar-width,370px);height:100dvh;max-width:100%;margin:0;overflow:hidden;overscroll-behavior:contain;background:var(--station-paper,#f0efe7);color:var(--station-ink,#263c32);border-right:1px solid var(--station-rule,#c7c9bc);font:400 .875rem/1.45 system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--station-rule) transparent;animation:station-enter .18s ease-out}
+    @keyframes station-enter{from{opacity:.6;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+    .world-page-shell{height:100%;min-height:0;display:flex;flex-direction:column;padding:0 22px}
+    .world-page-header{padding:20px 0 0;flex:none;background:var(--station-paper)}
+    .station-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px}
+    .world-page-header h1{margin:0;font:400 1.8rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.045em}
+    .world-back{background:transparent;border-color:transparent;color:var(--station-muted);flex:none}
+    .station-dayline{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--station-muted);font-size:.78rem;padding:0 0 9px;min-width:0}
+    .station-dayline strong{font:600 .83rem/1.3 ui-monospace,Consolas,monospace;color:var(--station-ink);font-variant-numeric:tabular-nums}
+    .station-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--station-rule)}
+    .station-tabs button{position:relative;min-height:42px;padding:8px 2px;border:0;background:transparent;color:var(--station-muted);font:550 .79rem/1.2 system-ui,sans-serif;cursor:pointer}
     .station-tabs button[aria-selected="true"]{color:var(--station-ink);font-weight:700}
     .station-tabs button[aria-selected="true"]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--station-active)}
-    .station-tabs button:hover{background:var(--station-field)}
-    .world-grid {flex:1;min-width:0}
-    .station-panel {padding:23px 0 12px;animation:station-fade .15s ease-out}
-    @keyframes station-fade {from{opacity:.5}to{opacity:1}}
-    .world-card {min-width:0;padding:0 0 20px;margin:0 0 20px;border:0;border-bottom:1px solid var(--station-rule);background:transparent}
-    .world-card:last-child {border-bottom:0;margin:0;padding-bottom:10px}
-    .world-card h2 {font:400 1.35rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 12px;letter-spacing:-.02em}
-    .world-card p{margin:9px 0;line-height:1.45}
-    .world-card-note {font-size:.78rem;color:var(--station-muted)}
-    .world-reading{display:block;margin-top:9px;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere;color:var(--station-muted);font-variant-numeric:tabular-nums}
-    .world-emphasis{font-weight:550;font-size:1rem;color:var(--station-ink)}
-    .world-meters{display:grid;gap:10px;margin:16px 0}
-    .world-meter label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.82rem;color:var(--station-muted)}
-    .world-meter label span{color:var(--station-ink);font:500 .83rem/1.2 ui-monospace,Consolas,monospace}
-    .world-meter meter{display:block;width:100%;height:4px;margin-top:6px;appearance:none;background:transparent}
+    .station-tabs button:hover,.eco-nav button:hover{background:var(--station-field)}
+    .world-grid{flex:1;display:flex;min-width:0;min-height:0;overflow:hidden}
+    .station-panel{flex:1;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--station-rule) transparent;scrollbar-gutter:stable;padding:18px 0 10px;margin-right:0;animation:station-fade .15s ease-out}
+    #panel-ecology{display:flex;flex-direction:column;overflow:hidden;margin-right:0}
+    .eco-content{flex:1;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--station-rule) transparent;scrollbar-gutter:stable;margin-right:0}
+    @keyframes station-fade{from{opacity:.6}to{opacity:1}}
+    .world-card{min-width:0;padding:0 0 17px;margin:0 0 17px;border:0;border-bottom:1px solid var(--station-rule)}
+    .world-card:last-child{border-bottom:0;margin-bottom:0;padding-bottom:6px}
+    .world-card h2,.station-section h3{font:400 1.25rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 12px;letter-spacing:-.015em}
+    .world-card p{margin:7px 0;line-height:1.4}
+    .world-card-note{font-size:.77rem;color:var(--station-muted)}
+    .world-emphasis{font-weight:600;font-size:.92rem;color:var(--station-ink)}
+    .world-meters{display:grid;gap:10px;margin:12px 0}
+    .world-meter label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.79rem;color:var(--station-muted)}
+    .world-meter label span{color:var(--station-ink);font:550 .82rem/1.2 ui-monospace,Consolas,monospace}
+    .world-meter meter{display:block;width:100%;height:4px;margin-top:5px;appearance:none;background:transparent}
     .world-meter meter::-webkit-meter-bar{background:var(--station-rule);border:0;border-radius:0;height:4px}
     .world-meter meter::-webkit-meter-optimum-value,.world-meter meter::-webkit-meter-suboptimum-value,.world-meter meter::-webkit-meter-even-less-good-value{background:var(--station-meter);border-radius:0}
     .world-meter meter::-moz-meter-bar{background:var(--station-meter)}
-    .station-weather {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:0 0 18px;border-bottom:1px solid var(--station-rule)}
-    .station-weather-number {font:400 3.4rem/.96 Georgia,"Times New Roman",serif;letter-spacing:-.06em;font-variant-numeric:lining-nums tabular-nums}
-    .station-weather-symbol{width:52px;height:52px;color:var(--station-muted);stroke-width:1}
-    .climate-state{font-size:.86rem;font-weight:650;margin:12px 0 2px}
-    .climate-detail{font-size:.8rem;color:var(--station-muted)}
-    .station-weather-meta{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
-    .station-weather-meta span{display:block;color:var(--station-muted);font-size:.7rem}
-    .station-weather-meta strong{display:block;font:500 .91rem/1.3 ui-monospace,Consolas,monospace;color:var(--station-ink);white-space:nowrap;margin-top:3px}
-    .climate-options {display:grid;grid-template-columns:1fr;gap:0;margin-top:18px}
-    .climate-options label,.world-strength {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--station-rule);font-size:.83rem;color:var(--station-muted)}
-    .world-page select {min-height:36px;min-width:0;width:100%;padding:5px 6px;border:1px solid var(--station-rule);border-radius:2px;background:var(--station-paper);color:var(--station-ink);font:500 .81rem/1.3 system-ui,sans-serif;cursor:pointer}
-    .world-page select:disabled{opacity:.45;cursor:default}
-    .world-page select option {background:var(--station-paper);color:var(--station-ink)}
-    .pouch-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:15px 0;background:var(--station-rule);border:1px solid var(--station-rule)}
-    .pouch-slots button {display:grid;place-items:center;align-content:center;gap:5px;min-height:65px;padding:9px 4px;border:0;border-radius:0;background:var(--station-paper);color:var(--station-muted);font:500 .72rem/1.15 system-ui,sans-serif;cursor:pointer;position:relative}
-    .pouch-slots button svg{width:25px;height:25px;stroke-width:1.25}
-    .pouch-slots button:hover{background:var(--station-field);color:var(--station-ink)}
-    .pouch-slots button[aria-pressed="true"]{background:var(--station-accent-bg);color:var(--station-accent);box-shadow:inset 0 0 0 1.5px var(--station-accent)}
-    .pouch-slots button[data-force="observe"]{grid-column:1/-1;display:flex;min-height:40px;gap:10px;justify-content:flex-start;padding:8px 12px}
-    .pouch-slots button[data-force="observe"][aria-pressed="true"]{background:var(--station-field);color:var(--station-ink);box-shadow:inset 3px 0 var(--station-active)}
-    .world-apply{display:block;width:100%;min-height:42px;margin-top:19px;border:1px solid var(--station-active);border-radius:2px;background:var(--station-active);color:var(--station-button-ink);font:600 .82rem/1.2 system-ui,sans-serif;cursor:pointer}
-    .world-apply:disabled{border-color:var(--station-rule);background:var(--station-field);color:var(--station-muted);cursor:default}
-    .world-apply[data-active="true"]{background:var(--station-accent-bg);border-color:var(--station-accent);color:var(--station-accent)}
-    .world-page-footer {margin-top:auto;padding:13px 0 19px;border-top:1px solid var(--station-rule);display:flex;gap:8px;align-items:center;color:var(--station-muted);font-size:.71rem}
-    .station-save-dot{width:6px;height:6px;border-radius:50%;background:var(--station-meter);flex:none}
-    @media(max-width:690px){.view-switch{top:12px;right:12px}.world-entry{top:12px;left:12px}.world-entry button{padding:0 10px}.world-entry .world-cancel{padding:0}.world-entry svg{width:18px;height:18px}#world-entry-label{max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.island-view{aspect-ratio:1/1.2;min-height:340px}.island-view .island-caption{left:4%;bottom:5%}}
-    @media(max-width:840px) and (orientation:portrait),(max-width:560px){body.world-page-open{--scene-height:44dvh;height:var(--scene-height);min-height:0;max-height:var(--scene-height);padding:56px 10px 6px}body.world-page-open .island-view{height:100%;min-height:0;aspect-ratio:auto;max-height:none}body.world-page-open .view-switch{right:12px;top:12px}body.world-page-open .island-caption{bottom:0;left:2%;font-size:.64rem;gap:0}body.world-page-open .island-caption a{font-size:.72rem}.world-page{inset:var(--scene-height) 0 0;width:100%;height:calc(100dvh - var(--scene-height));border-left:0;border-top:1px solid var(--station-rule);animation:station-fade .15s ease-out}.world-page-shell{padding:0 18px}.world-page-header{padding:11px 0 0}.station-heading{padding-bottom:9px}.station-heading small{display:none}.world-page-header h1{font-size:1.5rem}.world-back{height:36px;min-height:36px}.world-back svg{transform:rotate(90deg)}.station-panel{padding-top:17px}.world-card{padding-bottom:15px;margin-bottom:15px}.station-tabs button{min-height:42px}.pouch-slots button{min-height:60px}}
-    @media(prefers-reduced-motion:reduce){.world-page,.station-panel{animation:none}}
-
-    /* Compact field notes: overview, expandable ecological records. */
-    body.world-page-open{--sidebar-width:clamp(320px,32vw,440px)}
-    .station-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
-    .station-tabs button{font-size:.78rem;padding-inline:3px}
-    .station-dayline{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--station-rule);padding:0 0 12px;margin:0 0 18px;color:var(--station-muted);font-size:.79rem}
-    .station-dayline strong{font:500 .92rem/1.3 ui-monospace,Consolas,monospace;color:var(--station-ink)}
-    .resident-ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-    .resident-ledger>div{border-left:1px solid var(--station-rule);padding-left:12px}
+    .resident-ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .resident-ledger>div{border-left:1px solid var(--station-rule);padding-left:10px}
     .resident-ledger>div:first-child{padding-left:0;border-left:0}
     .resident-ledger strong{display:block;font:400 1.65rem/1 Georgia,"Times New Roman",serif;color:var(--station-ink);font-variant-numeric:lining-nums tabular-nums}
-    .resident-ledger span{display:block;font-size:.73rem;color:var(--station-muted);margin-top:5px;white-space:nowrap}
+    .resident-ledger span{display:block;font-size:.71rem;color:var(--station-muted);margin-top:5px;white-space:nowrap}
     .station-sr{position:absolute!important;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
-    .ecology-intro{padding-bottom:14px;margin-bottom:0}
-    .ecology-intro .world-card-note{margin:0}
-    .ecology-intro .world-reading{font-family:ui-monospace,Consolas,monospace;font-size:.71rem;margin-top:10px}
-    .station-details{border-bottom:1px solid var(--station-rule);margin:0}
-    .station-details summary{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;gap:8px;align-items:center;cursor:pointer;padding:15px 0;list-style:none;min-width:0}
+    .eco-nav{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;border:1px solid var(--station-rule);background:var(--station-rule);margin-bottom:19px}
+    .eco-nav button{min-width:0;min-height:37px;padding:6px 2px;border:0;background:var(--station-paper);color:var(--station-muted);font:550 .73rem/1.2 system-ui,sans-serif;cursor:pointer}
+    .eco-nav button[aria-selected="true"]{background:var(--station-active);color:var(--station-button-ink)}
+    .station-section{margin:0 0 15px}
+    .station-section h3{margin-bottom:9px}
+    .station-details{border-top:1px solid var(--station-rule);margin:0}
+    .station-details:last-child{border-bottom:1px solid var(--station-rule)}
+    .world-card .station-details:last-child{border-bottom:0}
+    .station-details summary{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;padding:13px 0;list-style:none;color:var(--station-ink);font-size:.81rem;font-weight:560}
     .station-details summary::-webkit-details-marker{display:none}
-    .station-details summary span{font:400 1.1rem/1.25 Georgia,"Times New Roman",serif;color:var(--station-ink)}
-    .station-details summary small{font-size:.68rem;color:var(--station-muted);text-align:right;line-height:1.25}
-    .station-details summary::after{content:"";width:7px;height:7px;border-right:1px solid var(--station-muted);border-bottom:1px solid var(--station-muted);transform:rotate(-45deg);justify-self:center}
+    .station-details summary::after{content:"";width:7px;height:7px;border-right:1px solid var(--station-muted);border-bottom:1px solid var(--station-muted);transform:rotate(-45deg);margin-right:3px;flex:none}
     .station-details[open] summary::after{transform:rotate(45deg)}
-    .station-details summary:hover{color:var(--station-ink);background:var(--station-field)}
+    .station-details summary:hover{background:var(--station-field)}
+    .station-details .station-records{padding-bottom:8px}
     .station-details summary:focus-visible{outline:2px solid var(--station-accent);outline-offset:3px}
-    .station-records{margin:0 0 12px;padding:0}
-    .station-records>div{display:grid;grid-template-columns:minmax(82px,31%) minmax(0,1fr);gap:8px;align-items:baseline;padding:9px 0;border-top:1px solid var(--station-rule)}
-    .station-records dt{font-size:.73rem;color:var(--station-muted);line-height:1.4}
-    .station-records dd{min-width:0;margin:0;font-size:.78rem;line-height:1.5;color:var(--station-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-    @media(max-width:480px){.station-tabs button{font-size:.74rem}.station-details summary{padding:12px 0}.station-panel{padding-top:16px}.station-records>div{grid-template-columns:minmax(75px,30%) minmax(0,1fr);gap:7px}.resident-ledger span{font-size:.68rem}}
+    .station-records{margin:0;padding:0;min-width:0}
+    .station-records>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--station-rule)}
+    .station-records>div:last-child{border-bottom:0}
+    .station-records dt{font-size:.78rem;color:var(--station-muted);line-height:1.35;min-width:0;overflow-wrap:break-word}
+    .station-records dd{min-width:0;margin:0;font-size:.83rem;line-height:1.35;color:var(--station-ink);text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:168px}
+    .station-number{font-weight:560}
+    .station-unit{font-size:.72rem;color:var(--station-muted);margin-left:4px;white-space:nowrap}
+    .inspect-name{display:block;font-weight:650;font-size:.91rem}
+    .inspect-status{font-size:.76rem;color:var(--station-muted);margin-top:4px}
+    .inspect-status:empty{display:none}
+    .inspect-hint{font-size:.76rem;color:var(--station-muted);margin:0}
+    .station-inspection-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .station-inspection-title h2{margin:0 0 10px}
+    .station-text-button{padding:5px;border:0;background:none;font:550 .74rem/1.3 system-ui,sans-serif;color:var(--station-muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+    .station-weather{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:0 0 12px}
+    .station-weather-number{font:400 3rem/.96 Georgia,"Times New Roman",serif;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+    .station-weather-symbol{width:48px;height:48px;color:var(--station-muted);stroke-width:1}
+    .climate-detail{font-size:.78rem;color:var(--station-muted);margin-top:7px}
+    .climate-detail:empty{display:none}
+    .climate-options{display:grid;grid-template-columns:1fr;gap:0;margin-top:10px}
+    .climate-options label,.world-strength{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--station-rule);font-size:.81rem;color:var(--station-muted)}
+    .world-page select{min-height:34px;min-width:0;width:100%;padding:5px 6px;border:1px solid var(--station-rule);border-radius:2px;background:var(--station-paper);color:var(--station-ink);font:500 .81rem/1.3 system-ui,sans-serif;cursor:pointer}
+    .world-page select:disabled{opacity:.45;cursor:default}
+    .world-page select option{background:var(--station-paper);color:var(--station-ink)}
+    .pouch-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:12px 0;background:var(--station-rule);border:1px solid var(--station-rule)}
+    .pouch-slots button{display:grid;place-items:center;align-content:center;gap:5px;min-height:59px;padding:7px 3px;border:0;border-radius:0;background:var(--station-paper);color:var(--station-muted);font:500 .72rem/1.15 system-ui,sans-serif;cursor:pointer;position:relative}
+    .pouch-slots button svg{width:23px;height:23px;stroke-width:1.25}
+    .pouch-slots button:hover{background:var(--station-field);color:var(--station-ink)}
+    .pouch-slots button[aria-pressed="true"]{background:var(--station-accent-bg);color:var(--station-accent);box-shadow:inset 0 0 0 1.5px var(--station-accent)}
+    .pouch-slots button[data-force="observe"]{grid-column:1/-1;display:flex;min-height:36px;gap:8px;justify-content:flex-start;padding:6px 10px}
+    .pouch-slots button[data-force="observe"][aria-pressed="true"]{background:var(--station-field);color:var(--station-ink);box-shadow:inset 3px 0 var(--station-active)}
+    .world-apply{display:block;width:100%;min-height:40px;margin-top:12px;border:1px solid var(--station-active);border-radius:2px;background:var(--station-active);color:var(--station-button-ink);font:600 .82rem/1.2 system-ui,sans-serif;cursor:pointer}
+    .world-apply:disabled{border-color:var(--station-rule);background:var(--station-field);color:var(--station-muted);cursor:default}
+    .world-apply[data-active="true"]{background:var(--station-accent-bg);border-color:var(--station-accent);color:var(--station-accent)}
+    #influence-status:empty{display:none}
+    .world-page-footer{flex:none;margin-top:auto;padding:12px 0 15px;border-top:1px solid var(--station-rule);display:flex;gap:7px;align-items:center;color:var(--station-muted);font-size:.7rem}
+    .station-save-dot{width:6px;height:6px;border-radius:50%;background:var(--station-meter);flex:none}
+    .world-page-footer[data-state="warning"] .station-save-dot{background:var(--station-accent)}
+    @media(max-width:690px){.view-switch{top:12px;right:12px}.world-entry{top:12px;left:12px}.world-entry button{padding:0 10px}.world-entry .world-cancel{padding:0}.world-entry svg{width:18px;height:18px}#world-entry-label{max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.island-view{aspect-ratio:1/1.2;min-height:340px}.island-view .island-caption{left:4%;bottom:5%}}
+    @media(max-width:840px) and (orientation:portrait),(max-width:560px){
+      body.world-page-open{--scene-height:43dvh;height:var(--scene-height);min-height:0;max-height:var(--scene-height);padding:56px 10px 6px}
+      body.world-page-open .world-entry{visibility:visible}
+      body.world-page-open .island-view{height:100%;min-height:0;aspect-ratio:auto;max-height:none}
+      body.world-page-open .view-switch{right:12px;top:12px}
+      body.world-page-open .island-caption{bottom:0;left:2%;font-size:.64rem;gap:0}
+      body.world-page-open .island-caption a{font-size:.72rem}
+      .world-page{inset:var(--scene-height) 0 0;width:100%;height:calc(100dvh - var(--scene-height));border-right:0;border-top:1px solid var(--station-rule);animation:station-fade .15s ease-out}
+      .world-page-shell{padding:0 17px}
+      .world-page-header{padding:9px 0 0}
+      .station-heading{margin-bottom:3px}
+      .world-page-header h1{font-size:1.4rem}
+      .world-back{height:33px;min-height:33px}
+      .world-back svg{transform:rotate(-90deg)}
+      .station-dayline{padding-bottom:4px;font-size:.74rem}
+      .station-tabs button{min-height:38px;font-size:.76rem}
+      .station-panel{padding-top:14px}
+      .station-panel:not(#panel-ecology),.eco-content{padding-inline-end:12px}
+      .world-card{padding-bottom:13px;margin-bottom:13px}
+      .eco-nav{margin-bottom:12px}
+      .world-page-footer{padding:5px 0 7px;font-size:.67rem}
+    }
+    @media(max-height:650px) and (max-width:560px){.world-page-header{padding-top:4px}.station-heading{margin-bottom:1px}.world-back{height:30px;min-height:30px}.station-dayline{padding-bottom:2px}.station-tabs button{min-height:34px}.station-panel{padding-top:9px}.eco-nav{margin-bottom:10px}.eco-nav button{min-height:32px}}
+    @media(max-width:480px){.station-records>div{gap:8px;padding:7px 0}.station-records dd{max-width:148px}.station-details summary{padding:11px 0}.resident-ledger span{font-size:.68rem}}
+    @media(prefers-reduced-motion:reduce){.world-page,.station-panel{animation:none}}
   </style>
 </head>
 <body>
@@ -398,14 +429,15 @@
       <span>noya · island</span>
     </div>
     <nav class="world-entry" id="world-entry" aria-label="World interface">
-      <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M15 4.5v15M17.5 9h1M17.5 12h1M17.5 15h1"/></svg><span id="world-entry-label">World</span></button>
+      <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M9 4.5v15M5.5 9h1M5.5 12h1M5.5 15h1"/></svg><span id="world-entry-label">World</span></button>
       <button class="world-cancel" id="world-cancel" type="button" hidden aria-label="Cancel active influence" title="Cancel influence">×</button>
     </nav>
   </section>
   <aside class="world-page" id="world-page" hidden aria-labelledby="world-page-title">
     <div class="world-page-shell">
       <header class="world-page-header">
-        <div class="station-heading"><div><small>NOYA / ISLAND</small><h1 id="world-page-title">Field station</h1></div><button type="button" id="world-back" class="world-back" aria-label="Collapse World sidebar" title="Close console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+        <div class="station-heading"><h1 id="world-page-title">Field station</h1><button type="button" id="world-back" class="world-back" aria-label="Collapse World sidebar" title="Close console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button></div>
+        <div class="station-dayline"><span id="overview-season">Spring · Clear</span><strong id="overview-clock">08:00</strong></div>
         <div class="station-tabs" role="tablist" aria-label="World console">
           <button type="button" id="tab-observe" role="tab" aria-controls="panel-observe" aria-selected="true" tabindex="0" data-station-tab="observe">Observe</button>
           <button type="button" id="tab-ecology" role="tab" aria-controls="panel-ecology" aria-selected="false" tabindex="-1" data-station-tab="ecology">Ecology</button>
@@ -415,66 +447,32 @@
       </header>
       <div class="world-grid">
         <div class="station-panel" id="panel-observe" role="tabpanel" aria-labelledby="tab-observe" data-station-panel="observe">
-          <div class="station-dayline"><span id="overview-season">Spring · Clear</span><strong id="overview-clock">08:00</strong></div>
           <section class="world-card" aria-labelledby="duck-title">
-            <h2 id="duck-title">Duck</h2><strong id="island-action" class="world-emphasis" role="status">Exploring the island</strong>
+            <h2 id="duck-title">Duck</h2><strong id="island-action" class="world-emphasis" role="status">Exploring</strong>
             <div class="world-meters"><div class="world-meter"><label for="duck-energy-meter">Energy<span id="duck-energy-value">85%</span></label><meter id="duck-energy-meter" min="0" max="100" value="85">85%</meter></div><div class="world-meter"><label for="duck-full-meter">Fullness<span id="duck-full-value">76%</span></label><meter id="duck-full-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="duck-water-meter">Hydration<span id="duck-water-value">82%</span></label><meter id="duck-water-meter" min="0" max="100" value="82">82%</meter></div></div>
-            <span id="duck-metrics" class="world-reading">Dry</span><span id="duck-motive" class="world-reading">Exploration</span>
+            <details class="station-details"><summary>Physiology &amp; behaviour</summary><dl class="station-records" id="duck-records"></dl></details>
           </section>
           <section class="world-card" aria-labelledby="residents-title">
             <h2 id="residents-title">Residents</h2>
-            <div class="resident-ledger"><div><strong id="station-home">5</strong><span>At home</span></div><div><strong id="station-travel">0</strong><span>Travelling</span></div><div><strong id="station-away">0</strong><span>Off island</span></div></div>
-            <span id="resident-metrics" class="station-sr">Residents</span>
-          </section>
-          <section class="world-card" aria-labelledby="snapshot-title">
-            <h2 id="snapshot-title">Island at a glance</h2><span id="eco-metrics" class="world-reading">Pond · humidity · plants</span>
-            <div class="world-meters"><div class="world-meter"><label for="pond-fill-meter">Pond level<span id="pond-fill-value">76%</span></label><meter id="pond-fill-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="air-humidity-meter">Air humidity<span id="air-humidity-value">56%</span></label><meter id="air-humidity-meter" min="0" max="100" value="56">56%</meter></div></div>
+            <div class="resident-ledger"><div><strong id="station-home">20</strong><span>At home</span></div><div><strong id="station-travel">0</strong><span>Travelling</span></div><div><strong id="station-away">0</strong><span>Off island</span></div></div>
           </section>
           <section class="world-card" aria-labelledby="inspect-title">
-            <h2 id="inspect-title">Inspection</h2><p id="pouch-detail" class="world-card-note">Select a subject or follow the duck.</p><span id="local-metrics" class="world-reading">Local soil · light · shelter</span>
+            <div class="station-inspection-title"><h2 id="inspect-title">Inspection</h2><button id="clear-inspection" class="station-text-button" type="button" hidden>Clear</button></div>
+            <p id="inspection-hint" class="inspect-hint">Select an object or a point on the island.</p>
+            <div id="inspection-content" hidden><strong class="inspect-name" id="subject-name"></strong><div class="inspect-status" id="subject-status"></div><dl class="station-records" id="subject-records"></dl><details class="station-details"><summary>Local environment</summary><dl class="station-records" id="local-records"></dl></details></div>
           </section>
         </div>
         <div class="station-panel" id="panel-ecology" role="tabpanel" aria-labelledby="tab-ecology" data-station-panel="ecology" hidden>
-          <section class="world-card ecology-intro"><h2>Ecosystem</h2><p class="world-card-note">Matter and energy move between land, water and organisms.</p><span id="mass-balance" class="world-reading">Matter balance</span></section>
-          <details class="station-details" open><summary><span>Water &amp; carbon</span><small id="pond-summary">Pond</small></summary>
-            <dl class="station-records">
-              <div><dt>Water quality</dt><dd id="water-quality">—</dd></div>
-              <div><dt>Water layers</dt><dd id="pond-layers">—</dd></div>
-              <div><dt>Carbon pools</dt><dd id="aquatic-carbon">—</dd></div>
-              <div><dt>Living &amp; mineral C</dt><dd id="aquatic-carbon-biota">—</dd></div>
-              <div><dt>Carbon transfers</dt><dd id="aquatic-carbon-flux">—</dd></div>
-              <div><dt>Chemistry &amp; gas flux</dt><dd id="aquatic-carbon-chemistry">—</dd></div>
-            </dl>
-          </details>
-          <details class="station-details"><summary><span>Land &amp; vegetation</span><small id="land-summary">Grass and trees</small></summary>
-            <dl class="station-records">
-              <div><dt>Vegetation</dt><dd id="vegetation-reading">—</dd></div>
-              <div><dt>Carbon uptake</dt><dd id="carbon-cycle">-</dd></div>
-               <div><dt>Soil life</dt><dd id="soil-life">-</dd></div>
-                <div><dt>Organic reserves</dt><dd id="nutrient-reserves">-</dd></div>
-                <div><dt>Leaf litter</dt><dd id="leaf-litter">-</dd></div>
-                <div><dt>Tree foliage</dt><dd id="tree-foliage">-</dd></div>
-               <div><dt>Ground cover</dt><dd id="ground-life">-</dd></div>
-               <div><dt>Surface water</dt><dd id="dynamic-water">-</dd></div>
-              <div><dt>Soil heat</dt><dd id="thermal-metrics">—</dd></div>
-              <div><dt>Groundwater</dt><dd id="groundwater-metrics">—</dd></div>
-              <div><dt>Moisture exchange</dt><dd id="vapor-cycle">—</dd></div>
-              <div><dt>Sediment &amp; roof</dt><dd id="terrain-metrics">—</dd></div>
-            </dl>
-          </details>
-          <details class="station-details"><summary><span>Built environment</span><small id="built-summary">Condition</small></summary>
-            <dl class="station-records">
-              <div><dt>Materials</dt><dd id="material-cycle">—</dd></div>
-              <div><dt>Buildings</dt><dd id="building-cycle">—</dd></div>
-            </dl>
-          </details>
+          <div class="eco-nav" role="tablist" aria-label="Ecological records"><button type="button" id="eco-tab-water" role="tab" aria-controls="eco-water" aria-selected="true" tabindex="0" data-eco-tab="water">Water</button><button type="button" id="eco-tab-soil" role="tab" aria-controls="eco-soil" aria-selected="false" tabindex="-1" data-eco-tab="soil">Soil</button><button type="button" id="eco-tab-life" role="tab" aria-controls="eco-life" aria-selected="false" tabindex="-1" data-eco-tab="life">Plants</button><button type="button" id="eco-tab-built" role="tab" aria-controls="eco-built" aria-selected="false" tabindex="-1" data-eco-tab="built">Built</button><button type="button" id="eco-tab-ledger" role="tab" aria-controls="eco-ledger" aria-selected="false" tabindex="-1" data-eco-tab="ledger">Balance</button></div>
+          <div class="eco-content" id="eco-content"><div id="eco-water" data-eco-page="water" role="tabpanel" aria-labelledby="eco-tab-water"></div>
+          <div id="eco-soil" data-eco-page="soil" role="tabpanel" aria-labelledby="eco-tab-soil" hidden></div>
+          <div id="eco-life" data-eco-page="life" role="tabpanel" aria-labelledby="eco-tab-life" hidden></div>
+          <div id="eco-built" data-eco-page="built" role="tabpanel" aria-labelledby="eco-tab-built" hidden></div>
+          <div id="eco-ledger" data-eco-page="ledger" role="tabpanel" aria-labelledby="eco-tab-ledger" hidden></div></div>
         </div>
-        <div class="station-panel" id="panel-climate" role="tabpanel" aria-labelledby="tab-climate" data-station-panel="climate" hidden><section class="world-card" aria-labelledby="weather-title">
-          <h2 id="weather-title">Atmosphere</h2><div class="station-weather"><div><div id="station-temp" class="station-weather-number">13°</div>
-          <div class="climate-state" id="climate-state">Spring · Clear</div>
-          <div class="climate-detail" id="climate-detail">Sunshine · light breeze</div>
-          </div><svg id="station-weather-symbol" class="station-weather-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><div class="station-weather-meta"><div><span>Local time</span><strong id="station-clock">08:00</strong></div><div><span>Cloud cover</span><strong id="station-cloud">—</strong></div><div><span>Wind</span><strong id="station-wind">—</strong></div><div><span>Pressure</span><strong id="station-pressure">—</strong></div><div><span>Humidity</span><strong id="station-humidity">—</strong></div></div></div><div class="status" id="climate-metrics">08:00 · 13°C · simulated</div>
-          <div class="climate-options">
+        <div class="station-panel" id="panel-climate" role="tabpanel" aria-labelledby="tab-climate" data-station-panel="climate" hidden><section class="world-card" aria-label="Atmosphere">
+          <div class="station-weather"><div><div id="station-temp" class="station-weather-number">13°C</div><div class="climate-detail" id="climate-detail"></div></div><svg id="station-weather-symbol" class="station-weather-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg></div><dl class="station-records" id="climate-records"></dl>
+        </section><section class="world-card" aria-label="Climate settings"><h2>Climate settings</h2><div class="climate-options">
       <label>Season<select id="season-select" aria-label="Island season"><option value="auto">Auto</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
       <label>Weather<select id="weather-select" aria-label="Island weather"><option value="auto">Auto</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="fog">Fog</option><option value="wind">Wind</option><option value="storm">Storm</option></select></label>
       <label>Intensity<select id="intensity-select" aria-label="Weather intensity"><option value="auto">Auto</option><option value="light">Light</option><option value="moderate">Medium</option><option value="strong">Strong</option></select></label>
@@ -483,12 +481,10 @@
         </section></div>
         <div class="station-panel" id="panel-influence" role="tabpanel" aria-labelledby="tab-influence" data-station-panel="influence" hidden><section class="world-card world-influences" aria-labelledby="influence-title">
           <h2 id="influence-title">Environmental tools</h2>
-          <p class="world-card-note" id="influence-mode-label">Observe only · no intervention</p>
-          <p class="world-card-note">Select a tool, activate it, then mark a point on the island.</p>
           <div class="pouch-slots" id="influence-tools"><button type="button" data-force="observe" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.4-5.7 9.5-5.7 9.5 5.7 9.5 5.7S18.1 17.7 12 17.7 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg><span>Observe</span></button><button type="button" data-force="rain" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 13a4 4 0 0 1 .8-7.9A5 5 0 0 1 16.3 6a3.5 3.5 0 0 1 .7 7H6m2 3-1 3m5-3-1 4m5-4-1 3"/></svg><span>Rain</span></button><button type="button" data-force="wind" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h12a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h8a2 2 0 1 1-2 2"/></svg><span>Gust</span></button><button type="button" data-force="heat" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Warmth</span></button><button type="button" data-force="cold" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 5l3 3 3-3m-6 14 3-3 3 3M5 11l4-1-1-4m11 7-4 1 1 4M5 13l4 1-1 4m11-7-4-1 1-4"/></svg><span>Cold</span></button><button type="button" data-force="shade" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13a9 9 0 0 1 18 0H3m9-9v15q0 3 3 2m-3-8q-4-6 0-9 4 3 0 9"/></svg><span>Shade</span></button><button type="button" data-force="nutrient" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M5 21h14M8 14l2 1m4-1 2 1M12 11V4m0 3C7 7 6 4 6 3c4 0 6 2 6 4Zm0 3c4 0 6-3 6-5-4 0-6 2-6 5Z"/></svg><span>Nutrients</span></button><button type="button" data-force="seed" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v-8m0 2C6 14 4 11 4 7c5 0 8 3 8 7Zm0-2c5 0 8-3 8-8-5 0-8 3-8 8ZM5 20h14"/></svg><span>Seeds</span></button><button type="button" data-force="stone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2-6 6-3 5 3 2 6-4 3H6Zm13-6 3-4 3 5-2 4"/></svg><span>Pebbles</span></button><button type="button" data-force="leaf" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 4c0 10-4 15-10 15-4 0-6-3-5-7C5 6 12 5 19 4ZM3 21l12-12m-8 7v-5m4 1h5"/></svg><span>Leaf litter</span></button></div>
-          <label class="world-strength">Strength <select id="influence-strength" aria-label="Influence strength"><option value="0.45">Light</option><option value="0.75" selected>Medium</option><option value="1">Strong</option></select></label>
-          <button type="button" class="world-apply" id="world-apply">Observe only</button>
-          <p class="world-card-note" id="influence-status" role="status">Observe mode · no intervention.</p>
+          <label class="world-strength" id="strength-row" hidden>Strength <select id="influence-strength" aria-label="Influence strength"><option value="0.45">Light</option><option value="0.75" selected>Medium</option><option value="1">Strong</option></select></label>
+          <button type="button" class="world-apply" id="world-apply" hidden>Activate</button>
+          <p class="world-card-note" id="influence-status" role="status"></p>
         </section></div>
       </div>
       <footer class="world-page-footer"><span class="station-save-dot" aria-hidden="true"></span><span id="save-status" aria-live="polite">Local autosave</span></footer>
@@ -666,7 +662,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=nutrient-20261229"></script>
+  <script type="module" src="./js/island-renderer.js?v=station-20261229"></script>
 
 </body>
 </html>
