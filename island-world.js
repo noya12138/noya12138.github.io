@@ -1,0 +1,723 @@
+import {createTerrain} from "./island-terrain.js";
+import {createHydrology} from "./island-hydrology.js";
+// Pure simulation. No DOM, canvas, or browser scheduling dependencies.
+      const forceLabels={rain:"Local rain",wind:"Wind gust",heat:"Warm air",cold:"Cold air",shade:"Shade",nutrient:"Nutrient deposit",seed:"Scattered seed",stone:"Dropped pebbles",leaf:"Falling leaves"};
+      const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+      const outline=[[-6.65,-3.3],[-6.05,-4.03],[-2.6,-4.38],[2.9,-4.29],[6.0,-4.03],[6.75,-3.22],[6.85,.4],[6.35,2.8],[5.15,3.85],[1.9,4.1],[-2.1,4.0],[-5.45,3.65],[-6.55,2.55],[-6.85,-.55]].map(([x,z])=>[x*1.16,z*1.15]);
+      function allowedWeather(season,weather){return ["auto","clear","cloudy","fog","wind"].includes(weather)||(season==="winter"?weather==="snow":["rain","storm"].includes(weather));}
+      const seasonLabel={spring:"Spring",summer:"Summer",autumn:"Autumn",winter:"Winter"},weatherLabel={clear:"Clear",cloudy:"Cloudy",rain:"Rain",snow:"Snow",fog:"Fog",wind:"Wind",storm:"Storm"};
+      function mixHex(a,b,t){t=clamp(t,0,1);const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);return "#"+[16,8,0].map(k=>Math.round(((x>>k)&255)*(1-t)+((y>>k)&255)*t).toString(16).padStart(2,"0")).join("");}
+      const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+      const wave=(t,period,offset=0)=>.5+.5*Math.sin(t*(Math.PI*2/period)+offset);
+      const random01=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+      const trailZ=x=>2.04+.30*Math.sin(x*.72)+.14*Math.sin(x*1.16);
+      const letters=[
+        ["00000","00000","11111","10001","10001","10001","10001"], // n
+        ["00000","00000","11111","10001","10001","10001","11111"], // o
+        ["00000","10001","10001","10001","01111","00001","11111"], // y
+        ["00000","00000","01111","00001","11111","10001","11111"]  // a
+      ];
+      const bw=.49,bh=.54,gap=.42,span=4*(5*bw)+3*gap,startX=-span/2;
+      const treeSpecs=[[5.95,3.35,1.43],[-5.7,3.18,1.53]];
+      const margin=.65, cell=.23, originNav=[-8.5,-5.0];
+      const buildingZones=letters.map((_,i)=>({x1:startX+i*(5*bw+gap)-.11,x2:startX+i*(5*bw+gap)+5*bw+.11,z1:-2.3,z2:-1.06}));
+      const treeZones=treeSpecs;
+      const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+      function segDistance(p,a,b) {
+        const dx=b[0]-a[0],dz=b[1]-a[1],f=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz),0,1);
+        return Math.hypot(p[0]-a[0]-f*dx,p[1]-a[1]-f*dz);
+      }
+      function free(p) {
+        const [x,z]=p;
+        let inside=false;
+        for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+          const a=outline[i],b=outline[j];
+          if(segDistance(p,a,b)<margin)return false;
+          if((a[1]>z)!==(b[1]>z) && x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+        }
+        if(!inside)return false;
+        for(const b of buildingZones){
+          const dx=x-clamp(x,b.x1,b.x2),dz=z-clamp(z,b.z1,b.z2);
+          if(Math.hypot(dx,dz)<.65)return false;
+        }
+        for(const [tx,tz,s] of treeZones)if(Math.hypot(x-tx,z-tz)<.53+.33*s)return false;
+        return true;
+      }
+      function clearSegment(a,b) {
+        const count=Math.max(1,Math.ceil(dist(a,b)/.09));
+        for(let i=0;i<=count;i++){const t=i/count;if(!free([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]))return false;}
+        return true;
+      }
+      const itemTypes={seed:{name:"Seed",color:"#d5a54d",use:"Feed"},flower:{name:"Flower",color:"#e7a3bb",use:"Plant"},leaf:{name:"Leaf",color:"#c38a47",use:"Mulch"},stone:{name:"Stone",color:"#929c97",use:"Place"}};
+      const puddles=[[-3.8,1.5,.62,.39],[2.9,.65,.55,.35],[-.94,3.30,.43,.26]];
+      const pond={x:1.65,z:3.25,rx:1.19,rz:.73};
+      const pondFactor=([x,z])=>Math.sqrt(((x-pond.x)/pond.rx)**2+((z-pond.z)/pond.rz)**2);
+      function onIsland(p){
+        let inside=false;for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+          const a=outline[i],b=outline[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+        }return inside;
+      }
+const terrain=createTerrain(outline,pond,puddles,buildingZones);
+export const terrainHeight=terrain.height,terrainMesh=terrain.mesh;
+export {forceLabels,clamp,outline,allowedWeather,seasonLabel,weatherLabel,mixHex,smooth,wave,random01,trailZ,letters,bw,bh,gap,span,startX,treeSpecs,buildingZones,dist,free,clearSegment,itemTypes,puddles,pond,pondFactor,onIsland};
+export const FIXED_DT=1/30;
+function rng(seed){let n=seed>>>0;const draw=()=>{n=(n+0x6D2B79F5)>>>0;let t=n;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};draw.state=()=>n;draw.restore=value=>{if(!Number.isInteger(value)||value<0||value>0xffffffff)throw new Error('Invalid random state');n=value;};return draw;}
+function readonlyCopy(v){if(v===null||typeof v!=="object")return v;if(Array.isArray(v))return Object.freeze(v.map(readonlyCopy));return Object.freeze(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,readonlyCopy(x)])));}
+export function influenceAtPoint(disturbances,p){
+  const out={rain:0,wind:0,heat:0,cold:0,shade:0};
+  for(const f of disturbances){const d=dist(p,f.p)/f.radius;if(d>=1)continue;const weight=f.strength*(1-d*d)*Math.exp(-f.age/f.decay);out[f.kind]=(out[f.kind]||0)+weight;}return out;
+}
+export function createIslandWorld({seed=(Math.random()*4294967296)>>>0,physics=null,checkpoint=null}={}){
+let config={season:"auto",weather:"auto",intensity:"auto",time:"auto"},instant=false;
+let seconds=0,stepCount=0,accumulator=0,revision=0, cachedRevision=-1,cached=null;
+const simulationRandom=rng(seed),visualRandom=rng(seed^0x9e3779b9);
+let actionText="Exploring the island";const showAction=label=>{actionText=label;};
+let solarPhase=.34,daylight=.84,nightMix=.16,twilight=0,airTemperature=13,iceCover=0,soilMoisture=.43,canopyStress=0,leafFall=0,weatherEnergy=.5;
+let timeChoice="auto",timeFrom=.34,timeAt=-100,hop=-100;
+let held=null,disturbances=[],influenceEvents=0,duckAlarm=0,avoidedAt=-100;
+
+      const palettes={
+        spring:{grass1:"#a4c497",grass2:"#7fb77d",grass3:"#548b64",rim:"#719c66",edge:"#4e8158",trail:"#adc09a",trim:"#d7deaf",leaf:"#75a45d",leafLight:"#b3ce89",sky:"#e1ebdb",flower:1,autumn:0,winter:0},
+        summer:{grass1:"#79a776",grass2:"#568c60",grass3:"#3c7352",rim:"#4f8358",edge:"#2c6048",trail:"#819f70",trim:"#c7ce9e",leaf:"#316c42",leafLight:"#68a156",sky:"#e2eadb",flower:0,autumn:0,winter:0},
+        autumn:{grass1:"#c6bc82",grass2:"#a99762",grass3:"#7d8356",rim:"#aa9665",edge:"#757b4c",trail:"#d0bd87",trim:"#f0daaa",leaf:"#ba6b35",leafLight:"#e1a658",sky:"#f0e4ca",flower:0,autumn:1,winter:0},
+        winter:{grass1:"#a0a38a",grass2:"#7f8b79",grass3:"#626f65",rim:"#7e8d7c",edge:"#596b61",trail:"#aeb0a0",trim:"#d1d5c7",leaf:"#436b5a",leafLight:"#83a99b",sky:"#e1edf0",flower:0,autumn:0,winter:1}
+      };
+      // Weather is a vector of independent channels; presets guide the evolving field.
+      const weatherKinds={
+        clear:{cloud:.10,rain:0,snow:0,wind:.12,fog:.015,storm:0},
+        cloudy:{cloud:.82,rain:0,snow:0,wind:.29,fog:.15,storm:0},
+        rain:{cloud:.88,rain:.81,snow:0,wind:.43,fog:.29,storm:.08},
+        snow:{cloud:.85,rain:0,snow:.85,wind:.40,fog:.31,storm:0},
+        fog:{cloud:.60,rain:0,snow:0,wind:.10,fog:.87,storm:0},
+        wind:{cloud:.49,rain:0,snow:0,wind:.90,fog:.07,storm:0},
+        storm:{cloud:.98,rain:.96,snow:0,wind:.87,fog:.48,storm:.90}
+      };
+      const seasonCycle=["spring","summer","autumn","winter"],seasonDuration=60,dayDuration=30;
+      const weatherSequences={spring:[["clear",10,.4],["fog",8,.55],["cloudy",8,.62],["rain",16,.68],["cloudy",8,.44],["clear",10,.38]],summer:[["clear",13,.48],["wind",6,.62],["cloudy",7,.67],["storm",12,.9],["rain",7,.48],["cloudy",6,.50],["clear",9,.40]],autumn:[["clear",10,.39],["fog",8,.6],["wind",8,.76],["cloudy",7,.64],["rain",15,.70],["cloudy",7,.50],["clear",5,.35]],winter:[["clear",10,.35],["fog",7,.50],["cloudy",9,.63],["snow",17,.78],["wind",7,.65],["cloudy",5,.50],["clear",5,.34]]};
+      function seasonalWeather(season,elapsed){let phase=((elapsed%seasonDuration)+seasonDuration)%seasonDuration;for(const [name,duration,strength] of weatherSequences[season]){if(phase<duration)return {name,strength:clamp(strength*(.48+.68*Math.sin(Math.PI*(phase/duration)*.90)),.15,1),progress:phase/duration};phase-=duration;}return {name:"clear",strength:.4,progress:0};}
+      const baseTemp={spring:14,summer:27,autumn:12,winter:-5},dayLengths={spring:.52,summer:.65,autumn:.49,winter:.38};
+      function mixObj(a,b,t){const o={};for(const k of Object.keys(b))o[k]=typeof b[k]==="string"?mixHex(a[k],b[k],t):a[k]*(1-t)+b[k]*t;return o;}
+      let seasonName="spring",weatherName="clear",sFrom=palettes.spring,sAt=-100,wFrom=weatherKinds.clear,wAt=-100,seasonNow=palettes.spring,weatherNow={...weatherKinds.clear};
+      let priorSeasonChoice="auto",manualSeasonStart=0,seasonFade=8,lastIntensity="auto",tempFrom=14,tempMean=14,dayLengthNow=.52,lengthFrom=.52;
+      function timeAtPhase(t){
+        const pick=config.time;
+        if(pick!==timeChoice){timeFrom=solarPhase;timeChoice=pick;timeAt=t;}
+        const rising=.5-dayLengthNow/2,setting=.5+dayLengthNow/2;
+        const target=pick==="auto"?((.34+t/dayDuration)%1):({dawn:rising+.022,day:.5,dusk:setting-.018,night:.035}[pick]??.5);
+        const delta=((target-timeFrom+1.5)%1)-.5;
+        solarPhase=((timeFrom+delta*(instant?1:smooth((t-timeAt)/1.8)))%1+1)%1;
+        const sunAltitude=Math.cos((solarPhase-.5)*Math.PI*2)-Math.cos(dayLengthNow*Math.PI);
+        daylight=smooth((sunAltitude+.17)/.58);nightMix=1-daylight;
+        twilight=(1-smooth(Math.abs(sunAltitude)/.30))*.85;
+        return {rising,setting,sunAltitude};
+      }
+      function weatherVector(name,strength,t){
+        const v=weatherKinds[name],amp=clamp(strength,0,1),gust=wave(t,4.7,.7)*.15+wave(t,9.3,2.4)*.10;
+        const out={cloud:clamp(v.cloud*(.60+.55*amp)+.035*wave(t,8.3)+Math.max(0,hydro.view().humidity-.65)*.14,0,1),
+          rain:v.rain*amp,snow:v.snow*amp,
+          wind:clamp(v.wind*(.42+.75*amp)+gust*(.22+amp),0,1),
+          fog:clamp(v.fog*(.35+.72*amp)+soilMoisture*.10*(1-daylight)+Math.max(0,hydro.view().humidity-.50)*.17,0,1),
+          storm:v.storm*amp};
+        if(name==="rain"||name==="storm")out.fog=clamp(out.fog+out.rain*.12,0,1);
+        if(name==="snow")out.wind=clamp(out.wind+amp*.21,0,1);
+        return out;
+      }
+      function landscapePalette(base){
+        const p={...base},snow=clamp(snowCover,0,1),damp=soilMoisture*.22,stress=canopyStress*.32;
+        for(const [key,ice] of Object.entries({grass1:"#f4f8f4",grass2:"#e1ece8",grass3:"#bdd4ce",rim:"#b4cbc4",edge:"#86aaa3",trail:"#c2cfcb",trim:"#eff6f3"})){
+          let c=p[key];if(key.startsWith("grass"))c=mixHex(c,"#517d52",damp*(1-p.winter));
+          c=mixHex(c,"#b5a878",stress*(1-p.winter));p[key]=mixHex(c,ice,snow);
+        }
+        p.leaf=mixHex(p.leaf,"#a18f54",stress*(1-p.winter));p.leafLight=mixHex(p.leafLight,"#cab476",stress*(1-p.winter));
+        p.flower=clamp(p.flower*(.64+soilMoisture*.52)*(1-snow),0,1);p.leafFall=leafFall;p.snowCover=snow;p.iceCover=iceCover;
+        return p;
+      }
+      function climateAt(t){
+        const choice=config.season,yearPhase=Math.floor(t/seasonDuration);
+        if(choice!==priorSeasonChoice){manualSeasonStart=t;priorSeasonChoice=choice;}
+        const targetS=choice==="auto"?seasonCycle[yearPhase%seasonCycle.length]:choice,elapsed=choice==="auto"?t%seasonDuration:t-manualSeasonStart;
+        if(targetS!==seasonName){sFrom=seasonNow;sAt=t;tempFrom=tempMean;lengthFrom=dayLengthNow;seasonName=targetS;seasonFade=choice==="auto"?9:3.2;}
+        const sf=instant?1:smooth((t-sAt)/seasonFade);
+        seasonNow=mixObj(sFrom,palettes[seasonName],sf);
+        tempMean=tempFrom+(baseTemp[seasonName]-tempFrom)*sf;dayLengthNow=lengthFrom+(dayLengths[seasonName]-lengthFrom)*sf;
+        timeAtPhase(t);
+        if(!allowedWeather(targetS,config.weather))config.weather="auto";
+        const automatic=seasonalWeather(targetS,elapsed),targetW=config.weather==="auto"?automatic.name:config.weather,intensity=config.intensity;
+        const autoEnergy=config.weather==="auto"?automatic.strength:clamp(.60+.18*Math.sin(t*.32)+.11*Math.sin(t*.91),.23,.96);
+        weatherEnergy=intensity==="auto"?autoEnergy:({light:.28,moderate:.61,strong:1}[intensity]??autoEnergy);
+        if(targetW!==weatherName||intensity!==lastIntensity){wFrom=weatherNow;wAt=t;weatherName=targetW;lastIntensity=intensity;}
+        const target=weatherVector(weatherName,weatherEnergy,t),wf=instant?1:smooth((t-wAt)/2.7);
+        weatherNow=mixObj(wFrom,target,wf);
+        if(seasonName!=="winter")weatherNow.snow=0;
+        if(seasonName==="winter"){weatherNow.rain=0;weatherNow.storm=0;}
+        airTemperature=tempMean+(daylight-.45)*7-weatherNow.rain*3-weatherNow.wind*1.4+(wave(t,seasonDuration,1.1)-.5)*2.7;
+        if(seasonName==="summer"||seasonName==="autumn"){seasonNow={...seasonNow,winter:0};}
+        // Weather overrides never reset stored water, ice, or soil.
+      }
+      const nav=new Map();
+      const key=(i,j)=>i+","+j;
+      for(let i=0;i<=Math.ceil(17/cell);i++)for(let j=0;j<=Math.ceil(10/cell);j++){
+        const p=[originNav[0]+i*cell,originNav[1]+j*cell];
+        if(free(p))nav.set(key(i,j),{i,j,p,k:key(i,j),neighbors:[]});
+      }
+      for(const node of nav.values())for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+        if(di===0&&dj===0)continue;
+        const n=nav.get(key(node.i+di,node.j+dj));
+        if(n&&clearSegment(node.p,n.p))node.neighbors.push(n);
+      }
+      let duckPos=[0,2.12],duckYaw=.55,route=[],routeAt=0,pause=.4,walking=false;
+      let destination=null,activityKind="roam",intentWeather="clear",wetness=0,snowCover=0,stepDistance=0,footSide=1,actionUntil=0,peckUntil=0;
+      const treeShake=treeSpecs.map(()=>0),treeDropAt=treeSpecs.map(()=>-100),footprints=[],bursts=[],ripples=[];
+      let duckEnergy=.85,duckFull=.76,duckWet=0,duckFeels=13,carried=null,carryUntil=0,nextItemId=1,nextNaturalDrop=5,lastRetarget=-100;
+      const shakeStress=treeSpecs.map(()=>0),treeVital=treeSpecs.map(()=>1),buildingState=letters.map(()=>({wet:0,snow:0,light:0}));
+      const worldItems=[],worldCapacity=34;
+      const swimmingAt=p=>{const v=hydro.view();return iceCover>.58||v.pondLiquid<.01?0:clamp((v.pondLevel-terrainHeight(p))/.17,0,1)*(1-smooth(iceCover/.58));};
+      function nearest(p,nodes) {
+        let best=null,v=Infinity;
+        for(const n of nodes){const score=dist(p,n.p);if(score<v&&clearSegment(p,n.p)){best=n;v=score;}}
+        return best;
+      }
+      const navSeed=nearest(duckPos,nav.values());
+      const component=[];
+      if(navSeed){
+        const visited=new Set([navSeed.k]);const queue=[navSeed];
+        for(let i=0;i<queue.length;i++){
+          const n=queue[i];component.push(n);
+          for(const o of n.neighbors)if(!visited.has(o.k)){visited.add(o.k);queue.push(o);}
+        }
+      }
+      // Local environmental state: a conservative, fixed-step coarse field.
+      // Weather is an input, whereas soil moisture, water, ice, fertility and compaction retain history.
+      const fieldCellSize=.60,fieldOrigin=[-8.1,-5.1],field=new Map(),fieldCells=[],fieldInterval=.20;
+      let fieldClock=0,fieldTick=0;
+      const fieldKey=(i,j)=>i+","+j;
+      for(let i=0;i<=27;i++)for(let j=0;j<=17;j++){
+        const p=[fieldOrigin[0]+i*fieldCellSize,fieldOrigin[1]+j*fieldCellSize];if(!onIsland(p))continue;
+        const low=Math.max(0,...puddles.map(([x,z,rx,rz])=>Math.max(0,1-Math.hypot((p[0]-x)/(rx+.60),(p[1]-z)/(rz+.50))))),bank=clamp(1.65-pondFactor(p),0,.65);
+        const c={i,j,p,moisture:.35+.13*random01(41700+i*23+j),water:0,snow:0,ice:0,nutrient:.28+.16*random01(42200+i*23+j),compaction:0,temp:13,sun:.8,shelter:0,wind:0,rain:0,snowRate:0,low:clamp(low+bank*.25,0,1),draw:free(p)&&pondFactor(p)>1.25,neighbors:[]};
+        field.set(fieldKey(i,j),c);fieldCells.push(c);
+      }
+      for(const c of fieldCells)for(const [di,dj] of [[-1,0],[1,0],[0,-1],[0,1]]){const n=field.get(fieldKey(c.i+di,c.j+dj));if(n)c.neighbors.push(n);}
+      function localEnv(p){
+        const i=Math.round((p[0]-fieldOrigin[0])/fieldCellSize),j=Math.round((p[1]-fieldOrigin[1])/fieldCellSize),direct=field.get(fieldKey(i,j));if(direct)return direct;
+        let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=field.get(fieldKey(i+di,j+dj));if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
+      }
+      const hydro=createHydrology(fieldCells,{terrain,pondFactor,localEnv});
+      let treeN=treeSpecs.map(()=>.065),duckN=.004,nInput=0,nLost=0,nInitial=0,lastDropping=0,births=0,germinations=0,decomposed=0,drinks=0;
+      const organicOf=kind=>({seed:.0018,flower:.0015,leaf:.0011,stone:0}[kind]||0);
+      function rayRect(p,dir,b,limit){
+        let lo=0,hi=limit;for(const [k,min,max] of [[0,b.x1,b.x2],[1,b.z1,b.z2]]){if(Math.abs(dir[k])<1e-7){if(p[k]<min||p[k]>max)return false;continue;}let a=(min-p[k])/dir[k],v=(max-p[k])/dir[k];if(a>v)[a,v]=[v,a];lo=Math.max(lo,a);hi=Math.min(hi,v);if(hi<lo)return false;}return hi>=0&&lo<=limit;
+      }
+      function rayCircle(p,dir,x,z,r,limit){const dx=x-p[0],dz=z-p[1],u=clamp(dx*dir[0]+dz*dir[1],0,limit);return Math.hypot(dx-dir[0]*u,dz-dir[1]*u)<r;}
+function influenceAt(p){return influenceAtPoint(disturbances,p);}
+      function applyInfluence(kind,p,strength){
+        if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||!onIsland(p)||!forceLabels[kind])return {ok:false,message:"Invalid influence location."};
+        let message="";
+        strength=clamp(Number(strength)||.75,.1,1);
+        if(["seed","stone","leaf"].includes(kind)){
+          let count=0;const label=kind==="seed"?"seeds":kind==="stone"?"pebbles":"leaves";
+          for(let i=0;i<Math.round(1+strength*3);i++){const a=i*2.4,r=i*.19,q=[p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r];if(!onIsland(q))continue;const placed=addGroundItem(kind,q,"loose",null,physics?dropHeight(q,strength)+i*.14:null);if(placed){count++;nInput+=placed.organicN;}}
+          if(!count)return {ok:false,message:"No room for more "+label+"."};
+          message=kind==="seed"?count+" seeds scattered · wildlife or germination.":count+" "+label+" released · gravity and collisions act.";
+
+        }else if(kind==="nutrient"){
+          nInput+=hydro.depositN(p,.018*strength);message="Nutrients deposited · soil and plants respond over time.";
+        }else{
+          const f={kind,p:p.slice(),strength,radius:1.65+.65*strength,age:0,decay:kind==="wind"?2.1:5.5};
+          disturbances.push(f);if(disturbances.length>48)disturbances.shift();
+          message=forceLabels[kind]+" · local influence will fade.";
+        }
+        influenceEvents++;return {ok:true,message};
+      }
+      function exposureAt(p,w){
+        const sunrise=.5-dayLengthNow/2,progress=clamp((solarPhase-sunrise)/dayLengthNow,0,1),sunD=[-Math.cos(progress*Math.PI)*.78,.30+.67*Math.sin(progress*Math.PI),.30],h=Math.hypot(sunD[0],sunD[2])||1,dir=[sunD[0]/h,sunD[2]/h],shadowLength=clamp(h/sunD[1],.18,2.3);
+        let shade=0,shelter=0;const windDir=[-.9701,-.2425];
+        for(let i=0;i<buildingZones.length;i++){const b=buildingZones[i];if(rayRect(p,dir,b,(i===2?3.2:2.7)*shadowLength))shade=Math.max(shade,.86);
+          if(rayRect(p,windDir,b,2.15))shelter=Math.max(shelter,.62);
+          const dx=p[0]-clamp(p[0],b.x1,b.x2),dz=p[1]-clamp(p[1],b.z1,b.z2);shelter=Math.max(shelter,.48*clamp(1-Math.hypot(dx,dz)/1.10,0,1));
+        }
+        for(let i=0;i<treeSpecs.length;i++){const [x,z,size]=treeSpecs[i],foliage=i===0?1:1-seasonNow.winter*.75-leafFall*.2,r=.44*size;
+          if(rayCircle(p,dir,x,z,r,1.55*size*shadowLength))shade=Math.max(shade,.55*foliage);
+          if(rayCircle(p,windDir,x,z,r,1.5*size))shelter=Math.max(shelter,.43*foliage);
+          shelter=Math.max(shelter,.70*foliage*clamp(1-dist(p,[x,z])/(r+.75),0,1));
+        }
+        const f=influenceAt(p),sun=daylight*(1-w.cloud*.73)*(1-shade*.86)*(1-.9*clamp(f.shade,0,1)),wind=clamp((w.wind+f.wind)*(1-shelter*.78),0,1),rain=clamp((w.rain+f.rain)*(1-shelter*.66)*(1+.20*wind),0,1),snowRate=clamp(w.snow*(1-shelter*.42)*(1+.25*wind*shelter),0,1);
+        return {sun,shelter,wind,rain,snowRate,shade,thermal:clamp(f.heat-f.cold,-1.5,1.5)*12,disturbance:clamp(f.wind+f.rain*.48+Math.abs(f.heat-f.cold)*.32,0,1)};
+      }
+      function depositImpact(p,impact){
+        const c=localEnv(p);if(!c)return;
+        const distribute=(cell,weight)=>{const v=impact.compaction||0;cell.compaction=clamp(cell.compaction+v*weight*(v>=0?1-cell.compaction:cell.compaction),0,1);};
+        distribute(c,1);for(const n of c.neighbors)distribute(n,.17);
+      }
+      function advanceField(dt){
+        fieldClock+=dt;if(fieldClock+1e-9<fieldInterval)return;const h=fieldInterval;fieldClock=Math.max(0,fieldClock-h);fieldTick++;
+        for(const c of fieldCells){const ex=exposureAt(c.p,weatherNow);Object.assign(c,ex);c.temp=airTemperature+3.1*c.sun-1.45*ex.shade-c.snow*.68+ex.thermal;}
+        const f=influenceAt([pond.x,pond.z]),temp=airTemperature+clamp(f.heat-f.cold,-1.5,1.5)*12;
+        hydro.step(h,{airTemperature:temp,daylight,weather:weatherNow,mulchAt:p=>worldItems.some(o=>o.stage==="mulch"&&dist(o.p,p)<.85)});
+        const n=fieldCells.length;soilMoisture=fieldCells.reduce((s,c)=>s+c.moisture,0)/n;snowCover=fieldCells.reduce((s,c)=>s+c.snow,0)/n;wetness=clamp(fieldCells.reduce((s,c)=>s+c.water+Math.max(0,c.moisture-.4)*.4,0)/n,0,1);iceCover=hydro.view().iceCover;
+      }
+      function stampTrack(p,yaw){
+        const c=localEnv(p),inSnow=c.snow>.15||snowCover>.32,visible=inSnow||c.moisture>.30||c.water>.09;
+        const press=(.032+.095*c.moisture+.065*c.snow)*(1+c.compaction*.12);
+        depositImpact(p,{compaction:press,water:duckWet*.009,moisture:duckWet*.002});
+        if(!visible)return;
+        const existing=footprints.find(f=>dist(f.p,p)<.13&&f.snow===inSnow);
+        if(existing){existing.strength=clamp((existing.strength||.5)+press*.94,0,1);existing.age=Math.max(0,existing.age-2);existing.yaw=yaw;}
+        else{footprints.push({p:p.slice(),yaw,age:0,snow:inSnow,strength:clamp(.28+.48*c.moisture+.35*c.snow,0,1)});if(footprints.length>95)footprints.shift();}
+      }
+      function usableSpot(p,space=.28){
+        if(free(p)&&pondFactor(p)>1.14&&!worldItems.some(o=>dist(o.p,p)<space))return p.slice();
+        let best=null,d=Infinity;for(const n of component){if(pondFactor(n.p)<1.14||worldItems.some(o=>dist(o.p,n.p)<space))continue;const e=dist(n.p,p);if(e<d){best=n.p;d=e;}}
+        return best?best.slice():null;
+      }
+      function dropHeight(p,strength=.75){
+        let y=1.15+.6*strength;
+        for(const b of buildingZones)if(p[0]>=b.x1&&p[0]<=b.x2&&p[1]>=b.z1&&p[1]<=b.z2)y=Math.max(y,4.25);
+        for(const [x,z,size] of treeSpecs)if(dist(p,[x,z])<size*.55)y=Math.max(y,size*1.65+.5);
+        return y;
+      }
+      function addGroundItem(kind,p,stage="loose",existing=null,spawnY=null,nutrientMass=null){
+        if(worldItems.length+(held?1:0)>=worldCapacity||!itemTypes[kind])return null;
+        const spot=physics&&stage==="loose"&&Number.isFinite(spawnY)&&onIsland(p)?p.slice():usableSpot(p);if(!spot)return null;
+        const cell=localEnv(spot),item=existing?{...existing,p:spot,stage,groundAge:0,growth:stage==="planted"?.12:0,stress:existing.stress||0}:{id:nextItemId++,kind,p:spot,stage,groundAge:0,age:0,quality:1,moisture:cell.moisture*.25,growth:stage==="planted"?.12:0,stress:0};
+        delete item.physics;delete item.spawnY;if(Number.isFinite(spawnY))item.spawnY=spawnY+Math.max(0,terrainHeight(spot));item.organicN=existing?.organicN??nutrientMass??organicOf(kind);if(stage==="planted"){item.plantAge=0;item.phase="seedling";item.nextSeed=0;}
+        if(stage==="mulch")item.quality=Math.max(.25,item.quality);
+        worldItems.push(item);return item;
+      }
+      function initLife(){
+        for(const [kind,p] of [["seed",[0,1.03]],["seed",[-2.75,2.48]],["flower",[-3.8,.72]],["flower",[3.85,1.0]],["leaf",[-4.55,2.9]],["leaf",[4.68,3.30]],["stone",[-1.85,3.44]],["stone",[4.0,2.16]]])addGroundItem(kind,p);
+        for(const p of [[-4.2,-.1],[3.9,.35],[-1.75,3.1]]){const o=addGroundItem("flower",p,"planted",null,null,.006);if(o){o.growth=.57;o.phase="vegetative";}}
+      }
+      function findGroundItem(id){return worldItems.find(o=>o.id===id);}
+      function canCollect(o){return o&&o.stage!=="mulch"&&o.stage!=="planted"&&(!o.physics||(!o.physics.fallingOut&&o.physics.y<.52&&o.physics.speed<1.4&&free(o.p)));}
+      function consumeSeed(o){
+        duckN+=o.organicN||0;duckFull=clamp(duckFull+.24+.20*o.quality,0,1);duckEnergy=clamp(duckEnergy+.12,0,1);
+        carried={...o};carryUntil=seconds+.85;peckUntil=seconds+1.1;pause=Math.max(pause,1.0);showAction("Eating seeds · feeling better");actionUntil=seconds+2.2;burst(duckPos[0],duckPos[1],.38,"flower",4);
+      }
+      function collectItem(id,forage=false){
+        const i=worldItems.findIndex(o=>o.id===id),o=worldItems[i];
+        if(!canCollect(o)||dist(duckPos,o.p)>.38||held)return false;
+        worldItems.splice(i,1);
+        if(forage&&o.kind==="seed"){consumeSeed(o);return true;}
+        held={...o,p:null,stage:"held",heldAt:seconds};carried=held;carryUntil=Infinity;peckUntil=seconds+.65;pause=.65;
+        showAction("Duck investigates a "+itemTypes[o.kind].name.toLowerCase());actionUntil=seconds+2;return true;
+      }
+      function requestPickup(id,forage=false){
+        const o=findGroundItem(id);if(!canCollect(o)||held)return false;
+        if(dist(duckPos,o.p)<.30){route=[];destination=null;activityKind="roam";return collectItem(id,forage);}
+        if(!toward(o.p,forage?"forage":"pickup",id))return false;
+        showAction(forage?"Searching for food":"Curious about a "+itemTypes[o.kind].name.toLowerCase());return true;
+      }
+      function releaseHeld(){
+        if(!held)return false;
+        const o=held,target=physics?[duckPos[0]+Math.cos(duckYaw)*.56,duckPos[1]+Math.sin(duckYaw)*.56]:duckPos,spot=usableSpot(target,.24);if(!spot||dist(spot,duckPos)>.9)return false;
+        held=null;
+        const placed=addGroundItem(o.kind,spot,"loose",o,physics ? .55 : null);
+        if(!placed){held=o;return false;}
+        placed.lastHandled=seconds;carried=null;carryUntil=0;peckUntil=seconds+.5;pause=.6;
+        showAction("Duck leaves the "+itemTypes[o.kind].name.toLowerCase());actionUntil=seconds+2;return true;
+      }
+      function releaseTreeItem(index){
+        if(seconds-treeDropAt[index]<3.4||worldItems.length>=worldCapacity)return;
+        treeDropAt[index]=seconds;const [x,z]=treeSpecs[index],kind=seasonName==="spring"?(simulationRandom()<.55?"flower":"seed"):seasonName==="autumn"?"leaf":seasonName==="winter"?"seed":(simulationRandom()<.56?"seed":"leaf");
+        const n=organicOf(kind);if(treeN[index]<n+.008)return;
+        const child=addGroundItem(kind,[x+(x>0?-1.25:1.25)+weatherNow.wind*.21,z-.33+(simulationRandom()-.5)*.6],"loose",null,physics?treeSpecs[index][2]*1.25:null,n);if(child){treeN[index]-=n;births++;}
+      }
+      function advanceLife(dt){
+        const w=weatherNow,swim=swimmingAt(duckPos),warm=Math.max(0,airTemperature),dryRate=.008+daylight*.011+w.wind*.017+warm*.00055,c=localEnv(duckPos);
+        const wetInput=c.rain*.16+swim*.28+c.water*.055*(walking?1:.25),dry=(.016+c.sun*.034+Math.max(0,c.temp)*.0009)*(.62+c.wind*1.18)*(1-c.rain)*(1-swim);
+        duckWet=clamp(duckWet+dt*(wetInput*(1-duckWet)-dry*duckWet),0,1);
+        duckFeels=c.temp-(2.5+6*duckWet)*c.wind-duckWet*Math.max(0,8-c.temp)*.19;
+        const coldStress=clamp((4-duckFeels)/17,0,1),effort=(.0065+.009*duckWet*c.wind+.009*coldStress+.006*c.compaction*c.moisture);
+        duckFull=clamp(duckFull-dt*((walking?.005:.0028)*(1+.52*coldStress+.22*swim)),0,1);
+        hydro.metabolize(dt*(.0000032+Math.max(0,c.temp-20)*.00000032+(walking?.0000014:0)));
+        const hydration=hydro.view().hydration;duckEnergy=clamp(duckEnergy+dt*(walking?-effort*(1+.35*(1-hydration)):.032*(.55+.45*duckFull)*(1-.48*coldStress)*(.55+.45*hydration)),0,1);
+        if(hydration<.48&&swim>.10){const q=hydro.drink(dt*.00014);if(q>0)showAction("Drinking from the pond");}
+        if(seconds-lastDropping>15&&duckN>.003){const n=Math.min(.0016,duckN-.0025);duckN-=n;hydro.depositN(duckPos,n);lastDropping=seconds;}
+        if(carried&&seconds>carryUntil){carried=null;carryUntil=0;}
+        if(held){held.age+=dt;held.moisture=clamp(held.moisture+dt*(c.rain*.1-dryRate*.18),0,1);if(held.kind!=="stone")held.quality=clamp(held.quality-dt*.004*(.7+held.moisture),.05,1);}
+        for(let i=worldItems.length-1;i>=0;i--){
+          const o=worldItems[i],c=localEnv(o.p);o.age+=dt;if(o.physics?.fallingOut)continue;if(!o.physics||o.physics.grounded)o.groundAge+=dt;
+          const localDry=(.012+Math.max(0,c.temp)*.001+c.sun*.04)*(.55+1.2*c.wind),input=c.rain*.25+c.snowRate*.055+c.water*.12+c.moisture*.016+(o.physics?.submerged||0)*.35;
+          o.moisture=clamp(o.moisture+dt*(input*(1-o.moisture)-localDry*o.moisture*(1-c.rain)),0,1);
+          if(o.stage==="mulch"){
+            const thermal=clamp((c.temp+4)/20,.06,1.35),moistureFactor=clamp(.18+1.4*o.moisture-.72*c.water,.08,1.25),decomposition=(.014+.031*moistureFactor)*thermal*dt,prior=o.quality;o.quality=clamp(o.quality-decomposition,0,1);
+            const release=(o.organicN||0)*clamp((prior-o.quality)/Math.max(.015,prior),0,1);o.organicN-=release;hydro.depositN(o.p,release);
+            if(o.quality<=.015){hydro.depositN(o.p,o.organicN);decomposed++;worldItems.splice(i,1);}continue;
+          }
+          if(o.stage==="planted"){
+            const moistureFit=clamp(1-Math.abs(c.moisture-.63)*1.6,0,1),thermalFit=clamp(1-Math.abs(c.temp-18)/24,0,1),lightFit=.22+.78*c.sun,nutrientFit=clamp(c.nutrient*2.8,0,1),rootAeration=clamp(1-c.water*.70-c.compaction*.49,0,1),competition=1/(1+.4*worldItems.filter(q=>q!==o&&q.stage==="planted"&&dist(q.p,o.p)<.9).length),growthDt=.16*moistureFit*thermalFit*lightFit*nutrientFit*rootAeration*competition*(1-(o.stress||0)*.65);
+            const drought=Math.max(0,.23-c.moisture),frost=Math.max(0,3-c.temp)/15,soak=Math.max(0,c.water-.48),stressInput=clamp(drought+frost+soak+soak*c.compaction*1.3+frost*c.wind*.5,0,1);
+            o.stress=clamp((o.stress||0)+dt*(stressInput*.045-(1-stressInput)*.018),0,1);
+            o.plantAge=(o.plantAge||0)+dt;const demand=Math.min(1-o.growth,dt*growthDt)*.014,uptake=hydro.takeN(o.p,demand);o.organicN+=uptake;o.growth=clamp(o.growth+uptake/.014,0,1);hydro.transpire(o.p,uptake*.18+dt*.000018*o.growth*c.sun);
+            o.quality=clamp(o.quality+dt*(.008*moistureFit*thermalFit-.027*o.stress-(o.plantAge>48?.012:0)),0,1);
+            o.phase=o.growth<.27?"seedling":o.growth<.66?"vegetative":o.growth<.88?"flowering":"mature";
+            if(o.quality<.30||o.plantAge>60)o.phase="senescent";
+            if(o.growth>.82&&o.quality>.52&&o.stress<.55&&c.temp>8&&seconds>(o.nextSeed||0)&&o.organicN>.0038&&worldItems.length<worldCapacity-1){
+              const a=simulationRandom()*Math.PI*2,r=.65+simulationRandom()*.65,q=[o.p[0]+Math.cos(a)*r,o.p[1]+Math.sin(a)*r],cost=organicOf("seed");
+              if(onIsland(q)&&pondFactor(q)>1.13&&free(q)){const born=addGroundItem("seed",q,"loose",null,physics ? .38 : null,cost);if(born){o.organicN-=cost;births++;}}
+              o.nextSeed=seconds+7+simulationRandom()*7;
+            }
+            if(o.quality<.06||o.plantAge>86){o.stage="mulch";o.kind="leaf";o.quality=.60;o.phase="decay";}
+            continue;
+          }
+          if(o.kind==="seed"&&(!o.physics||o.physics.grounded&&o.physics.submerged<.05&&pondFactor(o.p)>1.10&&o.physics.y-terrainHeight(o.p)<.22)&&o.groundAge>4&&o.moisture>.28&&c.temp>7&&c.moisture>.41&&c.water<.85&&o.quality>.55){o.stage="planted";o.growth=.10;o.plantAge=0;o.phase="seedling";o.nextSeed=0;germinations++;continue;}
+          if(!physics&&["leaf","flower","seed"].includes(o.kind)&&c.wind>.40&&o.moisture<.55&&o.groundAge>1){const drift=c.wind*(1-o.moisture)*(.17+.08*c.wind)*(o.kind==="leaf"?1:o.kind==="flower"?.55:.28);const nx=[o.p[0]+dt*drift,o.p[1]+dt*drift*.30*Math.sin(seconds*2+o.id)];if(free(nx)&&pondFactor(nx)>1.19&&clearSegment(o.p,nx))o.p=nx;}
+          if(o.kind==="stone")continue;
+          const rate=o.kind==="flower"?.010*(1.15-o.moisture)+Math.max(0,c.temp-25)*.0012+Math.max(0,3-c.temp)*.0012+c.wind*(1-o.moisture)*.008:o.kind==="leaf"?(.004+.015*o.moisture)*clamp((c.temp+4)/20,.10,1.45):.0017+o.moisture*.003;
+          o.quality=clamp(o.quality-dt*rate,0,1);
+          if(o.quality<.055){if((o.kind==="leaf"||o.kind==="flower")&&(!o.physics||o.physics.grounded&&o.physics.submerged<.05&&o.physics.y-terrainHeight(o.p)<.22)){o.stage="mulch";o.kind="leaf";o.phase="decay";o.quality=.55;}else {hydro.depositN(o.p,o.organicN||0);decomposed++;worldItems.splice(i,1);}}
+        }
+        if(seconds>=nextNaturalDrop){nextNaturalDrop=seconds+5+simulationRandom()*5;const eligible=treeN.map((n,i)=>({n,i})).filter(q=>q.n>.012);if(eligible.length&&worldItems.length<worldCapacity-1)releaseTreeItem(eligible[Math.floor(simulationRandom()*eligible.length)].i);}
+        if(w.wind>.55&&seasonName==="autumn"&&simulationRandom()<dt*w.wind*.28)releaseTreeItem(Math.floor(simulationRandom()*treeSpecs.length));
+        if(destination&&["pickup","forage"].includes(destination.kind)&&seconds-lastRetarget>.65){const o=findGroundItem(destination.index);if(!canCollect(o)){route=[];destination=null;activityKind="roam";showAction("The item changed · no longer ready");}else if(dist(o.p,destination.p)>.36){lastRetarget=seconds;requestPickup(o.id,destination.kind==="forage");}}
+        if(walking&&duckWet>.55)depositImpact(duckPos,{water:dt*duckWet*.012});
+        
+      }
+      initLife();nInitial=hydro.stats().nTotal+treeN.reduce((a,b)=>a+b,0)+duckN+worldItems.reduce((a,o)=>a+o.organicN,0);
+      function findPath(start,goal) {
+        const open=[start],cost=new Map([[start.k,0]]),prev=new Map(),visited=new Set();
+        while(open.length){
+          let best=0;
+          for(let i=1;i<open.length;i++)if(cost.get(open[i].k)+dist(open[i].p,goal.p)<cost.get(open[best].k)+dist(open[best].p,goal.p))best=i;
+          const n=open.splice(best,1)[0];
+          if(n.k===goal.k){
+            const path=[n.p];let k=n.k;while(prev.has(k)){const p=prev.get(k);path.push(p.p);k=p.k;}return path.reverse();
+          }
+          if(visited.has(n.k))continue;visited.add(n.k);
+          for(const o of n.neighbors){
+            const g=cost.get(n.k)+dist(n.p,o.p);
+            if(g<(cost.get(o.k)??Infinity)){cost.set(o.k,g);prev.set(o.k,n);open.push(o);}
+          }
+        }
+        return [];
+      }
+      function simplify(path) {
+        const result=[path[0]];let i=0;
+        while(i<path.length-1){
+          let j=path.length-1;while(j>i+1&&!clearSegment(path[i],path[j]))j--;
+          result.push(path[j]);i=j;
+        }
+        return result;
+      }
+      function curved(path) {
+        const result=[path[0]];
+        for(let i=0;i<path.length-1;i++){
+          const a=path[i],b=path[i+1],before=path[i-1]||a,after=path[i+2]||b;
+          const dx=b[0]-a[0],dz=b[1]-a[1],length=dist(a,b);
+          if(length<.001)continue;
+          const side=(simulationRandom()<.5?-1:1)*Math.min(.95,length*.24)*(.45+.55*simulationRandom());
+          const normal=[-dz/length*side,dx/length*side];
+          let accepted=[];
+          for(const ease of [1,.62,.31,0]){
+            const c=[a[0]+dx/3+ease*((b[0]-before[0])/6-dx/3+normal[0]),a[1]+dz/3+ease*((b[1]-before[1])/6-dz/3+normal[1])];
+            const d=[b[0]-dx/3+ease*((a[0]-after[0])/6+dx/3+normal[0]),b[1]-dz/3+ease*((a[1]-after[1])/6+dz/3+normal[1])];
+            const samples=[],count=Math.max(5,Math.ceil(length/.065));let okay=true,last=a;
+            for(let k=1;k<=count;k++){
+              const t=k/count,u=1-t;
+              const p=[u*u*u*a[0]+3*u*u*t*c[0]+3*u*t*t*d[0]+t*t*t*b[0],u*u*u*a[1]+3*u*u*t*c[1]+3*u*t*t*d[1]+t*t*t*b[1]];
+              if(!clearSegment(last,p)){okay=false;break;}samples.push(p);last=p;
+            }
+            if(okay){accepted=samples;break;}
+          }
+          if(!accepted.length){if(!clearSegment(a,b))return [];accepted=[b];}
+          result.push(...accepted);
+        }
+        return result;
+      }
+      const zones=[
+        n=>n.p[1]>1.25&&n.p[0]<0,
+        n=>n.p[1]>1.25&&n.p[0]>=0,
+        n=>n.p[1]<-3.0,
+        n=>n.p[0]<-5.8,
+        n=>n.p[0]>5.8,
+        n=>n.p[1]>=-.3&&n.p[1]<=1.25
+      ].map(test=>component.filter(test)).filter(z=>z.length);
+      function makeRoute(p) {
+        if(!component.length)return [];
+        const start=nearest(p,component);
+        if(!start)return [];
+        const options=zones.map(z=>z.filter(n=>dist(n.p,p)>2.1)).filter(z=>z.length);
+        const pool=options.length?options[Math.floor(simulationRandom()*options.length)]:component;
+        const goal=pool[Math.floor(simulationRandom()*pool.length)];
+        const path=findPath(start,goal);
+        if(path.length<2)return [];
+        return curved(simplify([p,...path]));
+      }
+      function toward(p,kind,index=-1) {
+        const start=nearest(duckPos,component);
+        if(!start)return false;
+        let goal=null,best=Infinity;
+        for(const n of component){const d=dist(n.p,p);if(d<best){goal=n;best=d;}}
+        if(!goal)return false;
+        const path=findPath(start,goal),next=path.length?curved(simplify([duckPos,...path])):[];
+        if(next.length<2)return false;
+        
+        route=next;routeAt=1;pause=0;destination={p:goal.p.slice(),kind,index};activityKind=kind;return true;
+      }
+      function burst(x,z,y,type,count=9){
+        for(let i=0;i<count;i++){const a=visualRandom()*Math.PI*2,s=.25+visualRandom()*.75;bursts.push({x,z,y,vx:Math.cos(a)*s,vz:Math.sin(a)*s,vy:type==="leaf"?.3+visualRandom()*.45:.9+visualRandom()*.8,age:0,life:type==="leaf"?1.8:1.0,type});}
+        if(bursts.length>140)bursts.splice(0,bursts.length-140);
+      }
+      function shakeTree(index){
+        const [x,z,size]=treeSpecs[index];treeShake[index]=clamp(treeShake[index]+.74+.31*weatherNow.wind,0,1.7);shakeStress[index]=clamp(shakeStress[index]+.23*(1-shakeStress[index])*(1+.5*weatherNow.wind),0,1);
+        burst(x,z,size*.99,seasonName==="winter"?"snow":seasonName==="spring"?"flower":"leaf",13);releaseTreeItem(index);
+      }
+      function splash(x,z){
+        ripples.push({x,z,age:0});burst(x,z,.06,"water",7);
+        if(ripples.length>25)ripples.shift();
+      }
+      function puddleNear(p){return puddles.find(([x,z,rx,rz])=>Math.pow((p[0]-x)/rx,2)+Math.pow((p[1]-z)/rz,2)<1.25);}
+      function interactClimate(dt){
+        const w=weatherNow;
+        const warm=Math.max(0,airTemperature);
+        canopyStress=clamp(canopyStress+dt*(Math.max(0,.38-soilMoisture)*.035+Math.max(0,warm-29)*.002-w.rain*.035-soilMoisture*.004),0,1);
+        leafFall=clamp(leafFall+dt*(seasonName==="autumn"?.010+w.wind*.036:seasonName==="winter"?.025:-.032),0,1);
+        for(let i=0;i<treeShake.length;i++){treeShake[i]=Math.max(0,treeShake[i]-dt*(1.25-weatherNow.wind*.31));shakeStress[i]=clamp(shakeStress[i]+dt*(weatherNow.wind*.023-(.019+.028*weatherNow.rain)*shakeStress[i]),0,1);}
+        // Tracks retain the impact, then weather accelerates erosion or snow burial.
+        for(let i=footprints.length-1;i>=0;i--){const f=footprints[i],cell=localEnv(f.p),wash=cell.rain*(1.5+cell.water*1.8),bury=cell.snowRate*(1.8+(f.snow?1.0:0)),melt=f.snow?Math.max(0,cell.temp)*.12:0;f.age+=dt*(.48+wash+bury+melt+cell.wind*.12);f.strength=clamp((f.strength||.5)-dt*(.005+wash*.025+bury*.034+melt*.013),0,1);if(f.age>19||f.strength<.03)footprints.splice(i,1);}
+        for(let i=bursts.length-1;i>=0;i--){const q=bursts[i];q.age+=dt;q.x+=q.vx*dt;q.z+=q.vz*dt;q.y+=q.vy*dt;q.vy-=dt*(q.type==="leaf"?.9:2.7);if(q.age>q.life||q.y<0)bursts.splice(i,1);}
+        for(let i=ripples.length-1;i>=0;i--){ripples[i].age+=dt;if(ripples[i].age>1.05)ripples.splice(i,1);}
+        if(weatherName!==intentWeather){
+          intentWeather=weatherName;
+          if(!["tree","pickup","forage","carry","rest","shelter"].includes(activityKind)){
+            if(weatherName==="rain"||weatherName==="storm"){
+              const targets=treeSpecs.map(([x,z],i)=>({i,p:[x+(x>0?-1.35:1.35),z-.32]})).sort((a,b)=>dist(a.p,duckPos)-dist(b.p,duckPos));
+              if(toward(targets[0].p,"shelter",targets[0].i))showAction("Sheltering from the rain");
+            }else if(weatherName==="snow"){route=[];destination=null;pause=.35;activityKind="roam";showAction("Treading softly in the snow");}
+            else{route=[];destination=null;pause=.3;activityKind="roam";showAction("Exploring the island");}
+          }
+        }
+        for(const f of disturbances)f.age+=dt;disturbances=disturbances.filter(f=>f.age<f.decay*4);
+        advanceField(dt);
+        for(let i=0;i<treeSpecs.length;i++){
+          const [x,z]=treeSpecs[i],c=localEnv([x,z]),ex=exposureAt([x,z],w),stress=clamp(Math.max(0,.28-c.moisture)*1.6+Math.max(0,c.water-.65)+Math.max(0,c.temp-31)*.05+Math.max(0,-c.temp-3)*.035,0,1);
+          const n=hydro.takeN([x,z],dt*.00014*c.sun*(1-stress));treeN[i]+=n;hydro.transpire([x,z],dt*.00016*c.sun*(1-stress));treeVital[i]=clamp(treeVital[i]+dt*(.018*(1-stress)-.035*stress-(treeN[i]<.012?.012:0)),.12,1);
+          if(ex.wind>.64&&simulationRandom()<dt*(ex.wind-.55)*.9)shakeTree(i);
+        }
+        for(let i=0;i<buildingZones.length;i++){
+          const b=buildingZones[i],state=buildingState[i],pos=[(b.x1+b.x2)/2,(b.z1+b.z2)/2],f=influenceAt(pos),c=localEnv(pos),rain=clamp(w.rain+f.rain,0,1),temp=airTemperature+clamp(f.heat-f.cold,-1.5,1.5)*12;
+          state.wet=clamp(state.wet+dt*(rain*.20*(1-state.wet)-(.025+Math.max(0,temp)*.002+c.sun*.03)*state.wet),0,1);
+          state.snow=clamp(state.snow+dt*(w.snow*.10-Math.max(0,temp)*.013-state.wet*.025),0,1);
+          const lightWanted=nightMix>.43||w.cloud>.76||f.shade>.55;state.light=clamp(state.light+dt*(lightWanted?1:-1)*.9,0,1);
+        }
+        if(w.rain>.05&&visualRandom()<dt*(.6+5*w.rain)){const q=visualRandom()<.43?[pond.x,pond.z,pond.rx,pond.rz]:puddles[Math.floor(visualRandom()*puddles.length)];ripples.push({x:q[0]+(visualRandom()-.5)*q[2],z:q[1]+(visualRandom()-.5)*q[3],age:0});if(ripples.length>40)ripples.shift();}
+        if(w.wind>.5&&seasonName==="autumn"&&visualRandom()<dt*w.wind*.65){const i=Math.floor(visualRandom()*treeSpecs.length),[x,z,size]=treeSpecs[i];burst(x,z,size*.9,"leaf",3);}
+      }
+      function arrived(){
+        if(!destination){activityKind="roam";return;}
+        const {kind,index}=destination;destination=null;
+        if(kind==="pickup"||kind==="forage"){const o=findGroundItem(index);if(canCollect(o)&&dist(duckPos,o.p)>.38){if(requestPickup(index,kind==="forage")){showAction("The item moved · following it");return;}}else collectItem(index,kind==="forage");}
+        else if(kind==="carry"){releaseHeld();}
+        else if(kind==="rest"){pause=5;showAction("Resting · recovering energy");}
+        else if(kind==="shelter"){pause=3.6;showAction("Resting by the tree");}
+        else if(kind==="tree"){peckUntil=seconds+1.1;pause=1.4;showAction("The duck explores beneath the tree");}
+        else if(kind==="building"){pause=1.5;showAction("Visiting the little house");}
+        else if(kind==="puddle"){splash(...duckPos);hop=seconds;pause=1.2;showAction("Splashing in the puddle");}
+        else if(kind==="drink"){const q=hydro.drink(.00043);if(q>0){drinks++;showAction("Duck drinks from the pond");peckUntil=seconds+1.3;}else showAction("No accessible liquid water");pause=2;}
+        else if(kind==="pond"){pause=2.0;showAction(iceCover>.58?"Visiting the frozen pond":hydro.view().pondLiquid<.01?"Exploring the dry pond":"Floating on the pond");if(iceCover<.58)splash(...duckPos);}
+        else if(kind==="avoid"){pause=1.6;showAction("The duck found a calmer spot");}
+        actionUntil=seconds+pause+1;activityKind="roam";
+      }
+      function advanceDuck(dt) {
+        const c=localEnv(duckPos),stress=clamp((c.disturbance||0)*.75+c.wind*.24+c.rain*.14+Math.max(0,-duckFeels)*.025,0,1);
+        duckAlarm=clamp(duckAlarm+dt*(stress*.70-(1-stress)*.34),0,1);
+        if(duckAlarm>.53&&seconds-avoidedAt>5&&activityKind!=="avoid"){
+          const candidates=component.filter(n=>dist(n.p,duckPos)>1.5&&dist(n.p,duckPos)<6).map(n=>{const e=localEnv(n.p);return {n,score:(e.disturbance||0)+e.wind*.34+e.rain*.18-e.shelter*.22+.02*dist(n.p,duckPos)};}).sort((a,b)=>a.score-b.score);
+          if(candidates.length&&toward(candidates[0].n.p,"avoid")){avoidedAt=seconds;showAction("Duck seeks shelter from the disturbance");}
+        }
+        if(pause>0){pause=Math.max(0,pause-dt);walking=false;return;}
+        if(!route.length||routeAt>=route.length){
+          if(seconds>actionUntil)showAction(weatherName==="snow"?"Exploring the snowy island":"Exploring the island");
+          activityKind="roam";
+          if(held){if(seconds-held.heldAt>8||duckEnergy<.30){releaseHeld();}else{const candidates=component.filter(n=>free(n.p)&&pondFactor(n.p)>1.25&&dist(n.p,duckPos)>1&&dist(n.p,duckPos)<3);if(candidates.length)toward(candidates[Math.floor(simulationRandom()*candidates.length)].p,"carry");}}
+          else if(hydro.view().hydration<.40&&hydro.view().pondLiquid>.01&&iceCover<.58){if(toward([pond.x,pond.z],"drink"))showAction("Thirsty · seeking water");}
+          else if(duckEnergy<.30){const [x,z]=treeSpecs[Math.floor(simulationRandom()*treeSpecs.length)];if(toward([x+(x>0?-1.4:1.4),z-.35],"rest"))showAction("Tired · looking for a place to rest");}
+          else if(duckFull<.38&&worldItems.some(o=>o.kind==="seed"&&canCollect(o))){const seeds=worldItems.filter(o=>o.kind==="seed"&&canCollect(o)).sort((a,b)=>dist(a.p,duckPos)-dist(b.p,duckPos));requestPickup(seeds[0].id,true);}
+          else if(simulationRandom()<.25&&worldItems.some(o=>o.kind!=="seed"&&o.stage==="loose"&&seconds-(o.lastHandled??-100)>15)){const objects=worldItems.filter(o=>o.kind!=="seed"&&o.stage==="loose"&&seconds-(o.lastHandled??-100)>15).sort((a,b)=>dist(a.p,duckPos)-dist(b.p,duckPos));requestPickup(objects[0].id);}
+          else if((weatherName==="rain"||weatherName==="storm")&&wetness>.4&&simulationRandom()<.6){
+            const q=puddles[Math.floor(simulationRandom()*puddles.length)];
+            if(toward([q[0],q[1]],"puddle"))showAction("Heading to a puddle");
+          }else if(iceCover<.30&&dist(duckPos,[pond.x,pond.z])>1.5&&simulationRandom()<.28){
+            if(toward([pond.x,pond.z],"pond"))showAction("Heading to the pond");
+          }else if(simulationRandom()<.22){
+            const i=Math.floor(simulationRandom()*treeSpecs.length),[x,z]=treeSpecs[i];
+            if(toward([x+(x>0?-1.4:1.4),z-.35],"tree",i))showAction("Curious about a tree");
+          }
+          if(pause>0)return;
+          if(!route.length||routeAt>=route.length){route=makeRoute(duckPos);routeAt=1;}
+          if(route.length<2){pause=.7;walking=false;return;}
+        }
+        const old=duckPos.slice();let travel=dt*1.36*(.65+.35*duckEnergy)*(.83+.17*duckFull)*(1-.45*swimmingAt(duckPos))*(1-.32*weatherNow.snow-.16*weatherNow.rain-.10*weatherNow.wind)*(1-.18*nightMix)*(Math.abs(duckPos[1]-trailZ(duckPos[0]))<.43?1.12:1);
+        while(travel>0&&routeAt<route.length){
+          const to=route[routeAt],length=dist(duckPos,to);
+          if(length<=travel){duckPos=to.slice();travel-=length;routeAt++;}
+          else{duckPos=[duckPos[0]+(to[0]-duckPos[0])*travel/length,duckPos[1]+(to[1]-duckPos[1])*travel/length];travel=0;}
+        }
+        const moved=dist(old,duckPos);
+        walking=moved>1e-4;
+        if(walking){
+          const desired=Math.atan2(duckPos[1]-old[1],duckPos[0]-old[0]);
+          const delta=Math.atan2(Math.sin(desired-duckYaw),Math.cos(desired-duckYaw));
+          duckYaw+=clamp(delta,-dt*5.5,dt*5.5);
+          stepDistance+=moved;if(stepDistance>.29){stepDistance=0;footSide*=-1;const fp=[duckPos[0]-Math.sin(duckYaw)*.12*footSide,duckPos[1]+Math.cos(duckYaw)*.12*footSide];if(swimmingAt(duckPos)<.15)stampTrack(fp,duckYaw);if(localEnv(duckPos).ice<.13&&localEnv(duckPos).water>.13&&puddleNear(duckPos))splash(...duckPos);}
+
+        }
+        if(swimmingAt(duckPos)>.40&&activityKind==="roam"&&seconds>actionUntil)showAction("Swimming in the pond");
+        if(routeAt>=route.length){route=[];pause=.45+simulationRandom()*1.05;arrived();}
+      }
+
+// Explicit coupling boundary: physics reads atmosphere and terrain; ecology
+// receives contact poses, immersion, impact energy, and fallen-off-island events.
+function updatePhysics(advance=false){
+  if(!physics)return;
+  const h=(seconds-hop)/.55,water=hydro.view(),swim=swimmingAt(duckPos),env={seconds,weather:weatherNow,iceCover,pondLevel:water.pondLevel,pondExtent:water.pondExtent,pondLiquid:water.pondLiquid,groundY:terrainHeight(duckPos)*(1-swim)+water.pondLevel*swim,duckPos:duckPos.slice(),duckYaw,swim,jump:h>=0&&h<=1?Math.sin(Math.PI*h)*.48:0,local:localEnv,influence:influenceAt};
+  const result=advance?physics.step(worldItems,env):physics.sync(worldItems,env);
+  for(let i=worldItems.length-1;i>=0;i--){
+    const o=worldItems[i];
+    if(result.lost.includes(o.id)){nLost+=o.organicN||0;worldItems.splice(i,1);continue;}
+    const pose=result.poses.get(o.id);
+    if(o.stage!=="loose"||!pose){delete o.physics;continue;}
+    const prev=o.physics;o.p=pose.p.slice();o.physics=pose;
+    if(advance&&prev){const energy=.5*pose.mass*Math.max(0,prev.velocity[1]*prev.velocity[1]-pose.velocity[1]*pose.velocity[1]);if(prev.velocity[1]<-.75&&pose.grounded&&energy>.003)depositImpact(o.p,{compaction:clamp(energy*.04,0,.15)});if(prev.submerged<.08&&pose.submerged>.15&&prev.velocity[1]<-.15)splash(...o.p);}
+  }
+}
+function fixedStep(){
+  stepCount++;seconds=stepCount*FIXED_DT;
+  climateAt(seconds);interactClimate(FIXED_DT);advanceLife(FIXED_DT);advanceDuck(FIXED_DT);updatePhysics(true);revision++;
+}
+function advance(delta){
+  if(!Number.isFinite(delta)||delta<0)return 0;
+  accumulator+=Math.min(delta,.25);let count=0;
+  while(accumulator+1e-9>=FIXED_DT&&count<8){accumulator=Math.max(0,accumulator-FIXED_DT);fixedStep();count++;}
+  return count;
+}
+function configure(values,{immediate=false}={}){
+  const choices={season:["auto",...seasonCycle],weather:["auto",...Object.keys(weatherKinds)],intensity:["auto","light","moderate","strong"],time:["auto","dawn","day","dusk","night"]};
+  let changed=false;for(const key of Object.keys(choices))if(choices[key].includes(values[key])&&config[key]!==values[key]){config[key]=values[key];changed=true;}
+  if(!changed&&!immediate)return {...config};
+  instant=!!immediate;climateAt(seconds);instant=false;revision++;
+  return {...config};
+}
+function intervene(kind,p,strength){const result=applyInfluence(kind,p,strength);if(result.ok){updatePhysics();revision++;}return result;}
+function snapshot(){
+  if(cached&&cachedRevision===revision)return cached;
+  const water=hydro.stats(),organic=worldItems.reduce((n,o)=>n+(o.organicN||0),0)+(held?.organicN||0),trees=treeN.reduce((a,b)=>a+b,0),nTotal=water.nTotal+organic+trees+duckN;
+  const ecology={...water,nInitial,nInput,nOutput:water.nExport+nLost,nTotal,nError:nTotal-nInitial-nInput+water.nExport+nLost,organicN:organic,treeN:trees,duckN,births,germinations,decomposed,drinks,plants:worldItems.filter(o=>o.stage==="planted").length};
+  cached=readonlyCopy({ecology,physics:physics?physics.stats():{enabled:false},seed,revision,config:{...config},seconds,stepCount,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,seasonName,weatherName,dayLengthNow,weatherNow,renderPalette:landscapePalette(seasonNow),wetness,snowCover,duckPos,duckYaw,walking,hop,peckUntil,duckWet,duckEnergy,duckFull,duckFeels,duckAlarm,held,carried,carryUntil,destination,activityKind,route,routeAt,pause,treeShake,shakeStress,treeVital,buildingState,worldItems,footprints,bursts,ripples,disturbances,influenceEvents,fieldTick,actionText,fieldCells:fieldCells.map(({neighbors,...cell})=>cell)});
+  cachedRevision=revision;return cached;
+}
+// Checkpoint captures all model state, rather than the renderer's derived view.
+// Static navigation and field topology are rebuilt from the versioned terrain.
+function saveState(){
+  const state={config,seconds,stepCount,accumulator,revision,actionText,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,timeChoice,timeFrom,timeAt,hop,held,disturbances,influenceEvents,duckAlarm,avoidedAt,seasonName,weatherName,sFrom,sAt,wFrom,wAt,seasonNow,weatherNow,priorSeasonChoice,manualSeasonStart,seasonFade,lastIntensity,tempFrom,tempMean,dayLengthNow,lengthFrom,duckPos,duckYaw,route,routeAt,pause,walking,destination,activityKind,intentWeather,wetness,snowCover,stepDistance,footSide,actionUntil,peckUntil,duckEnergy,duckFull,duckWet,duckFeels,carried,carryUntil,nextItemId,nextNaturalDrop,lastRetarget,fieldClock,fieldTick,treeN,duckN,nInput,nLost,nInitial,lastDropping,births,germinations,decomposed,drinks,treeShake,treeDropAt,footprints,bursts,ripples,shakeStress,treeVital,buildingState,worldItems};
+  state.carryUntil=Number.isFinite(carryUntil)?carryUntil:null;
+  return structuredClone({version:1,seed,random:[simulationRandom.state(),visualRandom.state()],state,
+    field:fieldCells.map(({neighbors,...c})=>c),hydrology:hydro.saveState(),physics:physics?.saveState()??null});
+}
+function restoreState(raw){
+  if(raw?.version!==1||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
+  const {state:s,field:cells,hydrology}=structuredClone(raw);
+  const reference=saveState().state;
+  const check=(x,y)=>{if(y===null)return x===null||typeof x==="object";if(Array.isArray(y))return Array.isArray(x)&&x.length<=5000;if(typeof y==="object")return x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(y).every(k=>check(x[k],y[k]));return typeof x===typeof y&&(typeof x!=="number"||Number.isFinite(x));};
+  if(Object.keys(reference).some(k=>!Object.hasOwn(s,k)||!(k==="carryUntil"?s[k]===null||Number.isFinite(s[k]):check(s[k],reference[k]))))throw new Error("Incomplete ecosystem checkpoint");
+  if(!Number.isSafeInteger(s.stepCount)||s.stepCount<0||s.seconds!==s.stepCount*FIXED_DT||!Number.isSafeInteger(s.revision)||s.revision<s.stepCount||s.accumulator<0||s.accumulator>.26||!seasonCycle.includes(s.seasonName)||!Object.hasOwn(weatherKinds,s.weatherName)||s.worldItems.length+(s.held?1:0)>worldCapacity||!Array.isArray(s.duckPos)||s.duckPos.length!==2||!s.duckPos.every(Number.isFinite))throw new Error("Invalid ecosystem state");
+  if(!["auto",...seasonCycle].includes(s.config.season)||!["auto",...Object.keys(weatherKinds)].includes(s.config.weather)||!["auto","light","moderate","strong"].includes(s.config.intensity)||!["auto","dawn","day","dusk","night"].includes(s.config.time))throw new Error("Invalid climate settings");
+  const ids=new Set();for(const o of [...s.worldItems,...(s.held?[s.held]:[])]){if(!o||!Object.hasOwn(itemTypes,o.kind)||!Number.isSafeInteger(o.id)||ids.has(o.id)||!Number.isFinite(o.organicN)||o.organicN<0)throw new Error("Invalid saved item");ids.add(o.id);}
+  for(let i=0;i<cells.length;i++){const c=cells[i],original=fieldCells[i];if(!c||c.i!==original.i||c.j!==original.j||c.p?.[0]!==original.p[0]||c.p?.[1]!==original.p[1]||Object.hasOwn(c,"neighbors")||!["soilV","surfaceV","snowV","iceV","nMass","temp"].every(k=>Number.isFinite(c[k])))throw new Error("Invalid saved field");}
+  simulationRandom.restore(raw.random[0]);visualRandom.restore(raw.random[1]);hydro.restoreState(hydrology);
+  config=s.config;
+  seconds=s.seconds;
+  stepCount=s.stepCount;
+  accumulator=s.accumulator;
+  revision=s.revision;
+  actionText=s.actionText;
+  solarPhase=s.solarPhase;
+  daylight=s.daylight;
+  nightMix=s.nightMix;
+  twilight=s.twilight;
+  airTemperature=s.airTemperature;
+  iceCover=s.iceCover;
+  soilMoisture=s.soilMoisture;
+  canopyStress=s.canopyStress;
+  leafFall=s.leafFall;
+  weatherEnergy=s.weatherEnergy;
+  timeChoice=s.timeChoice;
+  timeFrom=s.timeFrom;
+  timeAt=s.timeAt;
+  hop=s.hop;
+  held=s.held;
+  disturbances=s.disturbances;
+  influenceEvents=s.influenceEvents;
+  duckAlarm=s.duckAlarm;
+  avoidedAt=s.avoidedAt;
+  seasonName=s.seasonName;
+  weatherName=s.weatherName;
+  sFrom=s.sFrom;
+  sAt=s.sAt;
+  wFrom=s.wFrom;
+  wAt=s.wAt;
+  seasonNow=s.seasonNow;
+  weatherNow=s.weatherNow;
+  priorSeasonChoice=s.priorSeasonChoice;
+  manualSeasonStart=s.manualSeasonStart;
+  seasonFade=s.seasonFade;
+  lastIntensity=s.lastIntensity;
+  tempFrom=s.tempFrom;
+  tempMean=s.tempMean;
+  dayLengthNow=s.dayLengthNow;
+  lengthFrom=s.lengthFrom;
+  duckPos=s.duckPos;
+  duckYaw=s.duckYaw;
+  route=s.route;
+  routeAt=s.routeAt;
+  pause=s.pause;
+  walking=s.walking;
+  destination=s.destination;
+  activityKind=s.activityKind;
+  intentWeather=s.intentWeather;
+  wetness=s.wetness;
+  snowCover=s.snowCover;
+  stepDistance=s.stepDistance;
+  footSide=s.footSide;
+  actionUntil=s.actionUntil;
+  peckUntil=s.peckUntil;
+  duckEnergy=s.duckEnergy;
+  duckFull=s.duckFull;
+  duckWet=s.duckWet;
+  duckFeels=s.duckFeels;
+  carried=s.carried;
+  carryUntil=s.carryUntil===null?Infinity:s.carryUntil;
+  nextItemId=s.nextItemId;
+  nextNaturalDrop=s.nextNaturalDrop;
+  lastRetarget=s.lastRetarget;
+  fieldClock=s.fieldClock;
+  fieldTick=s.fieldTick;
+  treeN=s.treeN;
+  duckN=s.duckN;
+  nInput=s.nInput;
+  nLost=s.nLost;
+  nInitial=s.nInitial;
+  lastDropping=s.lastDropping;
+  births=s.births;
+  germinations=s.germinations;
+  decomposed=s.decomposed;
+  drinks=s.drinks;
+  if(held&&carried?.id===held.id)carried=held;
+  treeShake.splice(0,treeShake.length,...s.treeShake);
+  treeDropAt.splice(0,treeDropAt.length,...s.treeDropAt);
+  footprints.splice(0,footprints.length,...s.footprints);
+  bursts.splice(0,bursts.length,...s.bursts);
+  ripples.splice(0,ripples.length,...s.ripples);
+  shakeStress.splice(0,shakeStress.length,...s.shakeStress);
+  treeVital.splice(0,treeVital.length,...s.treeVital);
+  buildingState.splice(0,buildingState.length,...s.buildingState);
+  worldItems.splice(0,worldItems.length,...s.worldItems);
+  for(let i=0;i<cells.length;i++)Object.assign(fieldCells[i],cells[i]);
+  if(physics)physics.restoreState(raw.physics,worldItems);
+  cached=null;cachedRevision=-1;
+}
+climateAt(0);updatePhysics();
+if(checkpoint)restoreState(checkpoint);
+return Object.freeze({advance,configure,intervene,snapshot,saveState,resetClock(){accumulator=0;},dispose(){physics?.dispose();}});
+}
