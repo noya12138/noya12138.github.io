@@ -1,9 +1,10 @@
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=tree-sway-1";
 import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=precision-5";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
 import {reliefSampler,PLANTS} from "./island-systems.js?v=precision-5";
-import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind} from "./island-detail.js";
+import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=visual-motion-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
@@ -57,6 +58,18 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const soilMicro=textureRepeat(microSurface("soil"),22,14),stoneMicro=textureRepeat(microSurface("rock"),2,2),plasterMicro=microSurface("plaster"),barkMicro=textureRepeat(microSurface("bark"),1,3),downMicro=microSurface("feather");
   const soilMat=material(0xffffff,{map:tex,roughnessMap:roughTex,normalMap:soilMicro.normalMap,normalScale:new THREE.Vector2(.40,.40),roughness:1});
   const soilNoise=new Float32Array(TX*TZ);for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++)soilNoise[j*TX+i]=fbm(i*.22,j*.22,123)*.65+random01(i+j*TX+31784)*.35;
+  // The soil mesh is physically unchanged. Only the portion that would
+  // intersect a settled slab's exposed top is clipped from the colour pass.
+  const foundationInv={value:buildingZones.map(()=>new THREE.Vector4())},foundationCenter={value:buildingZones.map(()=>new THREE.Vector2())},foundationPlane={value:buildingZones.map(()=>new THREE.Vector3())};
+  soilMat.onBeforeCompile=shader=>{
+    shader.uniforms.islandFoundationInv=foundationInv;shader.uniforms.islandFoundationCenter=foundationCenter;shader.uniforms.islandFoundationPlane=foundationPlane;
+    shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 islandSoilPoint;");
+    shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nislandSoilPoint=(modelMatrix*vec4(transformed,1.0)).xyz;");
+    shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 islandSoilPoint; uniform vec4 islandFoundationInv[4]; uniform vec2 islandFoundationCenter[4]; uniform vec3 islandFoundationPlane[4];");
+    shader.fragmentShader=shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+      for(int k=0;k<4;k++){vec2 p=islandSoilPoint.xz-islandFoundationCenter[k];vec4 inv=islandFoundationInv[k];vec2 q=vec2(dot(inv.xy,p),dot(inv.zw,p));vec3 plane=islandFoundationPlane[k];
+        if(max(abs(q.x),abs(q.y))<=1.0 && islandSoilPoint.y>=plane.x+dot(plane.yz,q)-0.012)discard;}`);
+  };soilMat.customProgramCacheKey=()=>"island-foundation-clip-v1";
   const surface=tag(mesh(terrainGeo(),soilMat,scene,0,0,0,1,1,1,false),{kind:"ground"});
   const surfacePos=surface.geometry.attributes.position,baseVertexHeights=new Float64Array(surfacePos.count),vertexPoints=Array.from({length:surfacePos.count},(_,i)=>[surfacePos.getX(i),surfacePos.getZ(i)]);for(let i=0;i<vertexPoints.length;i++)baseVertexHeights[i]=baseTerrainHeight(vertexPoints[i]);
   const soilRaster=createSoilRaster(TX,TZ,soilNoise,trailZ,random01);
@@ -173,9 +186,9 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     }
     // Collapse hundreds of individual branch solids into two bark batches.
     mergeStatic(root,m=>m.material===bark);mergeStatic(canopy,m=>m.material===bark);
-    const foliage=instanceSet(canopy,i===0?sprigGeo:leafGeo,leafMat,leafSpecs,{shadow:true});
+    const foliage=instanceSet(canopy,i===0?sprigGeo:leafGeo,leafMat,leafSpecs,{shadow:true}),depthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}),flutter=leafFlutter(leafMat,depthMat,i===0);foliage.customDepthMaterial=depthMat;
     const blossoms=flowerSpecs.length?instanceSet(canopy,smallSphere,blossomMat,flowerSpecs,{shadow:false}):null;
-    trees.push({root,canopy,pivot:trunk[2],motion:createCanopyMotion(i),bend:{x:0,z:0},leafMat,foliage,leafCount:leafSpecs.length,snowcaps,blossoms,flowerCount:flowerSpecs.length});
+    trees.push({root,canopy,pivot:trunk[2],motion:createCanopyMotion(i),bend:{x:0,z:0},flutter,flutterWind:0,flutterTarget:0,leafMat,foliage,leafCount:leafSpecs.length,snowcaps,blossoms,flowerCount:flowerSpecs.length});
   }
   const grassSeed=seededRandom(3546),grassMat=material(0xffffff,{side:THREE.DoubleSide,roughness:.93}),grassSpecs=[],grassWindUniforms=grassWind(grassMat),blades=[grassTuft(11),grassTuft(72),grassTuft(198)];
   for(let i=0;i<6500&&grassSpecs.length<1850;i++){
@@ -338,20 +351,36 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const dn=Math.min(debrisN,v.bursts.length);for(let i=0;i<dn;i++){const q=v.bursts[i],j=i*3;debrisArr[j]=q.x;debrisArr[j+1]=q.y;debrisArr[j+2]=q.z;color.set(q.type==="snow"?0xf4f8f5:q.type==="water"?0xb6dde2:q.type==="flower"?0xf0b4c7:0xb88a4c);debrisCol[j]=color.r;debrisCol[j+1]=color.g;debrisCol[j+2]=color.b;}
     debrisG.setDrawRange(0,dn);debrisG.attributes.position.needsUpdate=debrisG.attributes.color.needsUpdate=true;debris.visible=dn>0&&!reducedMotion();
   }
-  let renderedFrames=0;function draw(shadows=true){renderer.shadowMap.needsUpdate=shadows;renderer.render(scene,camera);canvas.dataset.renderedFrames=String(++renderedFrames);}
+  const cloudMotion=createCloudMotion(),cloudOpacity=clouds.map(()=>0);let atmosphereView=null,renderedFrames=0;
+  function animateVisuals(){
+    if(!atmosphereView)return;
+    const {at,w,night}=atmosphereView,reduced=reducedMotion(),motion=cloudMotion.sample(performance.now()*.001,at,reduced);
+    for(let i=0;i<clouds.length;i++){
+      const o=clouds[i],p=cloudPlacement(random01(i+801)*19-9.5,random01(i+815)*12-6,motion.x,motion.z);
+      const fi=(p.x+8.1)/.6,fj=(p.z+5.1)/.6,ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;let c=0;
+      for(let a=0;a<2;a++)for(let b=0;b<2;b++)c+=(gridAt(fieldGrid,ix+a,iz+b)?.airCloud??at.cloud)*(a?dx:1-dx)*(b?dz:1-dz);
+      const target=clamp(c-.31,0,.62)*.47;
+      cloudOpacity[i]=motion.dt>0?cloudOpacity[i]+(target-cloudOpacity[i])*(1-Math.exp(-motion.dt/.35)):target;
+      o.position.set(p.x,6.1+random01(i+837)*1.1,p.z);o.material.opacity=cloudOpacity[i]*p.fade;
+      o.material.color.set(mixHex(mixHex("#e7ebe5","#a5b0b0",clamp(w.rain*.65+w.snow*.22,0,1)),"#8197a7",night));o.visible=o.material.opacity>.002;
+    }
+    for(const tree of trees){tree.flutterWind=smoothLeafWind(tree.flutterWind,tree.flutterTarget,motion.dt,reduced);tree.flutter.time.value=motion.time;tree.flutter.wind.value=tree.flutterWind;}
+    canvas.dataset.cloudDrift=motion.x+","+motion.z;canvas.dataset.cloudMotionTime=String(motion.time);canvas.dataset.leafFlutter=trees.map(tree=>tree.flutterWind).join(",");
+  }
+  function draw(shadows=true){animateVisuals();renderer.shadowMap.needsUpdate=shadows;renderer.render(scene,camera);canvas.dataset.renderedFrames=String(++renderedFrames);}
   function render(v,hoverId=null,aim=null){
     if((v.terrainRevision||0)!==terrainVersion){terrainVersion=v.terrainRevision||0;terrainHeight=reliefSampler(v.fieldCells,baseTerrainHeight);const pos=surface.geometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,staticHeight(vertexPoints[i],baseVertexHeights[i]));pos.needsUpdate=true;surface.geometry.computeVertexNormals();surface.geometry.computeBoundingSphere();for(let i=0;i<groundDetails.length;i++){const e=groundDetails[i],x=e.p[0],z=e.p[2];tmp.position.set(x,e.p[1]+staticHeight([x,z],e.base)-e.base,z);tmp.rotation.set(...e.r);tmp.scale.set(...e.s);tmp.updateMatrix();groundGravel.setMatrixAt(i,tmp.matrix);}groundGravel.instanceMatrix.needsUpdate=true;lastGrass=-100;}
     if(v.fieldCells!==lastFieldCells){fieldGrid=buildFieldGrid(v.fieldCells);lastFieldCells=v.fieldCells;}
-    const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};for(let i=0;i<clouds.length;i++){const o=clouds[i],x=((random01(i+801)*19+at.driftX)%19+19)%19-9.5,z=((random01(i+815)*12+at.driftZ)%12+12)%12-6;const c=cellAt(x,z);o.position.set(x,6.1+random01(i+837)*1.1,z);o.material.opacity=clamp((c?.airCloud??at.cloud)-.31,0,.62)*.47;o.material.color.set(mixHex(mixHex("#e7ebe5","#a5b0b0",clamp(w.rain*.65+w.snow*.22,0,1)),"#8197a7",night));o.visible=o.material.opacity>.012;}
+    const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};atmosphereView={at,w,night};
     const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",v.twilight*.32),"#142031",night*.97);if(scene.background?.isColor)scene.background.set(bg);else scene.background=new THREE.Color(bg);scene.fog.color.copy(scene.background);scene.fog.density=.002+w.fog*.018;
     const sunrise=.5-v.dayLengthNow/2,progress=clamp((v.solarPhase-sunrise)/v.dayLengthNow,0,1);
     sun.position.set(-Math.cos(progress*Math.PI)*15,5+Math.sin(progress*Math.PI)*17,11);sun.intensity=(.10+day*2.3)*(1-w.cloud*.67);sun.color.set(mixHex("#fff2cb","#ffba7d",v.twilight*.63));hemi.intensity=.28+day*1.12+w.cloud*.19;hemi.color.set(mixHex("#edf6e6","#91afe0",night));moon.intensity=night*.30;renderer.toneMappingExposure=.95+day*.20;
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);lastGrass=t;}
     turfSide.color.set(p.rim);
-    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*1.6));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);b.glass.emissiveIntensity=s.light*(.35+night*1.6);}
+    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*1.6));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);b.glass.emissiveIntensity=s.light*(.35+night*1.6);}
     for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),wind=clamp(w.wind+local.wind,0,1),stress=v.shakeStress[i],vital=v.treeVital[i];
-      const airCell=cellAt(x,z),wx=airCell?.windX??at.windX??0,wz=airCell?.windZ??at.windZ??0,strength=clamp(.72*wind+.28*Math.hypot(wx,wz)/5.8,0,1);tree.bend=tree.motion.sample(t,{windX:wx,windZ:wz,strength,shake:v.treeShake[i],reduced:reducedMotion()});const hinge=canopyHinge(tree.pivot,tree.bend.x,tree.bend.z);tree.canopy.quaternion.fromArray(hinge.q);tree.canopy.position.fromArray(hinge.offset);
+      const airCell=cellAt(x,z),wx=airCell?.windX??at.windX??0,wz=airCell?.windZ??at.windZ??0,strength=clamp(.72*wind+.28*Math.hypot(wx,wz)/5.8,0,1);tree.flutterTarget=strength;tree.bend=tree.motion.sample(t,{windX:wx,windZ:wz,strength,shake:v.treeShake[i],reduced:reducedMotion()});const hinge=canopyHinge(tree.pivot,tree.bend.x,tree.bend.z);tree.canopy.quaternion.fromArray(hinge.q);tree.canopy.position.fromArray(hinge.offset);
       tree.leafMat.color.set(i===0?"#3d7046":p.leaf).lerp(scratch.set(0x9c8253),(1-vital)*.62);
       if(i===1){const foliage=clamp(1-p.winter*.97-p.autumn*.12-p.leafFall*.40-stress*.18-(1-vital)*.53,.022,1);tree.foliage.count=Math.round(tree.leafCount*foliage*(.7+.3*detailScale));if(tree.blossoms)tree.blossoms.count=Math.round(tree.flowerCount*clamp(p.flower*(.65+.35*vital)*(1-stress)*1.1,0,1));}
       else{tree.foliage.count=Math.round(tree.leafCount*(.7+.3*detailScale)*clamp(.82+vital*.18-stress*.23,.45,1));tree.snowcaps.forEach(c=>{c.visible=p.snowCover>.22;c.scale.copy(c.userData.baseScale).multiplyScalar(.48+p.snowCover*.55);});}

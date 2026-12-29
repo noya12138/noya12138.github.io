@@ -116,3 +116,26 @@ export function grassWind(material){
        transformed.x+=sin(islandTime*2.8+phase)*islandWind*transformed.y*transformed.y*2.6;`);
   };material.customProgramCacheKey=()=> "island-grass-wind-v1";return {time,wind};
 }
+
+// Independent tip flexing, fixed spatial phases, and a stationary petiole.
+// Shared injection for the visible and shadow passes keeps their geometry aligned.
+export function leafFlutter(material,depthMaterial,needle=false){
+ const time={value:0},wind={value:0};
+ function install(mat){
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.islandLeafTime=time;shader.uniforms.islandLeafWind=wind;
+   shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nuniform float islandLeafTime; uniform float islandLeafWind;");
+   shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+     float leafPhase=0.;
+     #ifdef USE_INSTANCING
+      leafPhase=dot(instanceMatrix[3].xyz,vec3(13.7,8.1,11.3));
+     #endif
+     float petiole=pow(clamp(uv.y,0.,1.),2.);
+     float flex=petiole*islandLeafWind*${needle?"0.085":"0.29"};
+     transformed.z+=flex*(0.70*sin(islandLeafTime*5.1+leafPhase)+0.30*sin(islandLeafTime*9.3+leafPhase*1.7));
+     transformed.x+=flex*0.38*sin(islandLeafTime*6.7+leafPhase*1.3);`);
+  };mat.customProgramCacheKey=()=> "island-leaf-flutter-v1-"+Number(needle);
+ }
+ install(material);if(depthMaterial)install(depthMaterial);
+ return {time,wind};
+}
