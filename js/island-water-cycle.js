@@ -1,3 +1,4 @@
+import {WORLD} from "./island-core.js?v=foundation-1";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=aquatic-carbon-1";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
@@ -48,7 +49,7 @@ export function createVaporField(cells,airCap,initial){
     if(left>0&&total>0){const f=Math.min(1,left/total);for(const x of cells)x.airWater*=1-f;}}
   function step(dt,condense){
     const flows=[],out=new Float64Array(cells.length);for(const [i,j] of edges){
-      const a=cells[i],b=cells[j],dx=b.p[0]-a.p[0],dz=b.p[1]-a.p[1],wind=((a.windX+b.windX)*dx+(a.windZ+b.windZ)*dz)/1.2;
+      const a=cells[i],b=cells[j],dx=b.p[0]-a.p[0],dz=b.p[1]-a.p[1],wind=((a.windX+b.windX)*dx+(a.windZ+b.windZ)*dz)/(WORLD.fieldSpacing*2);
       const q=dt*(.14*(a.airWater-b.airWater)+.065*wind*(wind>=0?a.airWater:b.airWater));if(Math.abs(q)<1e-12)continue;const src=q>0?i:j,dst=q>0?j:i,v=Math.abs(q);flows.push([src,dst,v]);out[src]+=v;
     }
     const delta=new Float64Array(cells.length);for(const [i,j,q] of flows){const v=q*Math.min(1,cells[i].airWater/Math.max(out[i],1e-12));delta[i]-=v;delta[j]+=v;transported+=v;}

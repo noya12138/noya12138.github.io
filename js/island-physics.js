@@ -1,14 +1,15 @@
+import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=foundation-1";
 import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=precision-5";
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=atmos-1";
+import {DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=foundation-1";
 
 let boot;
 export async function createIslandPhysics(){
   if(!boot)boot=RAPIER.init();await boot;
-  let world=new RAPIER.World({x:0,y:-9.81,z:0});
-  world.timestep=1/60;
+  let world=new RAPIER.World({x:0,y:-MODEL_GRAVITY,z:0});
+  world.timestep=MECHANICAL_DT;
   const records=new Map(),poses=new Map();
   const specs={
     seed:{mass:.026,density:670,half:[.119,.049,.085],center:.058,area:.014,friction:.58,restitution:.12},
@@ -79,10 +80,10 @@ export async function createIslandPhysics(){
     // Aerodynamic drag: the light leaves respond far more than dense stone.
     const wind=clamp((c?.wind||0)+.25*(env.influence(p)?.wind||0),0,1),phase=env.seconds*2.3+o.id*.37,wx=Number.isFinite(c?.windX)?c.windX*(.88+.12*Math.sin(phase))+wind*.22:(.65+.35*Math.sin(phase))*wind*5.8,wz=Number.isFinite(c?.windZ)?c.windZ*(.88+.12*Math.cos(phase*.65)):(.20+.18*Math.cos(phase*.65))*wind*5.8,dx=wx-v.x,dz=wz-v.z;
     const area=s.area*rec.shapeScale[0]*rec.shapeScale[2]*(1-.30*wet),fx=.60*area*dx*Math.abs(dx)*(1-fraction),fz=.60*area*dz*Math.abs(dz)*(1-fraction);
-    const fy=o.kind==="leaf"?Math.min(mass*9.81*.90,.16*area*wx*wx*(1-wet))*(1-fraction):0;
+    const fy=o.kind==="leaf"?Math.min(mass*MODEL_GRAVITY*.90,.16*area*wx*wx*(1-wet))*(1-fraction):0;
     // Archimedes force and hydrodynamic drag. The density ratio makes leaf
     // and seed float, while compact stones settle to the submerged bed.
-    const displaced=o.material?s.mass/s.density*rec.shapeScale.reduce((a,v)=>a*v,1):solid/s.density,buoy=displaced*1000*9.81*fraction,drag=mass*9*fraction,current=Number.isFinite(c?.windX)?c.windX*.023:env.weather.wind*.13,currentZ=Number.isFinite(c?.windZ)?c.windZ*.023:0,verticalDrag=drag+(waterDepth>-1&&Math.abs(t.y-waterDepth)<.18?mass*11:0);
+    const displaced=o.material?s.mass/s.density*rec.shapeScale.reduce((a,v)=>a*v,1):solid/s.density,buoy=displaced*WORLD.liquidDensityKgM3*MODEL_GRAVITY*fraction,drag=mass*9*fraction,current=Number.isFinite(c?.windX)?c.windX*.023:env.weather.wind*.13,currentZ=Number.isFinite(c?.windZ)?c.windZ*.023:0,verticalDrag=drag+(waterDepth>-1&&Math.abs(t.y-waterDepth)<.18?mass*11:0);
     const force={x:fx+(current-v.x)*drag,y:fy+buoy-v.y*verticalDrag,z:fz+(currentZ-v.z)*drag};
     if(fraction>0||Math.abs(force.x)+Math.abs(force.z)>.002||!b.isSleeping())b.addForce(force,Math.abs(force.x)+Math.abs(force.z)>.007||fraction>.01);
     if(o.kind==="leaf"&&wind>.30)b.addTorque({x:0,y:fx*.005*Math.sin(phase),z:fx*.023*Math.cos(phase)},true);
@@ -92,8 +93,8 @@ export async function createIslandPhysics(){
     const y=(env.groundY??bed(env.duckPos,env))+.33*DUCK_SCALE+(env.jump||0)-(env.swim||0)*.15*DUCK_SCALE,translation={x:env.duckPos[0],y,z:env.duckPos[1]},rotation={x:0,y:Math.sin(-env.duckYaw/2),z:0,w:Math.cos(-env.duckYaw/2)};
     if(!duckReady){duck.setTranslation(translation,true);duck.setRotation(rotation,true);duckReady=true;}
     const start=duck.translation(),lookup=new Map(items.map(o=>[o.id,o])),responses=new Map(Array.from(records.values(),r=>[r.id,materialResponse(lookup.get(r.id))]));for(const r of records.values()){r.impactEnergy=0;r.impactImpulse=0;r.impactBuildings=[];}
-    for(let sub=1;sub<=2;sub++){
-      const f=sub/2;duck.setNextKinematicTranslation({x:start.x+(translation.x-start.x)*f,y:start.y+(translation.y-start.y)*f,z:start.z+(translation.z-start.z)*f});duck.setNextKinematicRotation(rotation);
+    for(let sub=1;sub<=MECHANICAL_SUBSTEPS;sub++){
+      const f=sub/MECHANICAL_SUBSTEPS;duck.setNextKinematicTranslation({x:start.x+(translation.x-start.x)*f,y:start.y+(translation.y-start.y)*f,z:start.z+(translation.z-start.z)*f});duck.setNextKinematicRotation(rotation);
       for(const rec of records.values()){applyForces(rec,lookup.get(rec.id),env,responses.get(rec.id));rec.beforeImpact=rec.body.linvel();}
       world.step();steps++;
       for(const rec of records.values()){const a=rec.beforeImpact,b=rec.body.linvel(),speed=Math.hypot(a.x,a.y,a.z),change=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);if(speed<.65||change<.55)continue;
@@ -104,12 +105,12 @@ export async function createIslandPhysics(){
     const lostIds=[];contacts=0;
     for(const rec of records.values()){
       const pose=state(rec,env);
-      if(![pose.y,...pose.p,...pose.quaternion,...pose.velocity].every(Number.isFinite)||pose.y<-2.1||Math.abs(pose.p[0])>30||Math.abs(pose.p[1])>30){lostIds.push(rec.id);remove(rec);lost++;continue;}
+      if(![pose.y,...pose.p,...pose.quaternion,...pose.velocity].every(Number.isFinite)||outsideSolverDomain(pose.p[0],pose.y,pose.p[1])){lostIds.push(rec.id);remove(rec);lost++;continue;}
       rec.contactCount=0;world.contactPairsWith(rec.coll,()=>{contacts++;rec.contactCount++;});pose.contacts=rec.contactCount;poses.set(rec.id,pose);
     }
     return {poses:new Map(poses),lost:lostIds};
   }
-  function stats(){return {enabled:true,engine:"Rapier",version:RAPIER.version(),bodies:records.size,steps,contacts,lost,iceEnabled,buildingKeys:buildingKeys.slice()};}
+  function stats(){return {enabled:true,engine:"Rapier",version:RAPIER.version(),stepSeconds:MECHANICAL_DT,localSeconds:steps*MECHANICAL_DT*WORLD.mechanicalSecondsPerActiveSecond,speedConversion:VELOCITY_TO_MS,energyConversion:MECHANICAL_J,bodies:records.size,steps,contacts,lost,iceEnabled,buildingKeys:buildingKeys.slice()};}
   function saveState(){
     // Rapier's native snapshot retains sleeping state, momentum, constraints,
     // contacts, collider handles, and the remaining physics integration state.

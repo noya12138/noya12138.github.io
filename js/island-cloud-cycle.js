@@ -1,9 +1,10 @@
+import {WORLD,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=foundation-1";
 // Reduced-order atmospheric circulation and cloud microphysics. The calendar
 // drives boundary conditions; no weather preset deposits water directly.
 // All cloud water is liquid-equivalent m³; coefficients and height are scaled.
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,f)=>a+(b-a)*C(f);
-const RAIN=.36*.0027,SNOW=.36*.0018;
-export const cloudFields={cloudWater:0,cloudRain:0,cloudSnow:0,cloudBase:6.2,cloudTop:7.2,cloudHumidity:0,cloudTemp:0,cloudLift:0,cloudWindX:0,cloudWindZ:0,cloudIce:0};
+const RAIN=WORLD.fieldArea*.0027,SNOW=WORLD.fieldArea*.0018;
+export const cloudFields={cloudWater:0,cloudRain:0,cloudSnow:0,cloudBase:6.2,cloudTop:7.2,cloudBaseM:physicalCloudHeight(6.2),cloudTopM:physicalCloudHeight(7.2),dewPointC:0,cloudHumidity:0,cloudTemp:0,cloudLift:0,cloudWindX:0,cloudWindZ:0,cloudIce:0};
 const total=cells=>cells.reduce((s,c)=>s+c.cloudWater,0);
 export function createCloudCycle(cells,airCap){
  const base=airCap/cells.length,map=new Map(cells.map((c,i)=>[c,i])),edges=[];
@@ -17,7 +18,7 @@ export function createCloudCycle(cells,airCap){
   for(const c of cells){
    const f=local(c.p),localRain=C(f.rain||0),warm=(c.airTemp??13)+((f.heat||0)-(f.cold||0))*5;
    let div=0,n=0,terrainLift=0;
-   for(const b of c.neighbors){const dx=(b.p[0]-c.p[0])/.6,dz=(b.p[1]-c.p[1])/.6;div+=(b.windX-c.windX)*dx+(b.windZ-c.windZ)*dz;terrainLift+=Math.max(0,(b.height-c.height)*(c.windX*dx+c.windZ*dz));n++;}
+   for(const b of c.neighbors){const dx=(b.p[0]-c.p[0])/WORLD.fieldSpacing,dz=(b.p[1]-c.p[1])/WORLD.fieldSpacing;div+=(b.windX-c.windX)*dx+(b.windZ-c.windZ)*dz;terrainLift+=Math.max(0,(b.height-c.height)*(c.windX*dx+c.windZ*dz));n++;}
    const convergence=C(-div/Math.max(1,n)*.40,-.3,.5),front=.5+.5*Math.sin(c.p[0]*.47+c.p[1]*.33-time*.24),buoyancy=C((c.temp-warm+2)*.12)*daylight;
    const lift=C(.08+.48*low+.74*wet+.24*cloudiness+.30*convergence+.14*terrainLift+.22*buoyancy+.18*front*wet+.9*localRain-.14*(1-low)*(1-wet),0,1.6);
    c.cloudLift=lerp(c.cloudLift,lift,dt*1.1);
@@ -33,14 +34,15 @@ export function createCloudCycle(cells,airCap){
    const dry=Math.max(0,cap-c.airWater),evap=Math.min(c.cloudWater,dry*dt*(.24+.56*(1-C(c.cloudLift)))+Math.max(0,c.cloudWater-capacity)*Math.min(1,dt*.8));
    c.cloudWater-=evap;c.airWater+=evap;vaporDelta+=evap;ledger.evaporated+=evap;
    c.cloudHumidity=C(c.airWater/Math.max(1e-10,cap));
-   c.cloudBase=lerp(c.cloudBase,5.45+1.05*(1-C(c.cloudLift))+.35*(1-c.cloudHumidity),dt*.9);
-   c.cloudTop=lerp(c.cloudTop,c.cloudBase+.65+1.8*C(c.cloudLift)*C((weather.storm||0)+.25),dt*.9);
+   const height=cloudGeometry(warm,c.airHumidity,c.cloudLift,weather.storm||0);
+   c.dewPointC=height.dewPointC;c.cloudBaseM=lerp(c.cloudBaseM,height.baseM,dt*.9);c.cloudTopM=lerp(c.cloudTopM,height.topM,dt*.9);
+   c.cloudBase=displayCloudHeight(c.cloudBaseM);c.cloudTop=displayCloudHeight(c.cloudTopM);
    c.cloudIce=lerp(c.cloudIce,C(-c.cloudTemp/12),dt*.7);
    c.cloudWindX=lerp(c.cloudWindX,c.windX*1.2-c.windZ*.22,dt*1.2);
    c.cloudWindZ=lerp(c.cloudWindZ,c.windZ*1.2+c.windX*.22,dt*1.2);
   }
   const flows=[],out=new Float64Array(cells.length);
-  for(const [i,j] of edges){const a=cells[i],b=cells[j],dx=(b.p[0]-a.p[0])/.6,dz=(b.p[1]-a.p[1])/.6,v=(a.cloudWindX+b.cloudWindX)*.5*dx+(a.cloudWindZ+b.cloudWindZ)*.5*dz;
+  for(const [i,j] of edges){const a=cells[i],b=cells[j],dx=(b.p[0]-a.p[0])/WORLD.fieldSpacing,dz=(b.p[1]-a.p[1])/WORLD.fieldSpacing,v=(a.cloudWindX+b.cloudWindX)*.5*dx+(a.cloudWindZ+b.cloudWindZ)*.5*dz;
     const q=dt*(.065*v*(v>=0?a.cloudWater:b.cloudWater)+.075*(a.cloudWater-b.cloudWater));
     const src=q>=0?i:j,dst=q>=0?j:i,m=Math.abs(q);out[src]+=m;flows.push([src,dst,m]);}
   const d=new Float64Array(cells.length);
@@ -67,6 +69,6 @@ export function createCloudCycle(cells,airCap){
  }
  function stats(){const volume=total(cells);return {volume,error:volume-ledger.condensed+ledger.evaporated+ledger.rain+ledger.snow+ledger.exported,...ledger,updraft:cells.reduce((s,c)=>s+c.cloudLift,0)/cells.length,ice:cells.reduce((s,c)=>s+c.cloudIce,0)/cells.length};}
  function restore(s,version){if(version<15){ledger=Object.fromEntries(fields.map(k=>[k,0]));return;}if(!s||fields.some(k=>!Number.isFinite(s[k])||s[k]<0))throw Error("Invalid cloud ledger");ledger=Object.fromEntries(fields.map(k=>[k,s[k]]));}
- function validate(version){let restoredVapor=0;for(const c of cells){if(version<15){const q=Math.max(0,c.cloudWater||0);c.airWater+=q;restoredVapor+=q;Object.assign(c,cloudFields);c.airCloud=c.rain=c.snowRate=0;continue;}if(Object.keys(cloudFields).some(k=>!Number.isFinite(c[k]))||c.cloudWater<0||c.cloudRain<0||c.cloudRain>1||c.cloudSnow<0||c.cloudSnow>1||c.cloudBase<4||c.cloudTop<c.cloudBase-.1||c.cloudHumidity<0||c.cloudHumidity>1||c.cloudIce<0||c.cloudIce>1)throw Error("Invalid cloud column");}if(version>=15&&Math.abs(stats().error)>1e-7)throw Error('Cloud water ledger mismatch');return restoredVapor;}
+ function validate(version){let restoredVapor=0;for(const c of cells){if(version<15){const q=Math.max(0,c.cloudWater||0);c.airWater+=q;restoredVapor+=q;Object.assign(c,cloudFields);c.airCloud=c.rain=c.snowRate=0;continue;}if(version===15){c.cloudBaseM=physicalCloudHeight(c.cloudBase);c.cloudTopM=physicalCloudHeight(c.cloudTop);c.dewPointC=cloudGeometry(c.airTemp,c.airHumidity,c.cloudLift).dewPointC;}if(Object.keys(cloudFields).some(k=>!Number.isFinite(c[k]))||c.cloudBaseM<0||c.cloudTopM<c.cloudBaseM||c.cloudWater<0||c.cloudRain<0||c.cloudRain>1||c.cloudSnow<0||c.cloudSnow>1||c.cloudBase<4||c.cloudTop<c.cloudBase-.1||c.cloudHumidity<0||c.cloudHumidity>1||c.cloudIce<0||c.cloudIce>1)throw Error("Invalid cloud column");}if(version>=15&&Math.abs(stats().error)>1e-7)throw Error('Cloud water ledger mismatch');return restoredVapor;}
  return {step,stats,save:()=>({...ledger}),restore,validate};
 }

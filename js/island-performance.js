@@ -1,6 +1,7 @@
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=foundation-1";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
-export const FIELD_COLUMNS=28,FIELD_ROWS=18;
+export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;
 export const fieldIndex=(i,j)=>i>=0&&i<FIELD_COLUMNS&&j>=0&&j<FIELD_ROWS?i*FIELD_ROWS+j:-1;
 export const gridAt=(grid,i,j)=>grid[fieldIndex(i,j)];
 export function buildFieldGrid(cells){const grid=new Array(FIELD_COLUMNS*FIELD_ROWS);for(const c of cells)grid[fieldIndex(c.i,c.j)]=c;return grid;}
@@ -39,7 +40,7 @@ export function createSoilRaster(width,height,noise,trailZ,random01,{extendTrail
  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
   const k=j*width+i,x=(i+.5)/width*17-8.5,z=(j+.5)/height*10.2-5.1,v=noise[k];
   bases[k]=C(.23+.23*Math.sin(x*.32)+.18*Math.cos(z*.57)+.47*v,0,1);
-  const fi=(x+8.1)/.6,fj=(z+5.1)/.6,ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;
+  const fi=fieldFractionX(x),fj=fieldFractionZ(z),ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;
   for(let u=0;u<2;u++)for(let v2=0;v2<2;v2++){const at=k*4+u*2+v2;indices[at]=fieldIndex(ix+u,iz+v2);weights[at]=(u?dx:1-dx)*(v2?dz:1-dz);}
   nearest[k]=fieldIndex(Math.round(fi),Math.round(fj));const path=Math.abs(x)<(extendTrail?8.55:6.05)?C((.47+.12*(v-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
   paths[k]=path;noiseA[k]=(v-.5)*31;noiseB[k]=(random01(i*7+j*width+316)-.5)*(path>.5?23:8);

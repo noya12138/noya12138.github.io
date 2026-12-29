@@ -1,6 +1,7 @@
+import {WORLD} from "./island-core.js?v=foundation-1";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.
-export const DAY_SECONDS=30,DAY_MS=86400000,EPOCH_MS=Date.UTC(2026,3,15),INITIAL_PHASE=.34;
+export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=Date.UTC(2026,3,15),INITIAL_PHASE=.34;
 export const SEASONS=Object.freeze(["spring","summer","autumn","winter"]);
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=C(x);return x*x*(3-2*x);},mix=(a,b,f)=>a+(b-a)*f;
 const temp=[-7,-5,7,14,20,24,27,25,20,12,4,-6],length=[.37,.43,.50,.55,.60,.65,.64,.59,.52,.47,.41,.38],wet=[.38,.40,.55,.61,.65,.70,.75,.68,.46,.40,.47,.42];

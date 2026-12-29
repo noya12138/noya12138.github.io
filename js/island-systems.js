@@ -1,4 +1,5 @@
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=nutrient-1";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=foundation-1";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=foundation-1";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.
@@ -44,7 +45,7 @@ export function advanceAtmosphere(cells,dt,{t,weather,regional,temp,humidity,day
 // triangle mesh. Missing cells have zero displacement at the island boundary.
 export function reliefSampler(cells,baseHeight){
   const grid=buildFieldGrid(cells);
-  const offset=p=>{const i=(p[0]+8.1)/.60,j=(p[1]+5.1)/.60,x=Math.floor(i),z=Math.floor(j),u=i-x,v=j-z;let d=0;
+  const offset=p=>{const i=fieldFractionX(p[0]),j=fieldFractionZ(p[1]),x=Math.floor(i),z=Math.floor(j),u=i-x,v=j-z;let d=0;
     for(let a=0;a<2;a++)for(let b=0;b<2;b++)d+=(gridAt(grid,x+a,z+b)?.meshRelief||0)*(a?u:1-u)*(b?v:1-v);return d;};
   const sample=p=>baseHeight(p)+offset(p);sample.offset=offset;return sample;
 }

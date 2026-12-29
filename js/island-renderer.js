@@ -1,9 +1,10 @@
-import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=station-1";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=nutrient-1";
+import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=foundation-1";
+import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=foundation-1";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=foundation-1";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=atmos-1";
-import {createIslandSave} from "./island-save.js?v=atmos-1";
+import {createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=foundation-1";
+import {createIslandSave} from "./island-save.js?v=foundation-1";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -35,7 +36,7 @@ let view=simulation.snapshot(),{seconds,solarPhase,daylight,nightMix,twilight,ai
 let fieldLookup=buildFieldGrid(fieldCells);
 function syncView(){const next=simulation.snapshot();if(next===view)return;const priorField=fieldCells;view=next;({seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view);if(fieldCells!==priorField)fieldLookup=buildFieldGrid(fieldCells);}
 function localEnv(p){
-  const i=Math.round((p[0]+8.1)/.60),j=Math.round((p[1]+5.1)/.60),direct=gridAt(fieldLookup,i,j);if(direct)return direct;
+  const i=Math.round(fieldFractionX(p[0])),j=Math.round(fieldFractionZ(p[1])),direct=gridAt(fieldLookup,i,j);if(direct)return direct;
   let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=gridAt(fieldLookup,i+di,j+dj);if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
 }
 
@@ -102,10 +103,11 @@ function updateClimateUI(){
   if(weatherNow.wind>.20&&weatherName!=="wind")parts.push(weatherNow.wind>.67?"Strong gusts":weatherNow.wind>.43?"Windy":"Breezy");
   if(weatherNow.storm>.47&&weatherName!=="storm")parts.push("Thunder");
   stationReadout(climateDetail,parts.join(" · "));stationReadout(stationTemp,number(airTemperature)+"°C");
-  const a=view.atmosphere,wind=a?a.speed*3.6:weatherNow.wind*49,direction=wind<.5?"Calm":a?["N","NE","E","SE","S","SW","W","NW"][Math.round((a.direction+360)%360/45)%8]:"—";
+  const a=view.atmosphere,wind=a?toPhysicalVelocity(a.speed)*3.6:weatherNow.wind*49,direction=wind<.5?"Calm":a?["N","NE","E","SE","S","SW","W","NW"][Math.round((a.direction+360)%360/45)%8]:"—";
   renderRecords(document.getElementById("climate-records"),[
    record("climate-cloud","Cloud cover",percent(a?.cloud??weatherNow.cloud),"%"),
-   record("climate-cloud-water","Cloud water",number((view.ecology.cloudCycle?.volume||0)*1000,1),"L"),
+   record("climate-cloud-water","Cloud water",number((view.ecology.cloudCycle?.volume||0)*1000,1),"L eq"),
+   record("climate-cloud-base","Cloud base",number(a?.cloudBaseM,0),"m"),
    record("climate-wind","Wind speed",number(wind,1),"km/h"),
    record("climate-direction","Wind direction",direction),
    record("climate-pressure","Pressure",number(a?.pressure),"hPa"),
@@ -153,7 +155,7 @@ async function changeMode(to3D){
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
   loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
-  try{await firstLoadingPaint();const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=atmos-1"),import("./island-physics.js?v=atmos-1")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
+  try{await firstLoadingPaint();const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=foundation-1"),import("./island-physics.js?v=foundation-1")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
   catch(err){gpu=null;failure(err);}
   finally{loading=false;toggle.disabled=false;toggle.removeAttribute("aria-busy");if(viewLoadStatus?.dataset.state!=="error")showViewLoad("idle");}
 }

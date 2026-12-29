@@ -1,10 +1,11 @@
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=foundation-1";
 // Sample real routed surface storage and hydraulic head on the rendered
 // terrain. Dry or inaccessible points do not create decorative puddles.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const WATER_VISIBLE=.0025;
 export function surfaceWaterSample(gridAt,x,z,height,eligible){
  if(!eligible([x,z]))return {depth:0,ice:0,alpha:0};
- const fi=(x+8.1)/.6,fj=(z+5.1)/.6,i=Math.floor(fi),j=Math.floor(fj),dx=fi-i,dz=fj-j;
+ const fi=fieldFractionX(x),fj=fieldFractionZ(z),i=Math.floor(fi),j=Math.floor(fj),dx=fi-i,dz=fj-j;
  let w=0,volumeDepth=0,head=0,ice=0;
  for(let a=0;a<2;a++)for(let b=0;b<2;b++){
    const c=gridAt(i+a,j+b);if(!c||c.pondCell||!eligible(c.p))continue;
