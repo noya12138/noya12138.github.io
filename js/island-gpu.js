@@ -6,12 +6,12 @@ import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
 import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=nutrient-1";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=precision-5";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=atmos-1";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=calendar-1";
+import {DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=atmos-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -319,8 +319,8 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const rainN=750,rainArr=new Float32Array(rainN*6),rainG=new THREE.BufferGeometry();rainG.setAttribute("position",new THREE.BufferAttribute(rainArr,3));const rain=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xadcbd9,transparent:true,opacity:.55}));rain.frustumCulled=false;scene.add(rain);
   const snowN=500,snowArr=new Float32Array(snowN*3),snowG=new THREE.BufferGeometry();snowG.setAttribute("position",new THREE.BufferAttribute(snowArr,3));const snow=new THREE.Points(snowG,new THREE.PointsMaterial({color:0xf6f9f5,size:.055,transparent:true,opacity:.9,sizeAttenuation:true}));snow.frustumCulled=false;scene.add(snow);
   const debrisN=140,debrisArr=new Float32Array(debrisN*3),debrisCol=new Float32Array(debrisN*3),debrisG=new THREE.BufferGeometry();debrisG.setAttribute("position",new THREE.BufferAttribute(debrisArr,3));debrisG.setAttribute("color",new THREE.BufferAttribute(debrisCol,3));const debris=new THREE.Points(debrisG,new THREE.PointsMaterial({vertexColors:true,size:.065,transparent:true,opacity:.8}));debris.frustumCulled=false;scene.add(debris);
-  const cloudBytes=new Uint8Array(64*32*4);for(let y=0;y<32;y++)for(let x=0;x<64;x++){const a=(x-31.5)/31.5,b=(y-15.5)/15.5,k=(y*64+x)*4,rag=.1*Math.sin(x*.32+y*.5)+.07*Math.sin(x*.7-y*.23);cloudBytes[k]=cloudBytes[k+1]=cloudBytes[k+2]=236;cloudBytes[k+3]=Math.round(255*smooth(1-a*a-b*b+rag)*.75);}
-  const cloudTex=new THREE.DataTexture(cloudBytes,64,32);cloudTex.needsUpdate=true;const clouds=Array.from({length:10},(_,i)=>{const mat=new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:0,depthWrite:false}),o=new THREE.Sprite(mat);scene.add(o);o.scale.set(2.5+random01(i+620)*2.1,1.25+random01(i+744)*.70,1);return o;});
+  const cloudTextures=Array.from({length:7},(_,v)=>{const bytes=new Uint8Array(128*80*4),puffs=Array.from({length:9},(_,i)=>{const k=v*103+i*17;return {x:(random01(k+68)-.5)*1.24,y:(random01(k+764)-.5)*.65,rx:.28+.37*random01(k+94),ry:.24+.42*random01(k+551),w:.50+.44*random01(k+913)};});for(let y=0;y<80;y++)for(let x=0;x<128;x++){const a=(x-63.5)/63.5,b=(y-39.5)/39.5,k=(y*128+x)*4;let den=0;for(const q of puffs)den+=q.w*Math.exp(-2.7*(((a-q.x)/q.rx)**2+((b-q.y)/q.ry)**2));const edge=smooth(clamp((1-Math.abs(a))/.30,0,1))*smooth(clamp((1-Math.abs(b))/.32,0,1)),rag=.94+.045*Math.sin(x*.24+y*.44+v)+.025*Math.sin(x*.53-y*.31);const alpha=(1-Math.exp(-den*2.6))*edge*rag;const shade=clamp(1-.16*(b+.25)+.045*Math.sin(a*5.2+b*4+v),.79,1);bytes[k]=bytes[k+1]=bytes[k+2]=Math.round(249*shade);bytes[k+3]=Math.round(255*alpha*.93);}const tex=new THREE.DataTexture(bytes,128,80);tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;});
+ const clouds=Array.from({length:96},(_,i)=>{const mat=new THREE.SpriteMaterial({map:cloudTextures[i%cloudTextures.length],transparent:true,opacity:0,depthWrite:false,rotation:(random01(i+484)-.5)*.48}),o=new THREE.Sprite(mat);scene.add(o);o.scale.set(2.8+random01(i+620)*1.75,1.45+random01(i+744)*.87,1);return o;});
   const hoverRing=flat(new THREE.MeshBasicMaterial({color:0xffd787,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}),0,.068,0,.25,.25,ringGeo);hoverRing.visible=false;
   const aimGeo=new THREE.BufferGeometry(),aimCoords=new Float32Array(64*6);aimGeo.setAttribute("position",new THREE.BufferAttribute(aimCoords,3));const aimMat=new THREE.LineBasicMaterial({color:0xe9c78a,transparent:true,opacity:.94,depthWrite:false});const aimGuide=new THREE.LineSegments(aimGeo,aimMat);aimGuide.frustumCulled=false;aimGuide.visible=false;scene.add(aimGuide);
   const flowArray=new Float32Array(395*6),flowGeo=new THREE.BufferGeometry();flowGeo.setAttribute("position",new THREE.BufferAttribute(flowArray,3));const flowLines=new THREE.LineSegments(flowGeo,new THREE.LineBasicMaterial({color:0x8dc9d6,transparent:true,opacity:.45,depthWrite:false}));flowLines.frustumCulled=false;scene.add(flowLines);
@@ -344,10 +344,11 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     }canvas.dataset.grassGrowth=visible+","+heightSum;
   }
   function weather(v){
-    const t=v.seconds,w=v.weatherNow,local=v.disturbances.filter(f=>f.kind==="rain"||f.kind==="wind");let count=0;
-    function drop(x,z,y,wind){if(count>=rainN)return;const j=count*6;rainArr[j]=x;rainArr[j+1]=y;rainArr[j+2]=z;const c=cellAt(x,z);rainArr[j+3]=x+.025*(c?.windX??wind*5);rainArr[j+4]=y-.25;rainArr[j+5]=z+.025*(c?.windZ??wind*1.5);count++;}
-    for(let i=0;i<Math.floor(580*w.rain);i++){const x=-8.8+17.6*random01(i+810)+w.wind*((t*.42+i*.17)%1),z=-5.3+10.6*random01(i+910),y=6.4-((t*(2.8+w.rain)+random01(i+250)*6.4)%6.4);if(y>0)drop(x,z,y,w.wind);}
-    for(const f of local){const power=f.strength*Math.exp(-f.age/f.decay);for(let i=0;i<Math.floor(power*65);i++){const ang=random01(i+117)*Math.PI*2,r=f.radius*Math.sqrt(random01(i+817)),x=f.p[0]+Math.cos(ang)*r,z=f.p[1]+Math.sin(ang)*r;if(f.kind==="rain")drop(x,z,3.4-((t*2.8+random01(i+284)*3.4)%3.4),.5);else drop(x+Math.sin(t*4+i)*.3,z,.35+random01(i+117)*1.9,3.1);}}
+    const t=v.seconds,w=v.weatherNow;let count=0,sn=0,natural=0,sources=0;const cells=v.fieldCells,weight=580/Math.max(1,cells.length);
+    for(const c of cells){const rainRate=c.cloudRain||0,snowRate=c.cloudSnow||0,cloudBase=c.cloudBase||6.2,id=c.i*1009+c.j*53;if(rainRate+snowRate>.01)sources++;const nr=Math.floor(weight*rainRate+random01(id+810)),ns=Math.floor(snowN/cells.length*snowRate+random01(id+910));
+      for(let i=0;i<nr&&count<rainN;i++){const k=id+i*151,phase=((t*(2.9+rainRate*.95)/cloudBase+random01(k+250))%1+1)%1,y=cloudBase*(1-phase),x=c.p[0]+(random01(k+810)-.5)*.57+c.cloudWindX*.022*phase,z=c.p[1]+(random01(k+910)-.5)*.57+c.cloudWindZ*.022*phase;if(y<terrainHeight([x,z])+.08)continue;const j=count++*6;rainArr.set([x,y,z,x+c.cloudWindX*.022,y+.22,z+c.cloudWindZ*.022],j);natural++;}
+      for(let i=0;i<ns&&sn<snowN;i++){const k=id+i*103,phase=((t*.60/cloudBase+random01(k+379))%1+1)%1,x=c.p[0]+(random01(k+266)-.5)*.57+Math.sin(t*.9+k)*.09+c.cloudWindX*.035*phase,z=c.p[1]+(random01(k+439)-.5)*.57+c.cloudWindZ*.035*phase,y=cloudBase*(1-phase);if(y<terrainHeight([x,z])+.06)continue;const j=sn++*3;snowArr.set([x,y,z],j);}
+    }canvas.dataset.cloudRainDrops=String(natural);canvas.dataset.cloudSnowflakes=String(sn);canvas.dataset.precipitationColumns=String(sources);
     const roofStart=count;
     for(let k=0;k<v.buildingState.length;k++){
       const b=buildings[k],q=v.buildingState[k],active=b.drips.sample(t,q.roofFlow||0,reducedMotion());
@@ -362,7 +363,6 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     }
     canvas.dataset.roofDrips=String(count-roofStart);canvas.dataset.roofFlow=v.buildingState.map(b=>b.roofFlow||0).join(",");
     rainG.setDrawRange(0,count*2);rainG.attributes.position.needsUpdate=true;rain.visible=count>0&&!reducedMotion();
-    const sn=Math.floor(snowN*w.snow);for(let i=0;i<sn;i++){const j=i*3;snowArr[j]=-8.5+17*random01(i+266)+Math.sin(t*.6+i)*w.wind*.55;snowArr[j+1]=5.3-((t*.55+random01(i+379)*5.3)%5.3);snowArr[j+2]=-5+10*random01(i+439);}
     snowG.setDrawRange(0,sn);snowG.attributes.position.needsUpdate=true;snow.visible=sn>0&&!reducedMotion();
     const dn=Math.min(debrisN,v.bursts.length);for(let i=0;i<dn;i++){const q=v.bursts[i],j=i*3;debrisArr[j]=q.x;debrisArr[j+1]=q.y;debrisArr[j+2]=q.z;color.set(q.type==="snow"?0xf4f8f5:q.type==="water"?0xb6dde2:q.type==="flower"?0xf0b4c7:0xb88a4c);debrisCol[j]=color.r;debrisCol[j+1]=color.g;debrisCol[j+2]=color.b;}
     debrisG.setDrawRange(0,dn);debrisG.attributes.position.needsUpdate=debrisG.attributes.color.needsUpdate=true;debris.visible=dn>0&&!reducedMotion();
@@ -370,15 +370,15 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const cloudMotion=createCloudMotion(),cloudOpacity=clouds.map(()=>0);let atmosphereView=null,renderedFrames=0;const cloudScreenPoint=new THREE.Vector3();
   function animateVisuals(){
     if(!atmosphereView)return;
-    const {at,w,night}=atmosphereView,reduced=reducedMotion(),motion=cloudMotion.sample(performance.now()*.001,at,reduced);
+    const {at,w,night}=atmosphereView,reduced=reducedMotion(),motion=cloudMotion.sample(performance.now()*.001,{...at,windX:at.cloudWindX??at.windX,windZ:at.cloudWindZ??at.windZ,driftX:at.cloudDriftX??at.driftX,driftZ:at.cloudDriftZ??at.driftZ},reduced);
     for(let i=0;i<clouds.length;i++){
-      const o=clouds[i],p=cloudPlacement(random01(i+801)*19-9.5,random01(i+815)*12-6,motion.x,motion.z);
-      const fi=(p.x+8.1)/.6,fj=(p.z+5.1)/.6,ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;let c=0;
-      for(let a=0;a<2;a++)for(let b=0;b<2;b++)c+=(gridAt(fieldGrid,ix+a,iz+b)?.airCloud??at.cloud)*(a?dx:1-dx)*(b?dz:1-dz);
-      const target=clamp(c-.31,0,.62)*.47;
-      cloudOpacity[i]=motion.dt>0?cloudOpacity[i]+(target-cloudOpacity[i])*(1-Math.exp(-motion.dt/.35)):target;
-      o.position.set(p.x,6.1+random01(i+837)*1.1,p.z);o.material.opacity=cloudOpacity[i]*p.fade;
-      o.material.color.set(mixHex(mixHex("#e7ebe5","#a5b0b0",clamp(w.rain*.65+w.snow*.22,0,1)),"#8197a7",night));o.visible=o.material.opacity>.002;
+      const o=clouds[i],p=cloudPlacement((i%12+.5)*19/12-9.5+(random01(i+801)-.5)*1.42,(Math.floor(i/12)+.5)*12/8-6+(random01(i+815)-.5)*1.35,motion.x,motion.z);
+      const fi=(p.x+8.1)/.6,fj=(p.z+5.1)/.6,ix=Math.round(fi),iz=Math.round(fj);let c=0,precip=0,base=0,top=0,total=0;
+      for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){const cell=gridAt(fieldGrid,ix+dx,iz+dz);if(!cell)continue;const wt=Math.max(0,1-Math.hypot(cell.p[0]-p.x,cell.p[1]-p.z)/1.55);if(!wt)continue;c+=cell.airCloud*wt;precip=Math.max(precip,((cell.cloudRain||0)+(cell.cloudSnow||0))*wt);base+=cell.cloudBase*wt;top+=cell.cloudTop*wt;total+=wt;}
+      const density=total?clamp(Math.max(c/total,precip*.95),0,1):0,coverage=clamp(total/3.5,0,1),target=smooth(density)*coverage*(.44+.14*random01(i+955));
+      cloudOpacity[i]=motion.dt>0?cloudOpacity[i]+(target-cloudOpacity[i])*(1-Math.exp(-motion.dt/.22)):target;
+      const h=total?base/total:6.2,thickness=total?top/total-h:1.0;o.position.set(p.x,h+.42+thickness*.26+(random01(i+837)-.5)*.40,p.z);o.scale.y=1.13+thickness*.55+random01(i+744)*.68;o.material.opacity=cloudOpacity[i]*p.fade;
+      o.material.color.set(mixHex(mixHex("#f6f7ed","#89959a",clamp(precip*.85+density*.26,0,1)),"#708597",night));o.visible=o.material.opacity>.003;
     }
     if(renderedFrames%15===0){const b=[];for(const o of clouds){if(!o.visible)continue;cloudScreenPoint.copy(o.position).project(camera);const x=(cloudScreenPoint.x+1)*viewWidth/2,y=(1-cloudScreenPoint.y)*viewHeight/2,w=o.scale.x*viewWidth/(camera.right-camera.left),h=o.scale.y*viewHeight/(camera.top-camera.bottom);if(x+w/2>=0&&x-w/2<=viewWidth&&y+h/2>=0&&y-h/2<=viewHeight)b.push([x-w/2,y-h/2,x+w/2,y+h/2].map(Math.round));}canvas.dataset.cloudViewportBounds=JSON.stringify(b);}
     for(const tree of trees){tree.flutterWind=smoothLeafWind(tree.flutterWind,tree.flutterTarget,motion.dt,reduced);tree.flutter.time.value=motion.time;tree.flutter.wind.value=tree.flutterWind;}
@@ -456,5 +456,5 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     return null;
   }
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
-  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,homeAngle,revision:THREE.REVISION,dispose(){renderer.dispose();}});
+  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,homeAngle,revision:THREE.REVISION,dispose(){for(const t of cloudTextures)t.dispose();for(const c of clouds)c.material.dispose();renderer.dispose();}});
 }

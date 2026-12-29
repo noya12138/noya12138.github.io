@@ -23,18 +23,17 @@ export function advanceAtmosphere(cells,dt,{t,weather,regional,temp,humidity,day
   const old=cells.map(c=>({pressure:c.pressure,humidity:c.airHumidity,cloud:c.airCloud,temp:c.airTemp,vx:c.windX,vz:c.windZ}));
   const index=new Map(cells.map((c,i)=>[c,i]));let sumP=0,sumH=0,sumC=0,sumX=0,sumZ=0;
   for(let i=0;i<cells.length;i++){
-    const c=cells[i],a=old[i],x=c.p[0],z=c.p[1],ns=c.neighbors,front=Math.sin(x*.20+z*.17-t*.12);
-    const targetP=regional.pressure+2.8*front+.6*(13-c.temp)/10-1.2*weather.storm;
+    const c=cells[i],a=old[i],x=c.p[0],z=c.p[1],ns=c.neighbors,front=Math.sin(x*.20+z*.17-t*.12),along=x*Math.cos(regional.angle)+z*Math.sin(regional.angle),across=-x*Math.sin(regional.angle)+z*Math.cos(regional.angle),center=4.8*Math.sin(t*.064),trough=Math.exp(-((along-center)**2/16+across**2/48)),ridge=Math.exp(-((along-center-8)**2/28+across**2/64)),synopticLow=C((1017-regional.pressure)/17);
+    const targetP=regional.pressure+2.0*front-4.6*synopticLow*trough+3.1*(1-synopticLow)*ridge+.6*(13-c.temp)/10-1.2*weather.storm;
     let gradX=0,gradZ=0,advH=0,advC=0,weight=0;
     for(const n of ns){const b=old[index.get(n)],dx=n.p[0]-x,dz=n.p[1]-z;gradX+=(b.pressure-a.pressure)*dx;gradZ+=(b.pressure-a.pressure)*dz;const w=Math.max(0,-(a.vx*dx+a.vz*dz))+.08;advH+=b.humidity*w;advC+=b.cloud*w;weight+=w;}
     c.pressure=mix(a.pressure,targetP,dt*.75);
     const speed=(weather.wind*.75+regional.wind*.25)*5.8,shield=1-(c.shelter||0)*.70;
-    c.windX=mix(a.vx,(Math.cos(regional.angle)*speed-gradX*.23)*shield,dt*.85);
-    c.windZ=mix(a.vz,(Math.sin(regional.angle)*speed-gradZ*.23)*shield,dt*.85);
+    c.windX=mix(a.vx,(Math.cos(regional.angle)*speed-gradX*.23+gradZ*.31)*shield,dt*.85);
+    c.windZ=mix(a.vz,(Math.sin(regional.angle)*speed-gradZ*.23-gradX*.31)*shield,dt*.85);
     const targetH=C(humidity+.12*(c.moisture-.5)+.10*c.water+.14*weather.fog-.08*c.sun);
     c.airHumidity=Number.isFinite(c.airWater)?a.humidity:C(mix(mix(a.humidity,weight?advH/weight:a.humidity,dt*.55),targetH,dt*.65));
-    const cloudGoal=C(weather.cloud+.25*(c.airHumidity-humidity)-.018*(c.pressure-regional.pressure)+.045*front);
-    c.airCloud=C(mix(mix(a.cloud,weight?advC/weight:a.cloud,dt*.50),cloudGoal,dt*.72));
+    // Condensate transport and cloud fraction are committed by the cloud cycle.
     c.airTemp=mix(a.temp,temp+1.6*daylight*(1-c.airCloud)-1.3*c.water+.5*front,dt*.60);
     sumP+=c.pressure;sumH+=c.airHumidity;sumC+=c.airCloud;sumX+=c.windX;sumZ+=c.windZ;
   }

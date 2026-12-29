@@ -9,8 +9,9 @@ import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,im
 import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=nutrient-1";
 import {createLandHeat} from "./island-transport.js?v=precision-5";
 import {createTerrain} from "./island-terrain.js";
-import {createHydrology} from "./island-hydrology.js?v=nutrient-1";
-import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=precision-5";
+import {cloudFields} from "./island-cloud-cycle.js?v=atmos-1";
+import {createHydrology} from "./island-hydrology.js?v=atmos-1";
+import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=atmos-1";
 // Pure simulation. No DOM, canvas, or browser scheduling dependencies.
       const forceLabels={rain:"Local rain",wind:"Wind gust",heat:"Warm air",cold:"Cold air",shade:"Shade",nutrient:"Nutrient deposit",seed:"Scattered seed",stone:"Dropped pebbles",leaf:"Falling leaves"};
       const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -116,7 +117,7 @@ let held=null,disturbances=[],influenceEvents=0,duckAlarm=0,avoidedAt=-100;
       };
       const seasonCycle=SEASONS,dayDuration=DAY_SECONDS;
       function mixObj(a,b,t){const o={};for(const k of Object.keys(b))o[k]=typeof b[k]==="string"?mixHex(a[k],b[k],t):a[k]*(1-t)+b[k]*t;return o;}
-      let seasonName="spring",weatherName="clear",sFrom=palettes.spring,sAt=-100,wFrom=weatherKinds.clear,wAt=-100,seasonNow=palettes.spring,weatherNow={...weatherKinds.clear};
+      let seasonName="spring",weatherName="clear",sFrom=palettes.spring,sAt=-100,wFrom=weatherKinds.clear,wAt=-100,seasonNow=palettes.spring,weatherNow={...weatherKinds.clear},weatherForcing={...weatherKinds.clear};
       let priorSeasonChoice="auto",manualSeasonStart=0,seasonFade=8,lastIntensity="auto",tempFrom=14,tempMean=14,dayLengthNow=.52,lengthFrom=.52;
       function timeAtPhase(t){
         const pick=config.time;
@@ -167,18 +168,19 @@ let held=null,disturbances=[],influenceEvents=0,duckAlarm=0,avoidedAt=-100;
         const automatic=regionalNow,targetW=config.weather==="auto"?autoWeather:config.weather,intensity=config.intensity;
         const autoEnergy=config.weather==="auto"?automatic.strength:clamp(.60+.18*Math.sin(t*.32)+.11*Math.sin(t*.91),.23,.96);
         weatherEnergy=intensity==="auto"?autoEnergy:({light:.28,moderate:.61,strong:1}[intensity]??autoEnergy);
-        if(targetW!==weatherName||intensity!==lastIntensity){wFrom=weatherNow;wAt=t;weatherName=targetW;lastIntensity=intensity;}
+        if(targetW!==weatherName||intensity!==lastIntensity){wFrom=weatherForcing;wAt=t;weatherName=targetW;lastIntensity=intensity;}
         let target;
         if(config.weather==="auto"){const amp=intensity==="auto"?1:({light:.48,moderate:.82,strong:1.35}[intensity]??1);target={cloud:clamp(automatic.cloud*(.8+.2*amp),0,1),rain:clamp(automatic.rain*amp,0,1),snow:clamp(automatic.snow*amp,0,1),wind:clamp(automatic.wind*amp,0,1),fog:clamp(automatic.fog*amp,0,1),storm:clamp(automatic.storm*amp,0,1)};}
         else target=weatherVector(weatherName,weatherEnergy,t);
-        const wf=instant?1:smooth((t-wAt)/2.7);weatherNow=mixObj(wFrom,target,wf);
-        if(seasonName!=="winter")weatherNow.snow=0;
-        if(seasonName==="winter")weatherNow.storm=0;
-        airTemperature=tempMean+(daylight-.45)*7-weatherNow.rain*3-weatherNow.wind*1.4+(config.weather==="auto"?automatic.tempAnomaly:0);
+        const wf=instant?1:smooth((t-wAt)/2.7);weatherForcing=mixObj(wFrom,target,wf);
+        if(seasonName!=="winter")weatherForcing.snow=0;
+        if(seasonName==="winter")weatherForcing.storm=0;
+        airTemperature=tempMean+(daylight-.45)*7-(atmosphere.rain||0)*3-weatherForcing.wind*1.4+(config.weather==="auto"?automatic.tempAnomaly:0);
+        weatherNow={...weatherForcing,cloud:atmosphere.cloud,fog:atmosphere.fog||0,rain:atmosphere.rain||0,snow:seasonName==="winter"?atmosphere.snow||0:0,storm:weatherForcing.storm*clamp((atmosphere.rain||0)*2,0,1)};
         if(seasonName==="summer"||seasonName==="autumn")seasonNow={...seasonNow,winter:0};
         // A date/lighting jump commits the transition endpoint. Returning to
         // ordinary ticking must never replay the previous season for a frame.
-        if(instant){sFrom=seasonNow;tempFrom=tempMean;lengthFrom=dayLengthNow;sAt=t-seasonFade;wFrom=weatherNow;wAt=t-2.7;timeFrom=solarPhase;timeAt=t-1.8;}
+        if(instant){sFrom=seasonNow;tempFrom=tempMean;lengthFrom=dayLengthNow;sAt=t-seasonFade;wFrom=weatherForcing;wAt=t-2.7;timeFrom=solarPhase;timeAt=t-1.8;}
       }
       const nav=new Map();
       const key=(i,j)=>i+","+j;
@@ -280,7 +282,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
           if(rayCircle(p,windDir,x,z,r,1.5*size))shelter=Math.max(shelter,.43*foliage);
           shelter=Math.max(shelter,.70*foliage*clamp(1-dist(p,[x,z])/(r+.75),0,1));
         }
-        const f=influenceAt(p),sun=daylight*(1-cell.airCloud*.73)*(1-shade*.86)*(1-.9*clamp(f.shade,0,1)),wind=clamp((Math.hypot(cell.windX,cell.windZ)/5.8+f.wind)*(1-shelter*.65),0,1),rain=clamp((w.rain+f.rain)*(1-shelter*.66)*(1+.20*wind)*(.78+.45*cell.airHumidity),0,1),snowRate=clamp(w.snow*(1-shelter*.42)*(1+.25*wind)*(.8+.38*cell.airHumidity),0,1);
+        const f=influenceAt(p),sun=daylight*(1-cell.airCloud*.73)*(1-shade*.86)*(1-.9*clamp(f.shade,0,1)),wind=clamp((Math.hypot(cell.windX,cell.windZ)/5.8+f.wind)*(1-shelter*.65),0,1),rain=clamp((cell.cloudRain||0)*(1-shelter*.66),0,1),snowRate=clamp((cell.cloudSnow||0)*(1-shelter*.42),0,1);
         return {sun,shelter,wind,rain,snowRate,shade,thermal:clamp(f.heat-f.cold,-1.5,1.5)*12,disturbance:clamp(f.wind+f.rain*.48+Math.abs(f.heat-f.cold)*.32,0,1)};
       }
       function depositImpact(p,impact){
@@ -290,12 +292,13 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
       }
       function advanceField(dt){
         fieldClock+=dt;if(fieldClock+1e-9<fieldInterval)return;const h=fieldInterval;fieldClock=Math.max(0,fieldClock-h);fieldTick++;
-        atmosphere=advanceAtmosphere(fieldCells,h,{t:seconds,weather:weatherNow,regional:regionalNow,temp:airTemperature,humidity:hydro.humidity(),daylight,previous:atmosphere});
+        const boundary=config.weather==='auto'?regionalNow:{...regionalNow,pressure:1019-17*Math.max(weatherForcing.rain,weatherForcing.snow)-7*weatherForcing.storm-4*weatherForcing.cloud};
+        const driftX=atmosphere.cloudDriftX||0,driftZ=atmosphere.cloudDriftZ||0;atmosphere=advanceAtmosphere(fieldCells,h,{t:seconds,weather:weatherForcing,regional:boundary,temp:airTemperature,humidity:hydro.humidity(),daylight,previous:atmosphere});
         for(const c of fieldCells){const ex=exposureAt(c.p,weatherNow);Object.assign(c,ex);let heat=0;for(let i=0;i<buildingZones.length;i++){const b=buildingZones[i],d=Math.hypot(c.p[0]-clamp(c.p[0],b.x1,b.x2),c.p[1]-clamp(c.p[1],b.z1,b.z2));if(d<1.6)heat+=(buildingState[i].wallTemp-c.airTemp)*.19*Math.exp(-d*2.1);}
           c.buildingHeat=heat;c.temp=c.airTemp+3.1*c.sun-1.45*ex.shade-c.snow*.68+ex.thermal+heat;}
         const f=influenceAt([pond.x,pond.z]),temp=airTemperature+clamp(f.heat-f.cold,-1.5,1.5)*12;
-        hydro.step(h,{airTemperature:temp,daylight,weather:weatherNow,mulchAt:p=>{const c=localEnv(p);return c.freshLeafC+c.agedLeafC>.003||worldItems.some(o=>o.stage==="mulch"&&dist(o.p,p)<.85)}});
-        landHeat.step(h);for(const c of fieldCells){advanceSoilLife(c,h,daylight,hydro,carbon);advanceNutrient(c,h,soilMicrobialActivity(c),hydro,carbon,litter);advanceTurf(c,h,daylight,hydro,carbon);}spreadGroundLife(fieldCells,h,fieldTick,hydro,carbon);driftLitter(fieldCells,h,roofAt,hydro);carbon.step(h);for(let i=0;i<buildingZones.length;i++){const b=buildingZones[i],state=buildingState[i],c=localEnv([(b.x1+b.x2)/2,(b.z1+b.z2)/2]),corners=[[b.x1,b.z1],[b.x2,b.z1],[b.x1,b.z2],[b.x2,b.z2]].map(localEnv),loss=advanceStructure(state,h,{corners,width:b.x2-b.x1,depth:b.z2-b.z1,wind:c.wind,roofSnow:state.roofSnow});if(loss>0)hydro.depositSediment(roofDrain(i).p,loss);}atmosphere.humidity=fieldCells.reduce((s,c)=>s+c.airHumidity,0)/fieldCells.length;
+        hydro.step(h,{airTemperature:temp,daylight,weather:weatherForcing,regional:boundary,season:seasonName,time:seconds,local:influenceAt,manual:config.weather!=="auto",mulchAt:p=>{const c=localEnv(p);return c.freshLeafC+c.agedLeafC>.003||worldItems.some(o=>o.stage==="mulch"&&dist(o.p,p)<.85)}});
+        landHeat.step(h);for(const c of fieldCells){advanceSoilLife(c,h,daylight,hydro,carbon);advanceNutrient(c,h,soilMicrobialActivity(c),hydro,carbon,litter);advanceTurf(c,h,daylight,hydro,carbon);}spreadGroundLife(fieldCells,h,fieldTick,hydro,carbon);driftLitter(fieldCells,h,roofAt,hydro);carbon.step(h);for(let i=0;i<buildingZones.length;i++){const b=buildingZones[i],state=buildingState[i],c=localEnv([(b.x1+b.x2)/2,(b.z1+b.z2)/2]),corners=[[b.x1,b.z1],[b.x2,b.z1],[b.x1,b.z2],[b.x2,b.z2]].map(localEnv),loss=advanceStructure(state,h,{corners,width:b.x2-b.x1,depth:b.z2-b.z1,wind:c.wind,roofSnow:state.roofSnow});if(loss>0)hydro.depositSediment(roofDrain(i).p,loss);}atmosphere.humidity=fieldCells.reduce((s,c)=>s+c.airHumidity,0)/fieldCells.length;atmosphere.cloud=fieldCells.reduce((s,c)=>s+c.airCloud,0)/fieldCells.length;atmosphere.cloudWindX=fieldCells.reduce((s,c)=>s+c.cloudWindX,0)/fieldCells.length;atmosphere.cloudWindZ=fieldCells.reduce((s,c)=>s+c.cloudWindZ,0)/fieldCells.length;atmosphere.cloudDriftX=driftX+atmosphere.cloudWindX*h*.24;atmosphere.cloudDriftZ=driftZ+atmosphere.cloudWindZ*h*.24;atmosphere.rain=fieldCells.reduce((s,c)=>s+c.cloudRain,0)/fieldCells.length;atmosphere.snow=fieldCells.reduce((s,c)=>s+c.cloudSnow,0)/fieldCells.length;atmosphere.fog=fieldCells.reduce((s,c)=>s+clamp((c.airHumidity-.72)/.25,0,1)*(1-.65*clamp(Math.hypot(c.windX,c.windZ)/5.8,0,1))*(.55+.45*(1-daylight)),0)/fieldCells.length;weatherNow={...weatherForcing,cloud:atmosphere.cloud,fog:atmosphere.fog,rain:atmosphere.rain,snow:atmosphere.snow,storm:weatherForcing.storm*clamp(atmosphere.rain*2,0,1)};
         if(fieldTick%5===0&&fieldCells.some(c=>Math.abs(c.relief-c.meshRelief)>.00015)){for(const c of fieldCells)c.meshRelief=c.relief;terrainRevision++;}
         const n=fieldCells.length;soilMoisture=fieldCells.reduce((s,c)=>s+c.moisture,0)/n;snowCover=fieldCells.reduce((s,c)=>s+c.snow,0)/n;wetness=clamp(fieldCells.reduce((s,c)=>s+c.water+Math.max(0,c.moisture-.4)*.4,0)/n,0,1);iceCover=hydro.iceCover();
       }
@@ -539,7 +542,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
       const puddleNear=p=>pondFactor(p)>1.04&&free(p)&&localEnv(p).surfaceDepth>WATER_VISIBLE;
       const activePuddles=()=>wetLandCells(fieldCells,free);
       function interactClimate(dt){
-        const w=weatherNow;
+        let w=weatherNow;
         const warm=Math.max(0,airTemperature);
         canopyStress=clamp(canopyStress+dt*(Math.max(0,.38-soilMoisture)*.035+Math.max(0,warm-29)*.002-w.rain*.035-soilMoisture*.004),0,1);
         leafFall=clamp(leafFall+dt*(seasonName==="autumn"?.010+w.wind*.036:seasonName==="winter"?.025:-.032),0,1);
@@ -550,7 +553,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
         for(let i=ripples.length-1;i>=0;i--){ripples[i].age+=dt;if(ripples[i].age>1.05)ripples.splice(i,1);}
         intentWeather=weatherName;
         for(const f of disturbances)f.age+=dt;disturbances=disturbances.filter(f=>f.age<f.decay*4);
-        advanceField(dt);
+        advanceField(dt);w=weatherNow;
         for(let i=0;i<treeSpecs.length;i++){
           const [x,z]=treeSpecs[i],c=localEnv([x,z]),ex=exposureAt([x,z],w),stress=clamp(Math.max(0,.28-c.moisture)*1.6+Math.max(0,c.water-.65)+Math.max(0,c.temp-31)*.05+Math.max(0,-c.temp-3)*.035,0,1);
           const roots=[c,...c.neighbors,...c.neighbors.flatMap(r=>r.neighbors)].filter((r,k,a)=>a.indexOf(r)===k&&!r.pondCell&&roofAt(r.p)<0),weights=roots.map(r=>1/(.45+dist(r.p,[x,z]))),weightSum=weights.reduce((a,b)=>a+b,0),rootO=roots.reduce((sum,r,k)=>sum+r.rootOxygen*weights[k],0)/Math.max(.001,weightSum),rootWet=roots.reduce((sum,r,k)=>sum+r.moisture*weights[k],0)/Math.max(.001,weightSum),rootFit=clamp(1-Math.max(0,.30-rootWet)*1.5-Math.max(0,rootWet-.86)*1.2,0,1);
@@ -559,10 +562,10 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
         }
         advanceLitter(litter,dt,{trees:treeSpecs,random:simulationRandom,localEnv,height:surfaceHeight,onIsland,pondFactor,roofAt,hydro,carbon});
         for(let i=0;i<buildingZones.length;i++){
-          const b=buildingZones[i],state=buildingState[i],pos=[(b.x1+b.x2)/2,(b.z1+b.z2)/2],f=influenceAt(pos),c=localEnv(pos),rain=clamp(w.rain+f.rain,0,1),temp=airTemperature+clamp(f.heat-f.cold,-1.5,1.5)*12;
-          thermalBuilding(state,dt,{air:temp,sun:c.sun,rain,snow:w.snow,night:nightMix,cloud:c.airCloud});state.wet=Math.max(state.wet,.82*state.wallWater/WALL_CAP);
+          const b=buildingZones[i],state=buildingState[i],pos=[(b.x1+b.x2)/2,(b.z1+b.z2)/2],f=influenceAt(pos),c=localEnv(pos),rain=c.rain,temp=airTemperature+clamp(f.heat-f.cold,-1.5,1.5)*12;
+          thermalBuilding(state,dt,{air:temp,sun:c.sun,rain,snow:c.snowRate,night:nightMix,cloud:c.airCloud});state.wet=Math.max(state.wet,.82*state.wallWater/WALL_CAP);
         }
-        if(w.rain>.05&&visualRandom()<dt*(.6+5*w.rain)){const wet=activePuddles(),q=visualRandom()<.43||!wet.length?[pond.x,pond.z,pond.rx,pond.rz]:(()=>{const c=wet[Math.floor(visualRandom()*wet.length)];return [c.p[0],c.p[1],.38,.38];})();const p=[q[0]+(visualRandom()-.5)*q[2],q[1]+(visualRandom()-.5)*q[3]];if(pondFactor(p)<1.04||puddleNear(p))ripples.push({x:p[0],z:p[1],age:0});if(ripples.length>40)ripples.shift();}
+        if(w.rain>.05&&visualRandom()<dt*(.6+5*w.rain)){const wet=activePuddles(),q=visualRandom()<.43||!wet.length?[pond.x,pond.z,pond.rx,pond.rz]:(()=>{const c=wet[Math.floor(visualRandom()*wet.length)];return [c.p[0],c.p[1],.38,.38];})();const p=[q[0]+(visualRandom()-.5)*q[2],q[1]+(visualRandom()-.5)*q[3]];if(localEnv(p).cloudRain>.03&&(pondFactor(p)<1.04||puddleNear(p)))ripples.push({x:p[0],z:p[1],age:0});if(ripples.length>40)ripples.shift();}
         if(w.wind>.5&&seasonName==="autumn"&&visualRandom()<dt*w.wind*.65){const i=Math.floor(visualRandom()*treeSpecs.length),[x,z,size]=treeSpecs[i];burst(x,z,size*.9,"leaf",3);}
       }
       function visibleItem(id){return brain.visible.some(m=>m.id===id);}
@@ -682,7 +685,7 @@ function configure(values,{immediate=false}={}){
   const choices={season:["auto",...seasonCycle],weather:["auto",...Object.keys(weatherKinds)],intensity:["auto","light","moderate","strong"],time:["auto","dawn","day","dusk","night"]};
   let changed=false,dateJump=false;for(const key of Object.keys(choices))if(choices[key].includes(values[key])&&config[key]!==values[key]){if(key==="season"&&values[key]!=="auto"){const before=calendarOffsetDays;calendarOffsetDays=seasonOffset(seconds,calendarOffsetDays,values[key]);dateJump=before!==calendarOffsetDays;if(dateJump)autoWeatherAt=seconds-6;}config[key]=values[key];changed=true;}
   if(!changed&&!immediate)return {...config};
-  instant=!!immediate||dateJump;climateAt(seconds);instant=false;revision++;
+  instant=!!immediate||dateJump;climateAt(seconds);if(dateJump&&seasonName!=="winter"){for(const c of fieldCells){c.cloudSnow=0;c.snowRate=0;}atmosphere.snow=0;weatherNow.snow=0;}instant=false;revision++;
   return {...config};
 }
 function intervene(kind,p,strength){const result=applyInfluence(kind,p,strength);if(result.ok){updatePhysics();revision++;}return result;}
@@ -690,22 +693,23 @@ function snapshot(){
   if(cached&&cachedRevision===revision)return cached;
   const water=hydro.stats(),organic=worldItems.reduce((n,o)=>n+(o.organicN||0),0)+(held?.organicN||0),trees=treeN.reduce((a,b)=>a+b,0),grassN=fieldCells.reduce((a,c)=>a+c.grassN,0),grassCarbon=fieldCells.reduce((a,c)=>a+turfCarbon(c),0),soilLife=soilLifeStats(fieldCells),nutrients=nutrientStats(fieldCells,litter),nTotal=water.nTotal+organic+trees+duckN+grassN+soilLife.nitrogen+fieldCells.reduce((a,c)=>a+nutrientN(c),0)+litterAir(litter,"n");
   const ecology={...water,landHeat:landHeat.stats(),carbon:carbon.stats(),materials:{damaged:worldItems.filter(o=>o.material?.damage>.01).length,impacts:worldItems.reduce((s,o)=>s+(o.material?.impactCount||0),0),maxDamage:Math.max(0,...worldItems.map(o=>o.material?.damage||0)),buildingDamage:Math.max(0,...buildingState.map(b=>b.structure.crack)),settlement:Math.max(0,...buildingState.map(b=>b.structure.settlement)),corrosion:Math.max(0,...buildingState.map(b=>b.structure.corrosion)),wallWater:buildingState.reduce((s,b)=>s+b.wallWater,0),wallIce:buildingState.reduce((s,b)=>s+b.wallIce,0)},grassN,grassCarbon,soilLife,nutrients,puddleCells:activePuddles().length,plantCarbon:worldItems.filter(o=>o.stage==="planted").reduce((a,o)=>a+itemCarbon(o),0),treeCarbon:treeCarbon.reduce((a,b)=>a+biomassTotal(b),0),nInitial,nInput,nOutput:water.nExport+nLost,nTotal,nError:nTotal-nInitial-nInput+water.nExport+nLost,organicN:organic,treeN:trees,duckN,births,germinations,decomposed,drinks,plants:worldItems.filter(o=>o.stage==="planted").length};
-  const root=readonlyCopy({ecology,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemorySize:Object.keys(duckMemory).length,duckMetabolism,brain,physics:physics?physics.stats():{enabled:false},seed,revision,config:{...config},seconds,stepCount,calendar:islandCalendar(seconds,calendarOffsetDays),regionalClimate:regionalNow,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,seasonName,weatherName,dayLengthNow,weatherNow,renderPalette:landscapePalette(seasonNow),wetness,snowCover,duckPos,duckYaw,walking,hop,peckUntil,duckWet,duckEnergy,duckFull,duckFeels,duckAlarm,held,carried,carryUntil,destination,activityKind,route,routeAt,pause,treeShake,shakeStress,treeVital,treeBiomass:treeCarbon,fallingLeaves:litter.air,residents:residentViews(residents,islandResidents.plans),buildingState,worldItems,footprints,bursts,ripples,disturbances,influenceEvents,fieldTick,actionText});
+  const root=readonlyCopy({ecology,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemorySize:Object.keys(duckMemory).length,duckMetabolism,brain,physics:physics?physics.stats():{enabled:false},seed,revision,config:{...config},seconds,stepCount,calendar:islandCalendar(seconds,calendarOffsetDays),regionalClimate:regionalNow,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,seasonName,weatherName:weatherNow.storm>.18?"storm":weatherNow.snow>.06&&weatherNow.snow>=weatherNow.rain?"snow":weatherNow.rain>.06?"rain":weatherNow.fog>.55?"fog":weatherNow.wind>.65?"wind":weatherNow.cloud>.20?"cloudy":"clear",dayLengthNow,weatherNow,renderPalette:landscapePalette(seasonNow),wetness,snowCover,duckPos,duckYaw,walking,hop,peckUntil,duckWet,duckEnergy,duckFull,duckFeels,duckAlarm,held,carried,carryUntil,destination,activityKind,route,routeAt,pause,treeShake,shakeStress,treeVital,treeBiomass:treeCarbon,fallingLeaves:litter.air,residents:residentViews(residents,islandResidents.plans),buildingState,worldItems,footprints,bursts,ripples,disturbances,influenceEvents,fieldTick,actionText});
   cached=Object.freeze({...root,fieldCells:snapshotField()});
   cachedRevision=revision;return cached;
 }
 // Checkpoint captures all model state, rather than the renderer's derived view.
 // Static navigation and field topology are rebuilt from the versioned terrain.
 function saveState(){
-  const state={config,calendarOffsetDays,seconds,stepCount,accumulator,revision,regionalNow,autoWeather,autoWeatherAt,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemory,memoryAt,duckMetabolism,brain,treeCarbon,litter,residents,residentRouteVersion:3,actionText,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,timeChoice,timeFrom,timeAt,hop,held,disturbances,influenceEvents,duckAlarm,avoidedAt,seasonName,weatherName,sFrom,sAt,wFrom,wAt,seasonNow,weatherNow,priorSeasonChoice,manualSeasonStart,seasonFade,lastIntensity,tempFrom,tempMean,dayLengthNow,lengthFrom,duckPos,duckYaw,route,routeAt,pause,walking,destination,activityKind,intentWeather,wetness,snowCover,stepDistance,footSide,actionUntil,peckUntil,duckEnergy,duckFull,duckWet,duckFeels,carried,carryUntil,nextItemId,nextNaturalDrop,lastRetarget,fieldClock,fieldTick,treeN,duckN,nInput,nLost,nInitial,lastDropping,births,germinations,decomposed,drinks,treeShake,treeDropAt,footprints,bursts,ripples,shakeStress,treeVital,buildingState,worldItems};
+  const state={config,calendarOffsetDays,seconds,stepCount,accumulator,revision,regionalNow,autoWeather,autoWeatherAt,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemory,memoryAt,duckMetabolism,brain,treeCarbon,litter,residents,residentRouteVersion:3,actionText,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,timeChoice,timeFrom,timeAt,hop,held,disturbances,influenceEvents,duckAlarm,avoidedAt,seasonName,weatherName,sFrom,sAt,wFrom,wAt,seasonNow,weatherNow,weatherForcing,priorSeasonChoice,manualSeasonStart,seasonFade,lastIntensity,tempFrom,tempMean,dayLengthNow,lengthFrom,duckPos,duckYaw,route,routeAt,pause,walking,destination,activityKind,intentWeather,wetness,snowCover,stepDistance,footSide,actionUntil,peckUntil,duckEnergy,duckFull,duckWet,duckFeels,carried,carryUntil,nextItemId,nextNaturalDrop,lastRetarget,fieldClock,fieldTick,treeN,duckN,nInput,nLost,nInitial,lastDropping,births,germinations,decomposed,drinks,treeShake,treeDropAt,footprints,bursts,ripples,shakeStress,treeVital,buildingState,worldItems};
   state.carryUntil=Number.isFinite(carryUntil)?carryUntil:null;
-  return structuredClone({version:14,seed,random:[simulationRandom.state(),visualRandom.state()],state,
+  return structuredClone({version:15,seed,random:[simulationRandom.state(),visualRandom.state()],state,
     field:fieldCells.map(({neighbors,...c})=>c),hydrology:hydro.saveState(),thermal:landHeat.saveState(),carbon:carbon.save(),physics:physics?.saveState()??null});
 }
 function restoreState(raw){
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14].includes(raw?.version)||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].includes(raw?.version)||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
   const {state:s,field:cells,hydrology}=structuredClone(raw);
   const reference=saveState().state;
+  if(raw.version<15){s.weatherForcing??=structuredClone(s.weatherNow);s.weatherNow={...s.weatherNow,cloud:0,rain:0,snow:0,storm:0};if(s.atmosphere)s.atmosphere={...s.atmosphere,cloud:0,rain:0,snow:0};}
   if(raw.version<14&&!Object.hasOwn(s,"calendarOffsetDays")){s.calendarOffsetDays=migrateCalendar(s.seconds,s.seasonName);const c=islandCalendar(s.seconds,s.calendarOffsetDays);s.regionalNow={...calendarWeather(c,.56,seed),...s.regionalNow};}
   if(!Number.isSafeInteger(s.calendarOffsetDays)||Math.abs(s.calendarOffsetDays)>3000000)throw Error("Invalid calendar");
   if(raw.version<12){
@@ -730,7 +734,7 @@ function restoreState(raw){
   if(!Number.isSafeInteger(s.stepCount)||s.stepCount<0||s.seconds!==s.stepCount*FIXED_DT||!Number.isSafeInteger(s.revision)||s.revision<s.stepCount||s.accumulator<0||s.accumulator>.26||!seasonCycle.includes(s.seasonName)||!Object.hasOwn(weatherKinds,s.weatherName)||s.worldItems.length+(s.held?1:0)>worldCapacity||!Array.isArray(s.duckPos)||s.duckPos.length!==2||!s.duckPos.every(Number.isFinite))throw new Error("Invalid ecosystem state");
   if(!["auto",...seasonCycle].includes(s.config.season)||!["auto",...Object.keys(weatherKinds)].includes(s.config.weather)||!["auto","light","moderate","strong"].includes(s.config.intensity)||!["auto","dawn","day","dusk","night"].includes(s.config.time))throw new Error("Invalid climate settings");
   const ids=new Set();for(const o of [...s.worldItems,...(s.held?[s.held]:[])]){if(!o||!Object.hasOwn(itemTypes,o.kind)||!Number.isSafeInteger(o.id)||ids.has(o.id)||!Number.isFinite(o.organicN)||o.organicN<0||!checkMaterial(o.material,o.kind,o.boundWater||0)||(o.stage==="planted"?!checkBiomass(o.biomass):!Number.isFinite(o.carbon)||o.carbon<0))throw new Error("Invalid saved item");ids.add(o.id);}
-  for(let i=0;i<cells.length;i++){const c=cells[i],original=fieldCells[i];if(!c||c.i!==original.i||c.j!==original.j||c.p?.[0]!==original.p[0]||c.p?.[1]!==original.p[1]||Object.hasOwn(c,"neighbors")||!["soilV","surfaceV","snowV","iceV","nMass","temp"].every(k=>Number.isFinite(c[k])))throw new Error("Invalid saved field");}
+  for(let i=0;i<cells.length;i++){const c=cells[i],original=fieldCells[i];if(!c||(raw.version>=15&&Object.keys(cloudFields).some(k=>!Object.hasOwn(c,k)))||c.i!==original.i||c.j!==original.j||c.p?.[0]!==original.p[0]||c.p?.[1]!==original.p[1]||Object.hasOwn(c,"neighbors")||!["soilV","surfaceV","snowV","iceV","nMass","temp"].every(k=>Number.isFinite(c[k])))throw new Error("Invalid saved field");}
   const migrateTurf=[];for(let i=0;i<cells.length;i++){const c=cells[i],orig=fieldCells[i];if(raw.version<7&&!Object.hasOwn(c,"grassShoot")){c.grassHabitat=orig.grassHabitat;c.grassShoot=c.grassRoot=c.grassN=0;migrateTurf.push(i);}if(!checkTurf(c)||c.grassHabitat!==orig.grassHabitat)throw Error("Invalid grass state");}
   const migrateSoil=[];for(let i=0;i<cells.length;i++){const c=cells[i];if(raw.version<11&&!Object.hasOwn(c,"microbeC"))migrateSoil.push(i);else if(!checkSoilLife(c))throw Error("Invalid soil life state");}
   const migrateNutrients=[];for(let i=0;i<cells.length;i++){if(raw.version<12&&!Object.hasOwn(cells[i],"humusC"))migrateNutrients.push(i);else if(!validNutrient(cells[i]))throw Error("Invalid soil nutrient reserve");}
@@ -769,7 +773,7 @@ function restoreState(raw){
   wFrom=s.wFrom;
   wAt=s.wAt;
   seasonNow=s.seasonNow;
-  weatherNow=s.weatherNow;
+  weatherNow=s.weatherNow;weatherForcing=s.weatherForcing;
   priorSeasonChoice=s.priorSeasonChoice;
   manualSeasonStart=s.manualSeasonStart;
   seasonFade=s.seasonFade;

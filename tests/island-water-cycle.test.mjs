@@ -38,7 +38,7 @@ test("seasonal water cycle conserves linked water, nitrogen, sediment, vapor and
  const e=w.snapshot().ecology;assert(peakGround>0&&peakDew>0&&e.groundwater.recharge>0&&e.vaporField.transported>0);assert(maxIce>.1&&peakLayer>.1);
  assert(maxWater<1e-8&&maxN<1e-8&&maxSed<1e-8&&maxVapor<1e-8&&maxHeat<.02&&maxO2<1e-8);
  console.log("Water cycle",{peakGround,peakDew,maxWater,maxN,maxSed,maxVapor,maxHeat,maxO2,maxIce,peakLayer,baseflow:e.groundwater.baseflow,leakage:e.groundwater.leakage,capillary:e.groundwater.capillary});
- const cp=w.saveState(),resume=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(cp.version,14);for(let i=0;i<90;i++){w.advance(1/30);resume.advance(1/30);}assert.deepEqual(resume.saveState().hydrology,w.saveState().hydrology);
+ const cp=w.saveState(),resume=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(cp.version,15);for(let i=0;i<90;i++){w.advance(1/30);resume.advance(1/30);}assert.deepEqual(resume.saveState().hydrology,w.saveState().hydrology);
 });
 test("storm recharge sustains pond baseflow and root-zone capillary supply during prolonged drought",()=>{
  const w=createIslandWorld({seed:100});let wetVolume=0,peak=0;
