@@ -9,22 +9,25 @@ export function makeBiomass(total,fruit=0){const f=C(fruit,0,total),rest=total-f
 export function checkBiomass(b){return !!b&&organKeys.every(k=>Number.isFinite(b[k])&&b[k]>=0);}
 export function takeBiomass(b,q,keys=["reserve","leaf","root","stem"]){let amount=0;for(const k of keys){const x=Math.min(Math.max(0,q-amount),b[k]);b[k]-=x;amount+=x;}return amount;}
 export function defaultCarbon(kind,n){return kind==="stone"?0:Math.max(0,n)*(kind==="leaf"||kind==="flower"?18:FOOD_CN);}
-export function createCarbonCycle(cells,organisms){
+export function createCarbonCycle(cells,organisms,aqueous=()=>0){
  const targetAir=5,fields=["input","output","photosynthesis","plantRespiration","soilRespiration","animalRespiration"];
- let air=targetAir,initial=0,budget={};
- const soilTotal=()=>cells.reduce((s,c)=>s+c.soilCarbon,0),total=()=>air+soilTotal()+organisms();
- function reset(){air=targetAir;budget=Object.fromEntries(fields.map(k=>[k,0]));for(const c of cells)c.soilCarbon=.035+.045*c.moisture;initial=total();}
+ let air=targetAir,methaneAir=0,initial=0,budget={};
+ const soilTotal=()=>cells.reduce((s,c)=>s+c.soilCarbon,0),total=()=>air+methaneAir+soilTotal()+organisms()+aqueous();
+ function reset(){air=targetAir;methaneAir=0;budget=Object.fromEntries(fields.map(k=>[k,0]));for(const c of cells)c.soilCarbon=.035+.045*c.moisture;initial=total();}
  reset();
  function captureInitial(){initial=total();budget=Object.fromEntries(fields.map(k=>[k,0]));}
+ function takeAir(q){const n=Math.min(air,Math.max(0,q));air-=n;return n;}
+ function giveAir(q){air+=Math.max(0,q);}
+ function emitMethane(q){methaneAir+=Math.max(0,q);}
  function fix(q){const n=Math.min(air,Math.max(0,q));air-=n;budget.photosynthesis+=n;return n;}
  function respire(q,kind="plantRespiration"){q=Math.max(0,q);air+=q;budget[kind]+=q;}
  function deposit(c,q){c.soilCarbon+=Math.max(0,q);}
  function input(q){budget.input+=Math.max(0,q);}function output(q){budget.output+=Math.max(0,q);}
- function step(dt){for(const c of cells){const fit=C((c.soilTemp+5)/23,0,1.8)*C(.25+1.4*c.moisture)*C(c.rootOxygen+.15);const q=Math.min(c.soilCarbon,dt*.0012*c.soilCarbon*fit);c.soilCarbon-=q;respire(q,"soilRespiration");}const q=dt*.08*(targetAir-air);if(q>0){air+=q;input(q);}else{air+=q;output(-q);}}
- function stats(){const soil=soilTotal(),biomass=organisms(),t=air+soil+biomass;return {air,soil,organisms:biomass,initial,...budget,total:t,error:t-initial-budget.input+budget.output};}
- function save(){return {air,initial,budget:{...budget}};}
- function restore(s){if(!s||!Number.isFinite(s.air)||s.air<0||!Number.isFinite(s.initial)||s.initial<0||fields.some(k=>!Number.isFinite(s.budget?.[k])||s.budget[k]<0)||cells.some(c=>!Number.isFinite(c.soilCarbon)||c.soilCarbon<0))throw Error("Invalid carbon ledger");air=s.air;initial=s.initial;budget={...s.budget};}
- return {fix,respire,deposit,input,output,step,stats,save,restore,reset,captureInitial,co2Factor:()=>C(air/targetAir,.15,1.5)};
+ function step(dt){for(const c of cells){const fit=C((c.soilTemp+5)/23,0,1.8)*C(.25+1.4*c.moisture)*C(c.rootOxygen+.15);const q=Math.min(c.soilCarbon,dt*.0012*c.soilCarbon*fit);c.soilCarbon-=q;respire(q,"soilRespiration");}const oxid=Math.min(methaneAir,dt*.014*methaneAir),exported=Math.min(methaneAir-oxid,dt*.008*methaneAir);methaneAir-=oxid+exported;air+=oxid;output(exported);const q=dt*.08*(targetAir-air);if(q>0){air+=q;input(q);}else{air+=q;output(-q);}}
+ function stats(){const soil=soilTotal(),biomass=organisms(),water=aqueous(),t=air+methaneAir+soil+biomass+water;return {air,methaneAir,soil,organisms:biomass,water,initial,...budget,total:t,error:t-initial-budget.input+budget.output};}
+ function save(){return {air,methaneAir,initial,budget:{...budget}};}
+ function restore(s){if(!s||!Number.isFinite(s.air)||s.air<0||!Number.isFinite(s.initial)||s.initial<0||fields.some(k=>!Number.isFinite(s.budget?.[k])||s.budget[k]<0)||cells.some(c=>!Number.isFinite(c.soilCarbon)||c.soilCarbon<0))throw Error("Invalid carbon ledger");if(s.methaneAir!==undefined&&(!Number.isFinite(s.methaneAir)||s.methaneAir<0))throw Error("Invalid atmospheric methane");air=s.air;methaneAir=s.methaneAir??0;initial=s.initial;budget={...s.budget};}
+ return {fix,respire,deposit,input,output,takeAir,giveAir,emitMethane,step,stats,save,restore,reset,captureInitial,co2Factor:()=>C(air/targetAir,.15,1.5)};
 }
 export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,soilCell=null},cycle){
  const light=sun<=0?0:C(1.22*sun/(sun+.22)),thermal=C(1-Math.abs(temp-22)/27),hydraulic=C(moistureFit)*C(rootAeration);

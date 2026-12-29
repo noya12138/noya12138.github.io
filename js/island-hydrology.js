@@ -1,46 +1,52 @@
+import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=aquatic-carbon-1";
 import {WALL_CAP} from "./island-materials.js?v=precision-5";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
 import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-5";
 import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-5";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-5";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=aquatic-carbon-1";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=.36,soilCap=area*.15,surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;
   let vapor=2.8,pondLiquid=terrain.capacity*.76,pondIce=0,pondN=.008,duckWater=duckCap*.82,externalIn=0,externalOut=0,rainTotal=0,evapTotal=0,runoffTotal=0,infiltrationTotal=0,nExport=0,lastRain=0,lastRunoff=0,lastEvap=0,pondSilt=0,pondSuspended=0,sedimentExport=0,sedimentIn=0;
-  let aquatic=initAquatic(pondN);pondN-=aquaticN(aquatic);
+  let aquatic=initAquatic(pondN);pondN-=aquaticN(aquatic);const bio=createPondBiogeochemistry();let carbonCycle=null;
   let cachedPondVolume=-1,cachedPondLevel=0;const pondCapacity=()=>Math.max(terrain.capacity*.70,terrain.capacity-pondSilt),pondSurface=()=>{const v=pondLiquid+pondIce+pondSilt;if(v!==cachedPondVolume){cachedPondVolume=v;cachedPondLevel=terrain.pondLevel(v);}return cachedPondLevel;};
   for(const c of cells){c.baseHeight=c.height=terrain.height(c.p);c.relief=0;c.meshRelief=0;c.sediment=0;c.erodible=erodibility(c.p);c.pondCell=pondFactor(c.p)<1.04;c.soilV=soilCap*c.moisture;c.surfaceV=surfaceCap*c.water;c.snowV=snowCap*c.snow;c.iceV=surfaceCap*c.ice;c.nMass=Ncap*c.nutrient;c.erosion=0;c.runoff=0;}
   const groundwater=createGroundwater(cells,{area,soilCap,edgeDistance:p=>terrain.edgeDistance(p)}),air=createVaporField(cells,airCap,vapor),column=createPondColumn(pondLiquid,aquatic.waterTemp,aquatic.oxygen);
   const pondCells=cells.filter(c=>c.pondCell),pondAir=pondCells[0]||cells[0];
-  const pondAdd=(q,temp=0,o=8)=>{if(q>0){column.add(q,temp,o);pondLiquid+=q;}};
-  const pondRemove=q=>{if(q>0){column.remove(q);pondLiquid=Math.max(0,pondLiquid-q);}};
+  const pondAdd=(q,temp=0,o=8,load={},layer="top",kind=null)=>{if(q>0){bio.waterIn(q,pondLiquid,load,layer,kind);column.add(q,temp,o,layer);pondLiquid+=q;}};
+  const pondRemove=(q,mode="solvent",layer="top")=>{const load=bio.waterOut(q,pondLiquid,mode,layer);if(q>0){column.remove(q,layer);pondLiquid=Math.max(0,pondLiquid-q);}return load;};
+  function exportCarbon(load){if(!load||!carbonCycle)return;carbonCycle.output(carbonLoad(load));nExport+=organicNitrogenLoad(load);}
+  function initCarbon(cycle,raw=null,version=9){carbonCycle=cycle;for(let i=0;i<cells.length;i++){if(!raw||!Object.hasOwn(raw[i],"soilDOC")){if(raw&&version>=9)throw Error("Missing land aqueous carbon");initLandCarbon(cells[i]);}else if(LAND_C.some(k=>!Number.isFinite(raw[i][k])||raw[i][k]<0))throw Error("Invalid land aqueous carbon");}bio.seed(aquatic,pondLiquid,cycle,cells,q=>{const n=Math.min(q,pondN);pondN-=n;return n;});}
+  function carbonTotal(){return bio.total(aquatic)+cells.reduce((s,c)=>s+landCarbon(c),0);}
+  function depositOrganic(p,q,n=0){if(pondFactor(p)<1.04&&bio.initialized())bio.depositOrganic(q,n);else {carbonCycle.deposit(localEnv(p),q);if(n)depositN(p,n);}}
   const waterTotal=()=>vapor+pondLiquid+pondIce+duckWater+itemWater()+buildings.reduce((sum,b)=>sum+b.roofWater+b.roofSnow+b.wallWater,0)+cells.reduce((sum,c)=>sum+c.soilV+c.surfaceV+c.snowV+c.iceV+c.groundV,0);
   const initial=waterTotal();
-  const nTotal=()=>pondN+aquaticN(aquatic)+cells.reduce((sum,c)=>sum+c.nMass+c.groundN,0);
+  const nTotal=()=>pondN+aquaticN(aquatic)+bio.organicN()+cells.reduce((sum,c)=>sum+c.nMass+c.groundN+landOrganicN(c),0);
   const initialN=nTotal();
   function airAdd(q,c){q=Math.max(0,q);const a=Math.min(q,Math.max(0,airCap-vapor));air.add(a,c);vapor+=a;externalOut+=q-a;}
   function precip(q,c){q=Math.max(0,q);const a=Math.min(q,vapor);air.take(a,vapor,c);vapor-=a;externalIn+=q-a;rainTotal+=q;lastRain+=q;return q;}
   function evap(q,c=pondAir){if(!q)return;airAdd(q,c);evapTotal+=q;lastEvap+=q;}
   function exportWater(q){externalOut+=q;runoffTotal+=q;lastRunoff+=q;}
-  function overflow(){const total=pondLiquid+pondIce;if(total>pondCapacity()){const q=Math.min(pondLiquid,total-pondCapacity());if(q>0){const n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.65);pondN-=n;nExport+=n;const sediment=Math.min(pondSuspended,pondSuspended*q/Math.max(pondLiquid,1e-12));pondSuspended-=sediment;sedimentExport+=sediment;pondRemove(q);exportWater(q);}const frozen=Math.max(0,pondLiquid+pondIce-pondCapacity());if(frozen){pondIce-=frozen;exportWater(frozen);}}}
+  function overflow(){const total=pondLiquid+pondIce;if(total>pondCapacity()){const q=Math.min(pondLiquid,total-pondCapacity());if(q>0){const n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.65);pondN-=n;nExport+=n;const sediment=Math.min(pondSuspended,pondSuspended*q/Math.max(pondLiquid,1e-12));pondSuspended-=sediment;sedimentExport+=sediment;exportCarbon(pondRemove(q,"overflow"));exportWater(q);}const frozen=Math.max(0,pondLiquid+pondIce-pondCapacity());if(frozen){exportCarbon(bio.iceExport(frozen,pondIce));pondIce-=frozen;exportWater(frozen);}}}
   function normalize(c){c.moisture=C(c.soilV/soilCap,0,1);c.water=C(c.surfaceV/surfaceCap,0,1);c.snow=C(c.snowV/snowCap,0,1);c.ice=C(c.iceV/surfaceCap,0,1);c.nutrient=C(c.nMass/Ncap,0,1);c.surfaceDepth=c.surfaceV/area;}
   function flowStep(dt){
     const plan=surfaceFluxPlan(cells,{dt,area,pondLevel:pondSurface(),edgeDistance:p=>terrain.edgeDistance(p)}),credits=[];
     for(const {src,targets,total:q} of plan){
-      const before=src.surfaceV;
+      const before=src.surfaceV,load=landWater(src,"surface",q,before,true);
       const n=Math.min(src.nMass,src.nMass*q/Math.max(soilCap*.2,src.soilV+before)*.18);
       src.surfaceV=Math.max(0,before-q);src.nMass-=n;src.runoff+=q;src.erosion=C(src.erosion+q*1.8*(.3+src.compaction));
       const eroded=Math.min(q*.075*(.38+src.compaction)*src.erodible,Math.max(0,(src.relief+.12)*area));
       src.relief-=eroded/area;src.height=src.baseHeight+src.relief;src.sediment+=eroded;
       const moving=Math.min(src.sediment,eroded+src.sediment*q/Math.max(q,before));src.sediment-=moving;
-      for(const {dst,q:volume} of targets){if(volume>(src.flowRate||0)){src.flowRate=volume;src.flowTo=dst?dst.p.slice():null;}credits.push({dst,volume,n:n*volume/q,sediment:moving*volume/q,temp:src.surfaceTemp});}
+      if(carbonCycle&&!src.pondCell){const doc=Math.min(src.soilCarbon,q*.004),poc=Math.min(src.soilCarbon-doc,moving*.60);src.soilCarbon-=doc+poc;load.doc+=doc;load.poc+=poc;}
+      for(const {dst,q:volume} of targets){if(volume>(src.flowRate||0)){src.flowRate=volume;src.flowTo=dst?dst.p.slice():null;}credits.push({dst,volume,n:n*volume/q,sediment:moving*volume/q,temp:src.surfaceTemp,load:scaleLoad(load,volume/q)});}
     }
-    for(const {dst,volume,n,sediment,temp} of credits){if(!dst){nExport+=n;sedimentExport+=sediment;exportWater(volume);}else if(dst.pondCell){pondAdd(volume,temp);pondN+=n;pondSuspended+=sediment;}else{dst.surfaceV+=volume;dst.nMass+=n;dst.sediment+=sediment;}}
+    for(const {dst,volume,n,sediment,temp,load} of credits){if(!dst){nExport+=n;sedimentExport+=sediment;exportWater(volume);exportCarbon(load);}else if(dst.pondCell){pondAdd(volume,temp,8,load,"top","runoff");pondN+=n;pondSuspended+=sediment;}else{dst.surfaceV+=volume;dst.nMass+=n;dst.sediment+=sediment;addLandWater(dst,"surface",load);}}
   }
   function view(){
     const total=pondLiquid+pondIce,level=pondSurface();
-    return {pondVolume:total,pondLiquid,pondIce,pondLevel:level,pondExtent:terrain.pondExtent(level),pondFill:C(total/pondCapacity(),0,1),iceCover:total>.001?C(pondIce/total,0,1):0,humidity:C(vapor/airCap,0,1),hydration:C(duckWater/duckCap,0,1),pondN,pondCapacity:pondCapacity(),waterQuality:{...aquatic,...column.stats(),oxygen:aquatic.oxygen,fishBiomassN:aquatic.fish,fishCount:Math.min(12,Math.max(0,aquatic.fish>.00002?Math.max(1,Math.round(aquatic.fish/.00008)):0)),sediment:pondSilt,turbidity:aquatic.turbidity}};
+    return {pondVolume:total,pondLiquid,pondIce,pondLevel:level,pondExtent:terrain.pondExtent(level),pondFill:C(total/pondCapacity(),0,1),iceCover:total>.001?C(pondIce/total,0,1):0,humidity:C(vapor/airCap,0,1),hydration:C(duckWater/duckCap,0,1),pondN,pondCapacity:pondCapacity(),waterQuality:{...aquatic,...column.stats(),carbon:bio.stats(aquatic,pondLiquid,aquatic.waterTemp),oxygen:aquatic.oxygen,fishBiomassN:aquatic.fish,fishCount:Math.min(12,Math.max(0,aquatic.fish>.00002?Math.max(1,Math.round(aquatic.fish/.00008)):0)),sediment:pondSilt,turbidity:aquatic.turbidity}};
   }
   function step(dt,{airTemperature,daylight,weather,mulchAt}){
     lastRain=lastRunoff=lastEvap=0;
@@ -53,12 +59,13 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       else{c.surfaceV+=rain;c.snowV+=snow;}
       const melt=Math.min(c.snowV,dt*area*(warm*.00019+c.sun*.00042+c.rain*.00035));c.snowV-=melt;c.surfaceV+=melt;
       const freeze=Math.min(c.surfaceV,dt*area*cold*.00022),thaw=Math.min(c.iceV,dt*area*(warm*.00032+c.sun*.0003));c.surfaceV+=thaw-freeze;c.iceV+=freeze-thaw;if(!c.pondCell)c.latentPending+=FUSION*(freeze-thaw-melt);
-      const infiltration=Math.min(c.surfaceV,soilCap-c.soilV,dt*area*(.00065+.0028*(1-c.moisture))*(1-c.compaction*.65)*(mulch?1.18:1));if(infiltration>0){c.surfaceV-=infiltration;c.soilV+=infiltration;infiltrationTotal+=infiltration;}
+      const infiltration=Math.min(c.surfaceV,soilCap-c.soilV,dt*area*(.00065+.0028*(1-c.moisture))*(1-c.compaction*.65)*(mulch?1.18:1));if(infiltration>0){addLandWater(c,"soil",landWater(c,"surface",infiltration,c.surfaceV));c.surfaceV-=infiltration;c.soilV+=infiltration;infiltrationTotal+=infiltration;}
       const e=dt*area*(.00008+warm*.000014+c.sun*.00032)*(.55+c.wind*.95)*(1-(c.airHumidity??humidity)*.55)*(1-c.rain*.70);
       const a=Math.min(c.surfaceV,e);c.surfaceV-=a;const b=Math.min(c.soilV,e*(.25+.55*c.moisture)*(mulch?.42:1)*(c.surfaceV>.002?.25:1));c.soilV-=b;evap(a+b,c);if(!c.pondCell)c.latentPending-=VAPORIZATION*(a+b);
       c.compaction=C(c.compaction-dt*(.006+c.moisture*.012+thaw*.8),0,1);c.erosion=C(c.erosion-dt*.0006,0,1);c.rootOxygen=C(c.rootOxygen+dt*.45*(C(1-.67*c.water-.35*c.moisture-.30*c.compaction)-c.rootOxygen),.01,1);
       if(!c.pondCell&&c.erodible>0){const settled=Math.min(c.sediment,Math.max(0,(.12-c.relief)*area),c.sediment*dt*(.24+.9*(1-c.water))*c.erodible);c.sediment-=settled;c.relief+=settled/area;c.height=c.baseHeight+c.relief;}
     }
+    if(carbonCycle)for(const c of cells)soilCarbonTransform(c,dt,carbonCycle);
     // Roof reservoirs intercept precipitation exactly once. Melt, runoff and
     // evaporation return to the same water ledger, instead of duplicating rain.
     for(let i=0;i<buildings.length;i++){
@@ -80,21 +87,21 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     for(const c of cells)for(const n of c.neighbors){
       if(n.i<c.i||n.i===c.i&&n.j<c.j)continue;
       const delta=c.soilV-n.soilV;if(Math.abs(delta)<1e-10)continue;
-      const a=delta>0?c:n,b=delta>0?n:c,q=Math.min(Math.abs(delta)*dt*.052,a.soilV,soilCap-b.soilV);if(q>0){a.soilV-=q;b.soilV+=q;}
+      const a=delta>0?c:n,b=delta>0?n:c,q=Math.min(Math.abs(delta)*dt*.052,a.soilV,soilCap-b.soilV);if(q>0){addLandWater(b,"soil",landWater(a,"soil",q,a.soilV));a.soilV-=q;b.soilV+=q;}
     }
-    groundwater.step(dt,{pondLevel:pondSurface(),pondIn:(q,n,t)=>{pondAdd(q,t,5);pondN+=n;},pondOut:req=>{const q=Math.min(req,pondLiquid),n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.80);pondN-=n;pondRemove(q);return {q,n};},exportOut:(q,n)=>{exportWater(q);nExport+=n;}});
+    groundwater.step(dt,{pondLevel:pondSurface(),pondIn:(q,n,t,load)=>{pondAdd(q,t,5,load,"deep","baseflow");pondN+=n;},pondOut:req=>{const q=Math.min(req,pondLiquid),n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.80);pondN-=n;const load=pondRemove(q,"seepage","deep");return {q,n,load};},exportOut:(q,n,load)=>{exportWater(q);nExport+=n;exportCarbon(load);}});
     // Fixed hydrology substeps with synchronized donor/receiver transfers.
     // Maximum 0.10 model seconds per transport step, independently of render FPS.
     const substeps=Math.max(1,Math.ceil(dt/.10));for(let i=0;i<substeps;i++)flowStep(dt/substeps);
     // Pond liquid/ice and vapor use the same volume ledger.
     const total=pondLiquid+pondIce,level=pondSurface(),pondArea=terrain.pondArea(level);
     const cold=Math.max(0,-airTemperature),warm=Math.max(0,airTemperature);
-    const freezePotential=Math.min(pondLiquid,dt*pondArea*cold*.0022),freeze=Math.min(pondLiquid,column.coolSurface(freezePotential*FUSION)/FUSION),thaw=Math.min(pondIce,dt*pondArea*(warm*.0022+daylight*.0012));pondRemove(freeze);pondAdd(thaw,0,0);pondIce+=freeze-thaw;
+    const freezePotential=Math.min(pondLiquid,dt*pondArea*cold*.0022),freeze=Math.min(pondLiquid,column.coolSurface(freezePotential*FUSION)/FUSION),thaw=Math.min(pondIce,dt*pondArea*(warm*.0022+daylight*.0012));pondRemove(freeze,"freeze");if(thaw>0){const load=bio.thaw(thaw,pondIce+freeze);bio.meltIn(thaw,pondLiquid,load);column.add(thaw,0,0);pondLiquid+=thaw;}pondIce+=freeze-thaw;
     const pondEvap=Math.min(pondLiquid,dt*pondArea*(.00008+warm*.000042+daylight*.00043)*(.6+weather.wind)*(1-humidity*.54));pondRemove(pondEvap);for(const c of pondCells)evap(pondEvap/pondCells.length,c);if(!pondCells.length)evap(pondEvap,pondAir);
     // Exchange with the surrounding atmosphere replenishes vapor during storms and exports excess in dry weather.
-    const target=airCap*C(.40+.48*(weather.rain||0)+.30*(weather.snow||0)+.23*(weather.fog||0)+.12*(weather.cloud||0),.25,.97),exchange=dt*(.12+.14*(weather.wind||0))*(target-vapor);if(exchange>0){airAdd(exchange);externalIn+=exchange;}else{const q=Math.min(vapor,-exchange);air.take(q,vapor);vapor-=q;externalOut+=q;}const settled=Math.min(pondSuspended,pondSuspended*dt*.22);pondSuspended-=settled;pondSilt+=settled;if(pondSilt>terrain.capacity*.30){sedimentExport+=pondSilt-terrain.capacity*.30;pondSilt=terrain.capacity*.30;}
+    const target=airCap*C(.40+.48*(weather.rain||0)+.30*(weather.snow||0)+.23*(weather.fog||0)+.12*(weather.cloud||0),.25,.97),exchange=dt*(.12+.14*(weather.wind||0))*(target-vapor);if(exchange>0){airAdd(exchange);externalIn+=exchange;}else{const q=Math.min(vapor,-exchange);air.take(q,vapor);vapor-=q;externalOut+=q;}const settled=Math.min(pondSuspended,pondSuspended*dt*.22);pondSuspended-=settled;pondSilt+=settled;if(pondSilt>terrain.capacity*.30){const loss=pondSilt-terrain.capacity*.30;exportCarbon(bio.sedimentExport(loss/pondSilt));sedimentExport+=loss;pondSilt=terrain.capacity*.30;}
     air.step(dt,(c,q)=>{vapor=Math.max(0,vapor-q);const frozen=c.airTemp<0;if(c.pondCell){if(frozen)pondIce+=q;else pondAdd(q,c.airTemp);}else{const roof=roofAt(c.p);if(roof>=0&&buildings[roof]){if(frozen)buildings[roof].roofSnow+=q;else buildings[roof].roofWater+=q;}else{if(frozen)c.snowV+=q;else c.surfaceV+=q;c.latentPending+=(VAPORIZATION+(frozen?FUSION:0))*q;}}});
-    overflow();const ice=pondIce/Math.max(1e-9,pondLiquid+pondIce),light=daylight*(1-weather.cloud*.6),bed=pondCells.length?pondCells.reduce((s,c)=>s+c.soilTemp,0)/pondCells.length:airTemperature;column.heat(dt,{airTemp:airTemperature,light,wind:weather.wind,ice,bedTemp:bed});advanceAquatic(aquatic,dt,{liquid:pondLiquid,airTemp:airTemperature,light:daylight*(1-weather.cloud*.6),wind:weather.wind,ice:pondIce/Math.max(1e-9,pondLiquid+pondIce),silt:pondSuspended,nutrient:pondN,column,take:q=>{const u=Math.min(pondN,q);pondN-=u;return u;},release:q=>{pondN+=q;}});for(const c of cells)normalize(c);
+    overflow();const ice=pondIce/Math.max(1e-9,pondLiquid+pondIce),light=daylight*(1-weather.cloud*.6),bed=pondCells.length?pondCells.reduce((s,c)=>s+c.soilTemp,0)/pondCells.length:airTemperature;column.heat(dt,{airTemp:airTemperature,light,wind:weather.wind,ice,bedTemp:bed});if(bio.initialized())bio.step(aquatic,dt,{volume:pondLiquid,airTemp:airTemperature,light,wind:weather.wind,iceCover:ice,silt:pondSuspended,column,takeN:q=>{const u=Math.min(pondN,q);pondN-=u;return u;},releaseN:q=>{pondN+=q;},carbon:carbonCycle});else advanceAquatic(aquatic,dt,{liquid:pondLiquid,airTemp:airTemperature,light,wind:weather.wind,ice,silt:pondSuspended,nutrient:pondN,column,take:q=>{const u=Math.min(pondN,q);pondN-=u;return u;},release:q=>{pondN+=q;}});for(const c of cells)normalize(c);
   }
   function depositN(p,q){q=Math.max(0,q);if(pondFactor(p)<1.04)pondN+=q;else{const c=localEnv(p);c.nMass+=q;normalize(c);}return q;}
   function absorbItem(p,q){q=Math.max(0,q);const c=localEnv(p);let n=0;if(c?.pondCell){n=Math.min(pondLiquid,q);pondRemove(n);}else if(c){const a=Math.min(c.surfaceV,q);c.surfaceV-=a;const b=Math.min(c.soilV,q-a);c.soilV-=b;n=a+b;normalize(c);}if(n<q){const a=Math.min(vapor,q-n);air.take(a,vapor,c);vapor-=a;n+=a;}return n;}
@@ -102,16 +109,16 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
   function depositSediment(p,q){q=Math.max(0,q);const c=localEnv(p);if(!c||!Number.isFinite(q))return;sedimentIn+=q;if(c.pondCell)pondSuspended+=q;else c.sediment+=q;}
   function takeN(p,q){const c=localEnv(p),n=Math.max(0,Math.min(c.nMass,q));c.nMass-=n;normalize(c);return n;}
   function transpire(p,q){const c=localEnv(p),n=Math.max(0,Math.min(c.soilV,q));c.soilV-=n;evap(n,c);if(!c.pondCell)c.latentPending-=VAPORIZATION*n;normalize(c);return n;}
-  function drink(q){if(pondIce/(pondLiquid+pondIce||1)>.58)return 0;const n= Math.max(0,Math.min(pondLiquid,duckCap-duckWater,q));pondRemove(n);duckWater+=n;return n;}
+  function drink(q,transfer=null){if(pondIce/(pondLiquid+pondIce||1)>.58)return 0;const n=Math.max(0,Math.min(pondLiquid,duckCap-duckWater,q));const load=pondRemove(n,transfer?"drink":"solvent");if(transfer&&carbonCycle){carbonCycle.giveAir(load.dic);carbonCycle.emitMethane(load.ch4);transfer(load.doc,load.don);}duckWater+=n;return n;}
   function metabolize(q,p){const n=Math.max(0,Math.min(duckWater,q));duckWater-=n;evap(n,p?localEnv(p):pondAir);return n;}
-  function subsurfaceStats(){const total=waterTotal();return {...view(),groundwater:groundwater.stats(),vaporField:air.stats(vapor),soil:cells.reduce((s,c)=>s+c.soilV,0),surface:cells.reduce((s,c)=>s+c.surfaceV,0),snow:cells.reduce((s,c)=>s+c.snowV,0),ice:cells.reduce((s,c)=>s+c.iceV,0),vapor,duckWater,initialWater:initial,itemWater:itemWater(),waterIn:externalIn,waterOut:externalOut,waterTotal:total,waterError:total-initial-externalIn+externalOut,precipitation:rainTotal,evaporation:evapTotal,runoff:runoffTotal,infiltration:infiltrationTotal,lastRain,lastRunoff,lastEvap,initialN,nTotal:nTotal(),nExport,roofStorage:buildings.reduce((s,b)=>s+b.roofWater+b.roofSnow,0),sedimentIn,sedimentExport,pondSilt,pondSuspended,sedimentError:cells.reduce((s,c)=>s+c.relief*area+c.sediment,0)+pondSilt+pondSuspended+sedimentExport-sedimentIn};}
-  function saveState(){return {vapor,pondLiquid,pondIce,pondN,duckWater,externalIn,externalOut,rainTotal,evapTotal,runoffTotal,infiltrationTotal,nExport,lastRain,lastRunoff,lastEvap,pondSilt,pondSuspended,sedimentExport,sedimentIn,aquatic:{...aquatic},groundwater:groundwater.save(),airField:air.save(),column:column.save()};}
+  function subsurfaceStats(){const total=waterTotal();return {...view(),groundwater:groundwater.stats(),vaporField:air.stats(vapor),soil:cells.reduce((s,c)=>s+c.soilV,0),surface:cells.reduce((s,c)=>s+c.surfaceV,0),snow:cells.reduce((s,c)=>s+c.snowV,0),ice:cells.reduce((s,c)=>s+c.iceV,0),vapor,duckWater,initialWater:initial,itemWater:itemWater(),waterIn:externalIn,waterOut:externalOut,waterTotal:total,waterError:total-initial-externalIn+externalOut,precipitation:rainTotal,evaporation:evapTotal,runoff:runoffTotal,infiltration:infiltrationTotal,lastRain,lastRunoff,lastEvap,initialN,nTotal:nTotal(),nExport,roofStorage:buildings.reduce((s,b)=>s+b.roofWater+b.roofSnow,0),sedimentIn,sedimentExport,pondSilt,pondSuspended,landWaterCarbon:cells.reduce((s,c)=>s+landCarbon(c),0),sedimentError:cells.reduce((s,c)=>s+c.relief*area+c.sediment,0)+pondSilt+pondSuspended+sedimentExport-sedimentIn};}
+  function saveState(){return {vapor,pondLiquid,pondIce,pondN,duckWater,externalIn,externalOut,rainTotal,evapTotal,runoffTotal,infiltrationTotal,nExport,lastRain,lastRunoff,lastEvap,pondSilt,pondSuspended,sedimentExport,sedimentIn,aquatic:{...aquatic},pondBiogeochemistry:bio.save(),groundwater:groundwater.save(),airField:air.save(),column:column.save()};}
   function restoreState(s,version=1){if(version>=4&&(!s?.groundwater||!s?.airField||!s?.column))throw Error("Missing water cycle ledgers");const keys=["vapor","pondLiquid","pondIce","pondN","duckWater","externalIn","externalOut","rainTotal","evapTotal","runoffTotal","infiltrationTotal","nExport","lastRain","lastRunoff","lastEvap"];if(!s||keys.some(k=>!Number.isFinite(s[k])||s[k]<0))throw new Error("Invalid water ledger");({vapor,pondLiquid,pondIce,pondN,duckWater,externalIn,externalOut,rainTotal,evapTotal,runoffTotal,infiltrationTotal,nExport,lastRain,lastRunoff,lastEvap}=s);
     if(s.aquatic){if(Object.keys(aquatic).some(k=>!Number.isFinite(s.aquatic[k])||(k==="waterTemp"?s.aquatic[k]<-60||s.aquatic[k]>80:s.aquatic[k]<0)))throw new Error("Invalid aquatic state");aquatic={...s.aquatic,waterTemp:Math.max(0,s.aquatic.waterTemp)};}
     else{aquatic=initAquatic(pondN);pondN-=aquaticN(aquatic);}
     for(const k of ["pondSilt","pondSuspended","sedimentExport","sedimentIn"])if(s[k]!==undefined&&(!Number.isFinite(s[k])||s[k]<0))throw new Error("Invalid sediment state");
-    pondSilt=s.pondSilt??0;pondSuspended=s.pondSuspended??0;sedimentExport=s.sedimentExport??0;sedimentIn=s.sedimentIn??0;groundwater.restore(s.groundwater);air.restore(s.airField);if(s.column)column.restore(s.column,pondLiquid);else column.reset(pondLiquid,aquatic.waterTemp,aquatic.oxygen);
+    pondSilt=s.pondSilt??0;pondSuspended=s.pondSuspended??0;sedimentExport=s.sedimentExport??0;sedimentIn=s.sedimentIn??0;groundwater.restore(s.groundwater);air.restore(s.airField);if(s.column)column.restore(s.column,pondLiquid);else column.reset(pondLiquid,aquatic.waterTemp,aquatic.oxygen);if(version>=9&&!s.pondBiogeochemistry)throw Error("Missing pond carbon state");bio.restore(s.pondBiogeochemistry);
   }
   function restoreFields(version){if(version<4){groundwater.reset();air.reset(vapor);}else{groundwater.validate();air.validate(vapor);}}
-  return Object.freeze({restoreFields,step,view,humidity:()=>C(vapor/airCap),hydration:()=>C(duckWater/duckCap),pondLiquid:()=>pondLiquid,pondLevel:pondSurface,iceCover:()=>pondLiquid+pondIce>.001?C(pondIce/(pondLiquid+pondIce)):0,stats:subsurfaceStats,depositN,depositSediment,absorbItem,releaseItemWater,takeN,transpire,drink,metabolize,normalize,saveState,restoreState});
+  return Object.freeze({restoreFields,initCarbon,carbonTotal,depositOrganic,step,view,humidity:()=>C(vapor/airCap),hydration:()=>C(duckWater/duckCap),pondLiquid:()=>pondLiquid,pondLevel:pondSurface,iceCover:()=>pondLiquid+pondIce>.001?C(pondIce/(pondLiquid+pondIce)):0,stats:subsurfaceStats,depositN,depositSediment,absorbItem,releaseItemWater,takeN,transpire,drink,metabolize,normalize,saveState,restoreState});
 }

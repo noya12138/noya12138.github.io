@@ -1,3 +1,4 @@
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=aquatic-carbon-1";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -13,22 +14,22 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance}){
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
       const drain=Math.min(c.soilV,capacity-c.groundV,dt*.04*Math.max(0,c.soilV-soilCap*.64)*(1-.65*c.compaction));
-      if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(c.soilV,1e-12)*.18);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
+      if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(c.soilV,1e-12)*.18),load=landWater(c,"soil",drain,c.soilV);addLandWater(c,"ground",load);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
       const rise=Math.min(c.groundV,dt*.06*Math.max(0,soilCap*.51-c.soilV)*Math.sqrt(c.groundV/capacity));
-      if(rise>0){const n=c.groundN*rise/c.groundV;c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
+      if(rise>0){const n=c.groundN*rise/c.groundV,load=landWater(c,"ground",rise,c.groundV);addLandWater(c,"soil",load);c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
     }
     const flows=[],out=new Float64Array(land.length);
     for(const [i,j] of edges){const a=land[i],b=land[j],d=head(a)-head(b);if(Math.abs(d)<1e-8)continue;const from=d>0?i:j,to=d>0?j:i,q=dt*.009*Math.abs(d)*Math.min(1,land[from].groundV/(capacity*.3));if(q>0){out[from]+=q;flows.push([from,to,q]);}}
-    const dv=new Float64Array(land.length),dn=new Float64Array(land.length);
-    for(const [i,j,q] of flows){const c=land[i],v=q*Math.min(1,c.groundV/Math.max(out[i],1e-12)),n=c.groundN*v/Math.max(c.groundV,1e-12);dv[i]-=v;dv[j]+=v;dn[i]-=n;dn[j]+=n;}
+    const dv=new Float64Array(land.length),dn=new Float64Array(land.length),remaining=land.map(c=>c.groundV),credits=[];
+    for(const [i,j,q] of flows){const c=land[i],v=q*Math.min(1,c.groundV/Math.max(out[i],1e-12)),n=c.groundN*v/Math.max(c.groundV,1e-12);dv[i]-=v;dv[j]+=v;dn[i]-=n;dn[j]+=n;const load=landWater(c,"ground",v,remaining[i]);remaining[i]-=v;credits.push([j,load]);}for(const [j,load] of credits)addLandWater(land[j],"ground",load);
     for(let i=0;i<land.length;i++){const c=land[i];c.groundV=Math.max(0,c.groundV+dv[i]);c.groundN=Math.max(0,c.groundN+dn[i]);
-      if(c.groundV>capacity){const q=c.groundV-capacity,n=c.groundN*q/c.groundV;c.groundV-=q;c.groundN-=n;c.surfaceV+=q;c.nMass+=n;}
+      if(c.groundV>capacity){const q=c.groundV-capacity,n=c.groundN*q/c.groundV,load=landWater(c,"ground",q,c.groundV);addLandWater(c,"surface",load);c.groundV-=q;c.groundN-=n;c.surfaceV+=q;c.nMass+=n;}
       if(c.neighbors.some(n=>n.pondCell)){
         const d=head(c)-pondLevel;
-        if(d>0&&c.groundV>1e-12){const q=Math.min(c.groundV,dt*.005*d),n=c.groundN*q/c.groundV;c.groundV-=q;c.groundN-=n;pondIn(q,n,c.soilTemp);totals.baseflow+=q;}
-        else if(d<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,dt*.00050*(-d));const {q,n}=pondOut(req);c.groundV+=q;c.groundN+=n;totals.leakage+=q;}
+        if(d>0&&c.groundV>1e-12){const q=Math.min(c.groundV,dt*.005*d),n=c.groundN*q/c.groundV,load=landWater(c,"ground",q,c.groundV);c.groundV-=q;c.groundN-=n;pondIn(q,n,c.soilTemp,load);totals.baseflow+=q;}
+        else if(d<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,dt*.00050*(-d));const {q,n,load}=pondOut(req);if(load)addLandWater(c,"ground",load);c.groundV+=q;c.groundN+=n;totals.leakage+=q;}
       }
-      if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&c.groundV>1e-12){const q=Math.min(c.groundV,dt*.016*c.groundV),n=c.groundN*q/c.groundV;c.groundV-=q;c.groundN-=n;exportOut(q,n);totals.discharge+=q;}
+      if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&c.groundV>1e-12){const q=Math.min(c.groundV,dt*.016*c.groundV),n=c.groundN*q/c.groundV,load=landWater(c,"ground",q,c.groundV);c.groundV-=q;c.groundN-=n;exportOut(q,n,load);totals.discharge+=q;}
       c.waterTable=head(c);
     }
   }
@@ -70,9 +71,10 @@ export function createPondColumn(volume,temp=13,oxygen=8.2){
   const t1=()=>v>1e-12?h1/(CP*v*F):0,t2=()=>v>1e-12?h2/(CP*v*(1-F)):0,d1=()=>v>1e-12?o1/(v*F):0,d2=()=>v>1e-12?o2/(v*(1-F)):0;
   function reset(vol,t,o){v=vol;h1=CP*v*F*t;h2=CP*v*(1-F)*t;o1=v*F*o;o2=v*(1-F)*o;initialHeat=h1+h2;initialOxygen=o1+o2;heatNet=oxygenNet=mixed=0;}
   reset(volume,temp,oxygen);
-  function add(q,t,o=8){if(!q)return;const h=CP*q*C(t,0,50),g=q*C(o,0,14);h1+=h;o1+=g;const transfer=q*(1-F),share=transfer/(v*F+q);const hd=h1*share,od=o1*share;h1-=hd;h2+=hd;o1-=od;o2+=od;v+=q;heatNet+=h;oxygenNet+=g;}
-  function remove(q){q=Math.min(v,q);if(!q)return;const fromUpper=Math.min(v*F,q),fromLower=q-fromUpper,hu=h1*(fromUpper/Math.max(v*F,1e-12)),ou=o1*(fromUpper/Math.max(v*F,1e-12)),hd=h2*fromLower/Math.max(v*(1-F),1e-12),od=o2*fromLower/Math.max(v*(1-F),1e-12);
-    h1-=hu;h2-=hd;o1-=ou;o2-=od;const next=v-q,transfer=Math.max(0,next*F-(v*F-fromUpper)),frac=transfer/Math.max(v*(1-F)-fromLower,1e-12),th=h2*frac,to=o2*frac;h1+=th;h2-=th;o1+=to;o2-=to;v=next;heatNet-=hu+hd;oxygenNet-=ou+od;
+  function add(q,t,o=8,layer="top"){if(!q)return;const h=CP*q*C(t,0,50),g=q*C(o,0,14);if(layer==="deep"){h2+=h;o2+=g;const part=q*F/(v*(1-F)+q),hd=h2*part,od=o2*part;h2-=hd;o2-=od;h1+=hd;o1+=od;}else{h1+=h;o1+=g;const part=q*(1-F)/(v*F+q),hd=h1*part,od=o1*part;h1-=hd;o1-=od;h2+=hd;o2+=od;}v+=q;heatNet+=h;oxygenNet+=g;}
+  function remove(q,layer="top"){q=Math.min(v,q);if(!q)return;const upper=layer==="deep"?Math.max(0,q-v*(1-F)):Math.min(v*F,q),lower=q-upper,hu=h1*upper/Math.max(v*F,1e-12),ou=o1*upper/Math.max(v*F,1e-12),hd=h2*lower/Math.max(v*(1-F),1e-12),od=o2*lower/Math.max(v*(1-F),1e-12);
+    h1-=hu;h2-=hd;o1-=ou;o2-=od;const next=v-q,u=v*F-upper,l=v*(1-F)-lower,diff=next*F-u;
+    if(diff>0){const f=diff/Math.max(l,1e-12),th=h2*f,to=o2*f;h1+=th;h2-=th;o1+=to;o2-=to;}else if(diff<0){const f=-diff/Math.max(u,1e-12),th=h1*f,to=o1*f;h1-=th;h2+=th;o1-=to;o2+=to;}v=next;heatNet-=hu+hd;oxygenNet-=ou+od;
     if(v<1e-12){heatNet-=h1+h2;oxygenNet-=o1+o2;h1=h2=o1=o2=0;}
   }
   function coolSurface(j){const used=Math.min(Math.max(0,h1),Math.max(0,j));h1-=used;heatNet-=used;return j-used;}
@@ -89,8 +91,9 @@ export function createPondColumn(volume,temp=13,oxygen=8.2){
     const q=mixLayers(dt,wind,ice),g=q*(d1()-d2());o1-=g;o2+=g;
     return .65*d1()+.35*d2();
   }
+  function oxygenCarbonStep(dt,{wind,ice,aeration,saturation,prod,used}){if(v<1e-12)return 0;const before=o1+o2,top=v*F,deep=v*(1-F),gas=(saturation-d1())*aeration*top*dt;o1=C(o1+prod[0]-used[0]+gas,0,14*top);o2=C(o2+prod[1]-used[1],0,14*deep);oxygenNet+=o1+o2-before;const q=mixLayers(dt,wind,ice),g=q*(d1()-d2());o1-=g;o2+=g;return .65*d1()+.35*d2();}
   function stats(){return {volume:v,surfaceTemp:t1(),deepTemp:t2(),surfaceOxygen:d1(),deepOxygen:d2(),heat:h1+h2,heatError:h1+h2-initialHeat-heatNet,oxygenMass:o1+o2,oxygenError:o1+o2-initialOxygen-oxygenNet,mixed,heatNet,oxygenNet};}
   function save(){return {v,h1,h2,o1,o2,initialHeat,initialOxygen,heatNet,oxygenNet,mixed};}
   function restore(s,expected){if(!s||["v","h1","h2","o1","o2","initialHeat","initialOxygen","heatNet","oxygenNet","mixed"].some(k=>!Number.isFinite(s[k]))||Math.abs(s.v-expected)>1e-8||["v","h1","h2","o1","o2","initialHeat","initialOxygen","mixed"].some(k=>s[k]<-1e-8))throw Error("Invalid pond column");if(s.v>1e-12&&(s.h1/(CP*s.v*F)>60||s.h2/(CP*s.v*(1-F))>60||s.o1/(s.v*F)>14.00001||s.o2/(s.v*(1-F))>14.00001))throw Error("Invalid pond layer concentration");({v,h1,h2,o1,o2,initialHeat,initialOxygen,heatNet,oxygenNet,mixed}=s);}
-  return {add,remove,coolSurface,heat,oxygenStep,stats,save,restore,reset};
+  return {add,remove,coolSurface,heat,oxygenStep,oxygenCarbonStep,exchangeVolume:mixLayers,stats,save,restore,reset};
 }

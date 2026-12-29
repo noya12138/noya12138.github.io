@@ -38,10 +38,10 @@ test("seasonal water cycle conserves linked water, nitrogen, sediment, vapor and
  const e=w.snapshot().ecology;assert(peakGround>0&&peakDew>0&&e.groundwater.recharge>0&&e.vaporField.transported>0);assert(maxIce>.1&&peakLayer>.1);
  assert(maxWater<1e-8&&maxN<1e-8&&maxSed<1e-8&&maxVapor<1e-8&&maxHeat<.02&&maxO2<1e-8);
  console.log("Water cycle",{peakGround,peakDew,maxWater,maxN,maxSed,maxVapor,maxHeat,maxO2,maxIce,peakLayer,baseflow:e.groundwater.baseflow,leakage:e.groundwater.leakage,capillary:e.groundwater.capillary});
- const cp=w.saveState(),resume=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(cp.version,8);for(let i=0;i<90;i++){w.advance(1/30);resume.advance(1/30);}assert.deepEqual(resume.saveState().hydrology,w.saveState().hydrology);
+ const cp=w.saveState(),resume=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(cp.version,9);for(let i=0;i<90;i++){w.advance(1/30);resume.advance(1/30);}assert.deepEqual(resume.saveState().hydrology,w.saveState().hydrology);
 });
 test("storm recharge sustains pond baseflow and root-zone capillary supply during prolonged drought",()=>{
  const w=createIslandWorld({seed:100});let wetVolume=0,peak=0;
  for(let t=0;t<240;t++){if(t===0)w.configure({season:"summer",weather:"storm",intensity:"strong",time:"day"},{immediate:true});if(t===75)w.configure({weather:"clear",intensity:"strong"},{immediate:true});if(t>75&&t%10===0)w.intervene("heat",[pond.x,pond.z],1);for(let i=0;i<30;i++)w.advance(1/30);const e=w.snapshot().ecology;peak=Math.max(peak,e.groundwater.volume);if(t===74)wetVolume=e.groundwater.volume;}
- const e=w.snapshot().ecology;assert(wetVolume>1&&peak>e.groundwater.volume&&e.groundwater.baseflow>.01&&e.groundwater.capillary>.01);assert(Math.abs(e.waterError)<1e-8&&Math.abs(e.nError)<1e-8);const broken=w.saveState();delete broken.hydrology.column;assert.throws(()=>createIslandWorld({seed:broken.seed,checkpoint:broken}),/water cycle ledgers/);
+ const e=w.snapshot().ecology;assert(wetVolume>1&&peak>e.groundwater.volume&&e.groundwater.baseflow>.01&&e.groundwater.capillary>.01);assert(e.waterQuality.carbon.baseflow>0&&e.landWaterCarbon>0&&Math.abs(e.waterQuality.carbon.error)<1e-8&&Math.abs(e.carbon.error)<1e-8);console.log("Baseflow carbon",e.waterQuality.carbon.baseflow);assert(Math.abs(e.waterError)<1e-8&&Math.abs(e.nError)<1e-8);const broken=w.saveState();delete broken.hydrology.column;assert.throws(()=>createIslandWorld({seed:broken.seed,checkpoint:broken}),/water cycle ledgers/);
 });

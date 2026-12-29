@@ -13,7 +13,7 @@ test("turf fixes carbon, consumes nitrogen and returns litter; roots survive col
 });
 test("live world conserves water, N and C including grass and migrates old grass-less checkpoint",()=>{
  const w=createIslandWorld({seed:109});w.configure({season:"spring",weather:"clear",time:"day"},{immediate:true});const first=w.snapshot(),before=first.ecology.grassCarbon;for(let i=0;i<900;i++)w.advance(1/30);const end=w.snapshot();assert(end.ecology.grassCarbon!==before);assert(end.treeBiomass.length===2);assert(Math.abs(end.ecology.waterError)<1e-8&&Math.abs(end.ecology.nError)<1e-8&&Math.abs(end.ecology.carbon.error)<1e-8);
- const cp=w.saveState();assert.equal(cp.version,8);const r=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.deepEqual(r.saveState(),cp);
+ const cp=w.saveState();assert.equal(cp.version,9);const r=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.deepEqual(r.saveState(),cp);
  // A true v6-style state has grass carbon and N in the pre-existing soil pools.
  cp.version=6;for(const c of cp.field){c.soilCarbon+=c.grassShoot+c.grassRoot;c.nMass+=c.grassN;delete c.grassShoot;delete c.grassRoot;delete c.grassN;delete c.grassHabitat;}
  const migrated=createIslandWorld({seed:cp.seed,checkpoint:cp});const m=migrated.snapshot();assert(m.ecology.grassCarbon>0);assert(Math.abs(m.ecology.nError)<1e-8&&Math.abs(m.ecology.carbon.error)<1e-8);console.log({before,after:end.ecology.grassCarbon,migrated:m.ecology.grassCarbon,nError:m.ecology.nError,cError:m.ecology.carbon.error});w.dispose();r.dispose();migrated.dispose();
