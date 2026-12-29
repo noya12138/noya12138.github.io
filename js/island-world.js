@@ -1,9 +1,10 @@
-import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=precision-4";
-import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=precision-4";
-import {createLandHeat} from "./island-transport.js?v=precision-4";
+import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=precision-5";
+import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=precision-5";
+import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=precision-5";
+import {createLandHeat} from "./island-transport.js?v=precision-5";
 import {createTerrain} from "./island-terrain.js";
-import {createHydrology} from "./island-hydrology.js?v=precision-4";
-import {PLANTS,regionalWeather,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=precision-4";
+import {createHydrology} from "./island-hydrology.js?v=precision-5";
+import {PLANTS,regionalWeather,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=precision-5";
 // Pure simulation. No DOM, canvas, or browser scheduling dependencies.
       const forceLabels={rain:"Local rain",wind:"Wind gust",heat:"Warm air",cold:"Cold air",shade:"Shade",nutrient:"Nutrient deposit",seed:"Scattered seed",stone:"Dropped pebbles",leaf:"Falling leaves"};
       const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -66,7 +67,6 @@ export const terrainHeight=terrain.height,terrainMesh=terrain.mesh;
 export {forceLabels,clamp,outline,allowedWeather,seasonLabel,weatherLabel,mixHex,smooth,wave,random01,trailZ,letters,bw,bh,gap,span,startX,treeSpecs,buildingZones,dist,free,clearSegment,itemTypes,puddles,pond,pondFactor,onIsland};
 export const FIXED_DT=1/30;
 function rng(seed){let n=seed>>>0;const draw=()=>{n=(n+0x6D2B79F5)>>>0;let t=n;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};draw.state=()=>n;draw.restore=value=>{if(!Number.isInteger(value)||value<0||value>0xffffffff)throw new Error('Invalid random state');n=value;};return draw;}
-function readonlyCopy(v){if(v===null||typeof v!=="object")return v;if(Array.isArray(v))return Object.freeze(v.map(readonlyCopy));return Object.freeze(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,readonlyCopy(x)])));}
 export function influenceAtPoint(disturbances,p){
   const out={rain:0,wind:0,heat:0,cold:0,shade:0};
   for(const f of disturbances){const d=dist(p,f.p)/f.radius;if(d>=1)continue;const weight=f.strength*(1-d*d)*Math.exp(-f.age/f.decay);out[f.kind]=(out[f.kind]||0)+weight;}return out;
@@ -194,19 +194,20 @@ let held=null,disturbances=[],influenceEvents=0,duckAlarm=0,avoidedAt=-100;
       }
       // Local environmental state: a conservative, fixed-step coarse field.
       // Weather is an input, whereas soil moisture, water, ice, fertility and compaction retain history.
-      const fieldCellSize=.60,fieldOrigin=[-8.1,-5.1],field=new Map(),fieldCells=[],fieldInterval=.20;
+      const fieldCellSize=.60,fieldOrigin=[-8.1,-5.1],field=new Array(FIELD_COLUMNS*FIELD_ROWS),fieldCells=[],fieldInterval=.20;
       let fieldClock=0,fieldTick=0;
-      const fieldKey=(i,j)=>i+","+j;
+
       for(let i=0;i<=27;i++)for(let j=0;j<=17;j++){
         const p=[fieldOrigin[0]+i*fieldCellSize,fieldOrigin[1]+j*fieldCellSize];if(!onIsland(p))continue;
         const low=Math.max(0,...puddles.map(([x,z,rx,rz])=>Math.max(0,1-Math.hypot((p[0]-x)/(rx+.60),(p[1]-z)/(rz+.50))))),bank=clamp(1.65-pondFactor(p),0,.65);
         const c={i,j,p,moisture:.35+.13*random01(41700+i*23+j),water:0,snow:0,ice:0,nutrient:.28+.16*random01(42200+i*23+j),compaction:0,temp:13,sun:.8,shelter:0,wind:0,rain:0,snowRate:0,low:clamp(low+bank*.25,0,1),draw:free(p)&&pondFactor(p)>1.25,neighbors:[]};
-        initAir(c);field.set(fieldKey(i,j),c);fieldCells.push(c);
+        initAir(c);field[fieldIndex(i,j)]=c;fieldCells.push(c);
       }
-      for(const c of fieldCells)for(const [di,dj] of [[-1,0],[1,0],[0,-1],[0,1]]){const n=field.get(fieldKey(c.i+di,c.j+dj));if(n)c.neighbors.push(n);}
+      for(const c of fieldCells)for(const [di,dj] of [[-1,0],[1,0],[0,-1],[0,1]]){const n=gridAt(field,c.i+di,c.j+dj);if(n)c.neighbors.push(n);}
+      const snapshotField=createFieldSnapshotter(fieldCells);
       function localEnv(p){
-        const i=Math.round((p[0]-fieldOrigin[0])/fieldCellSize),j=Math.round((p[1]-fieldOrigin[1])/fieldCellSize),direct=field.get(fieldKey(i,j));if(direct)return direct;
-        let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=field.get(fieldKey(i+di,j+dj));if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
+        const i=Math.round((p[0]-fieldOrigin[0])/fieldCellSize),j=Math.round((p[1]-fieldOrigin[1])/fieldCellSize),direct=gridAt(field,i,j);if(direct)return direct;
+        let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=gridAt(field,i+di,j+dj);if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
       }
       const roofAt=p=>buildingZones.findIndex(b=>p[0]>=b.x1&&p[0]<=b.x2&&p[1]>=b.z1&&p[1]<=b.z2);
       const roofDrain=i=>{const b=buildingZones[i],x=(b.x1+b.x2)/2,a=localEnv([x,b.z1-.60]),d=localEnv([x,b.z2+.60]);const tilt=buildingState[i].structure?.tiltX||0;return Math.abs(tilt)>.001?(tilt>0?d:a):a.height<d.height?a:d;};
@@ -659,7 +660,8 @@ function snapshot(){
   if(cached&&cachedRevision===revision)return cached;
   const water=hydro.stats(),organic=worldItems.reduce((n,o)=>n+(o.organicN||0),0)+(held?.organicN||0),trees=treeN.reduce((a,b)=>a+b,0),nTotal=water.nTotal+organic+trees+duckN;
   const ecology={...water,landHeat:landHeat.stats(),carbon:carbon.stats(),materials:{damaged:worldItems.filter(o=>o.material?.damage>.01).length,impacts:worldItems.reduce((s,o)=>s+(o.material?.impactCount||0),0),maxDamage:Math.max(0,...worldItems.map(o=>o.material?.damage||0)),buildingDamage:Math.max(0,...buildingState.map(b=>b.structure.crack)),settlement:Math.max(0,...buildingState.map(b=>b.structure.settlement)),corrosion:Math.max(0,...buildingState.map(b=>b.structure.corrosion)),wallWater:buildingState.reduce((s,b)=>s+b.wallWater,0),wallIce:buildingState.reduce((s,b)=>s+b.wallIce,0)},plantCarbon:worldItems.filter(o=>o.stage==="planted").reduce((a,o)=>a+itemCarbon(o),0),treeCarbon:treeCarbon.reduce((a,b)=>a+biomassTotal(b),0),nInitial,nInput,nOutput:water.nExport+nLost,nTotal,nError:nTotal-nInitial-nInput+water.nExport+nLost,organicN:organic,treeN:trees,duckN,births,germinations,decomposed,drinks,plants:worldItems.filter(o=>o.stage==="planted").length};
-  cached=readonlyCopy({ecology,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemorySize:Object.keys(duckMemory).length,duckMetabolism,brain,physics:physics?physics.stats():{enabled:false},seed,revision,config:{...config},seconds,stepCount,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,seasonName,weatherName,dayLengthNow,weatherNow,renderPalette:landscapePalette(seasonNow),wetness,snowCover,duckPos,duckYaw,walking,hop,peckUntil,duckWet,duckEnergy,duckFull,duckFeels,duckAlarm,held,carried,carryUntil,destination,activityKind,route,routeAt,pause,treeShake,shakeStress,treeVital,buildingState,worldItems,footprints,bursts,ripples,disturbances,influenceEvents,fieldTick,actionText,fieldCells:fieldCells.map(({neighbors,...cell})=>cell)});
+  const root=readonlyCopy({ecology,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemorySize:Object.keys(duckMemory).length,duckMetabolism,brain,physics:physics?physics.stats():{enabled:false},seed,revision,config:{...config},seconds,stepCount,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,seasonName,weatherName,dayLengthNow,weatherNow,renderPalette:landscapePalette(seasonNow),wetness,snowCover,duckPos,duckYaw,walking,hop,peckUntil,duckWet,duckEnergy,duckFull,duckFeels,duckAlarm,held,carried,carryUntil,destination,activityKind,route,routeAt,pause,treeShake,shakeStress,treeVital,buildingState,worldItems,footprints,bursts,ripples,disturbances,influenceEvents,fieldTick,actionText});
+  cached=Object.freeze({...root,fieldCells:snapshotField()});
   cachedRevision=revision;return cached;
 }
 // Checkpoint captures all model state, rather than the renderer's derived view.

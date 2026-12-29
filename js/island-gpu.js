@@ -1,17 +1,18 @@
-import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-4";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=precision-4";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=precision-5";
+import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=precision-5";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind} from "./island-detail.js";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh} from "./island-world.js?v=precision-4";
+import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh} from "./island-world.js?v=precision-5";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
   const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-10,10,6,-6,.1,100);
   const cameraHome=new THREE.Vector3(10,11.77,16),cameraTarget=new THREE.Vector3(0,.02,0),orbitAxis=new THREE.Vector3(0,1,0);
   const homeAngle=Math.atan2(cameraHome.x-cameraTarget.x,cameraHome.z-cameraTarget.z)*180/Math.PI;
@@ -47,7 +48,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function shapeOf(points){const sh=new THREE.Shape();points.forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));sh.closePath();return sh;}
   function terrainGeo(withPond=true){
     if(!withPond){const g=new THREE.ShapeGeometry(shapeOf(outline));g.rotateX(-Math.PI/2);return g;}
-    const data=terrainMesh(),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(data.vertices,3));g.setIndex(new THREE.BufferAttribute(data.indices,1));const p=g.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push((p.getX(i)+8.5)/17,(p.getZ(i)+5.1)/10.2);g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
+    const data=terrainMesh(),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(data.vertices),3));g.setIndex(new THREE.BufferAttribute(data.indices,1));const p=g.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push((p.getX(i)+8.5)/17,(p.getZ(i)+5.1)/10.2);g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
   }
   const TX=240,TZ=144,texData=new Uint8Array(TX*TZ*4),roughData=new Uint8Array(TX*TZ*4),tex=new THREE.DataTexture(texData,TX,TZ),roughTex=new THREE.DataTexture(roughData,TX,TZ);
   tex.colorSpace=THREE.SRGBColorSpace;for(const q of [tex,roughTex]){q.magFilter=THREE.LinearFilter;q.minFilter=THREE.LinearFilter;q.generateMipmaps=false;q.needsUpdate=true;}
@@ -55,6 +56,8 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const soilMat=material(0xffffff,{map:tex,roughnessMap:roughTex,normalMap:soilMicro.normalMap,normalScale:new THREE.Vector2(.40,.40),roughness:1});
   const soilNoise=new Float32Array(TX*TZ);for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++)soilNoise[j*TX+i]=fbm(i*.22,j*.22,123)*.65+random01(i+j*TX+31784)*.35;
   const surface=tag(mesh(terrainGeo(),soilMat,scene,0,0,0,1,1,1,false),{kind:"ground"});
+  const surfacePos=surface.geometry.attributes.position,baseVertexHeights=new Float64Array(surfacePos.count),vertexPoints=Array.from({length:surfacePos.count},(_,i)=>[surfacePos.getX(i),surfacePos.getZ(i)]);for(let i=0;i<vertexPoints.length;i++)baseVertexHeights[i]=baseTerrainHeight(vertexPoints[i]);
+  const soilRaster=createSoilRaster(TX,TZ,soilNoise,trailZ,random01);
   // Subdivided natural cliff side. The upper boundary stays exactly aligned
   // with the shared terrain; lower geological strata vary independently.
   const edgeSamples=[];for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],n=Math.ceil(dist(a,b)/.25);for(let j=0;j<n;j++){const f=j/n;edgeSamples.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);}}
@@ -176,7 +179,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const x=-7.85+15.7*grassSeed(),z=-4.72+9.44*grassSeed();
     if(!onIsland([x,z])||pondFactor([x,z])<1.19||Math.abs(z-trailZ(x))<.47||buildingZones.some(b=>x>b.x1-.12&&x<b.x2+.12&&z>b.z1-.12&&z<b.z2+.12)||treeSpecs.some(([tx,tz])=>dist([tx,tz],[x,z])<.20))continue;
     const patch=fbm(x*.76+10,z*.81+10,91),path=Math.abs(z-trailZ(x));if(grassSeed()> .38+patch*.84)continue;
-    grassSpecs.push({x,z,rot:grassSeed()*6.283,scale:(.35+grassSeed()*.74)*(path<.64?.52:1),tone:grassSeed(),variant:i%3});
+    grassSpecs.push({x,z,base:baseTerrainHeight([x,z]),rot:grassSeed()*6.283,scale:(.35+grassSeed()*.74)*(path<.64?.52:1),tone:grassSeed(),variant:i%3});
   }
   const grasses=blades.map((blade,i)=>{const entries=grassSpecs.filter(p=>p.variant===i);const m=new THREE.InstancedMesh(blade,grassMat,entries.length);m.receiveShadow=true;scene.add(m);return {mesh:m,entries};});
   // Fine static gravel is deliberately smaller than the simulated loose rocks.
@@ -186,7 +189,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const x=-6.05+12.1*random01(i+13141),z=trailZ(x)+(random01(i+5122)-.5)*.90;
     if(!onIsland([x,z])||pondFactor([x,z])<1.15)continue;
     const r=.014+random01(i+807)*.033;
-    groundDetails.push({p:[x,terrainHeight([x,z])+r*.15,z],r:[random01(i+936)*1.3,random01(i+739)*6.283,random01(i+202)*.7],s:[r,r*.36,r*(.65+random01(i+555)*.6)],c:[0xa39a83,0x8d9480,0xc9c1a4,0x6c7665][i%4]});
+    groundDetails.push({base:baseTerrainHeight([x,z]),p:[x,terrainHeight([x,z])+r*.15,z],r:[random01(i+936)*1.3,random01(i+739)*6.283,random01(i+202)*.7],s:[r,r*.36,r*(.65+random01(i+555)*.6)],c:[0xa39a83,0x8d9480,0xc9c1a4,0x6c7665][i%4]});
   }
   const groundGravel=instanceSet(scene,gravelShape,gravelMat,groundDetails,{shadow:false});
   // Water is a 3-D surface with specular highlights, procedural normals and ice transition.
@@ -295,31 +298,16 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const hoverRing=flat(new THREE.MeshBasicMaterial({color:0xffd787,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}),0,.068,0,.25,.25,ringGeo);hoverRing.visible=false;
   const aimGeo=new THREE.BufferGeometry(),aimCoords=new Float32Array(64*6);aimGeo.setAttribute("position",new THREE.BufferAttribute(aimCoords,3));const aimMat=new THREE.LineBasicMaterial({color:0xe9c78a,transparent:true,opacity:.94,depthWrite:false});const aimGuide=new THREE.LineSegments(aimGeo,aimMat);aimGuide.frustumCulled=false;aimGuide.visible=false;scene.add(aimGuide);
   const flowArray=new Float32Array(395*6),flowGeo=new THREE.BufferGeometry();flowGeo.setAttribute("position",new THREE.BufferAttribute(flowArray,3));const flowLines=new THREE.LineSegments(flowGeo,new THREE.LineBasicMaterial({color:0x8dc9d6,transparent:true,opacity:.45,depthWrite:false}));flowLines.frustumCulled=false;scene.add(flowLines);
-  let detailScale=1,fieldMap=new Map(),lastField=-100,lastTex=-100,lastGrass=-100,lastRevision=-1;
-  const cellAt=(x,z)=>{const i=Math.round((x+8.1)/.6),j=Math.round((z+5.1)/.6);return fieldMap.get(i+","+j);};
-  const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [n>>16&255,n>>8&255,n&255];};
-  // Texture is generated directly into byte buffers from the environmental field.
-  // No Canvas2D drawing or simulation updates occur here.
-  function updateSoil(v){
-    const p=v.renderPalette,a=rgb(p.grass1),b=rgb(p.grass3),trail=rgb(p.trail),wet=[59,88,67],snowRGB=[230,240,236],mud=[111,84,58],fertile=[105,151,76];
-    for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){
-      const x=(i+.5)/TX*17-8.5,z=(j+.5)/TZ*10.2-5.1,k=(j*TX+i)*4,noise=soilNoise[j*TX+i],base=clamp(.23+.23*Math.sin(x*.32)+.18*Math.cos(z*.57)+.47*noise,0,1);
-      const fi=(x+8.1)/.6,fj=(z+5.1)/.6,ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;
-      let water=0,moist=0,cover=0,nutrient=0,compact=0,ice=0,sum=0;
-      for(let u=0;u<2;u++)for(let v2=0;v2<2;v2++){const c=fieldMap.get((ix+u)+","+(iz+v2));if(!c)continue;const q=(u?dx:1-dx)*(v2?dz:1-dz);sum+=q;water+=q*c.water;moist+=q*c.moisture;cover+=q*c.snow;nutrient+=q*c.nutrient;compact+=q*c.compaction;ice+=q*c.ice;}
-      if(sum){water/=sum;moist/=sum;cover/=sum;nutrient/=sum;compact/=sum;ice/=sum;}
-      const path=Math.abs(x)<6.05?clamp((.47+.12*(noise-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
-      const damp=clamp(water*.55+Math.max(0,moist-.42)*.5,0,.7),earth=clamp(compact*.44+(cellAt(x,z)?.erosion||0)*.35,0,.65),fert=clamp((nutrient-.38)*.4,0,.3),s=clamp(cover*.9+ice*.45,0,1);
-      for(let c=0;c<3;c++){let q=a[c]*(1-base)+b[c]*base;q=q*(1-path)+trail[c]*path;q=q*(1-fert)+fertile[c]*fert;q=q*(1-earth)+mud[c]*earth;q=q*(1-damp)+wet[c]*damp;q=q*(1-s)+snowRGB[c]*s;texData[k+c]=clamp(q+(noise-.5)*31+(random01(i*7+j*TX+316)-.5)*(path>.5?23:8),0,255);}
-      texData[k+3]=255;const rough=clamp(230-water*120-ice*85,55,245);roughData[k]=roughData[k+1]=roughData[k+2]=rough;roughData[k+3]=255;
-    }
-    tex.needsUpdate=roughTex.needsUpdate=true;
-  }
+  let detailScale=1,fieldGrid=[],lastField=-100,lastTex=-100,lastGrass=-100,lastFieldCells=null;
+  const cellAt=(x,z)=>gridAt(fieldGrid,Math.round((x+8.1)/.6),Math.round((z+5.1)/.6));
+  function staticHeight(p,base){return terrainHeight.offset?base+terrainHeight.offset(p):base;}
+  function updateSoil(v){soilRaster.paint(fieldGrid,v.renderPalette,texData,roughData);tex.needsUpdate=roughTex.needsUpdate=true;}
   function updateGrass(v){
+    const leaf=new THREE.Color(v.renderPalette.leaf),grass2=new THREE.Color(v.renderPalette.grass2),dryColor=new THREE.Color(0xb6a06b),snowColor=new THREE.Color(0xe2eae2);
     for(const {mesh:m,entries} of grasses){
       m.count=Math.round(entries.length*detailScale);for(let i=0;i<m.count;i++){const p=entries[i],c=cellAt(p.x,p.z),snow=c?.snow||0,health=clamp((.65+.55*(c?.nutrient||0))*(1-(c?.compaction||0)*.68-(c?.water||0)*.40-snow*.92),.05,1.15);
-        tmp.position.set(p.x,terrainHeight([p.x,p.z])+.008,p.z);tmp.rotation.set(0,p.rot,.07);tmp.scale.set(p.scale,health*p.scale,p.scale);tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix);
-        color.set(v.renderPalette.leaf).lerp(scratch.set(v.renderPalette.grass2),p.tone*.57).lerp(scratch.set(0xb6a06b),clamp((.28-(c?.moisture||.4))*2.2,0,.45)).lerp(scratch.set(0xe2eae2),snow*.8);m.setColorAt(i,color);}
+        tmp.position.set(p.x,staticHeight([p.x,p.z],p.base)+.008,p.z);tmp.rotation.set(0,p.rot,.07);tmp.scale.set(p.scale,health*p.scale,p.scale);tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix);
+        color.copy(leaf).lerp(grass2,p.tone*.57).lerp(dryColor,clamp((.28-(c?.moisture||.4))*2.2,0,.45)).lerp(snowColor,snow*.8);m.setColorAt(i,color);}
       m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }
   }
@@ -335,11 +323,12 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const dn=Math.min(debrisN,v.bursts.length);for(let i=0;i<dn;i++){const q=v.bursts[i],j=i*3;debrisArr[j]=q.x;debrisArr[j+1]=q.y;debrisArr[j+2]=q.z;color.set(q.type==="snow"?0xf4f8f5:q.type==="water"?0xb6dde2:q.type==="flower"?0xf0b4c7:0xb88a4c);debrisCol[j]=color.r;debrisCol[j+1]=color.g;debrisCol[j+2]=color.b;}
     debrisG.setDrawRange(0,dn);debrisG.attributes.position.needsUpdate=debrisG.attributes.color.needsUpdate=true;debris.visible=dn>0&&!reducedMotion();
   }
+  let renderedFrames=0;function draw(shadows=true){renderer.shadowMap.needsUpdate=shadows;renderer.render(scene,camera);canvas.dataset.renderedFrames=String(++renderedFrames);}
   function render(v,hoverId=null,aim=null){
-    if((v.terrainRevision||0)!==terrainVersion){terrainVersion=v.terrainRevision||0;terrainHeight=reliefSampler(v.fieldCells,baseTerrainHeight);const pos=surface.geometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,terrainHeight([pos.getX(i),pos.getZ(i)]));pos.needsUpdate=true;surface.geometry.computeVertexNormals();surface.geometry.computeBoundingSphere();for(let i=0;i<groundDetails.length;i++){const e=groundDetails[i],x=e.p[0],z=e.p[2];tmp.position.set(x,e.p[1]+terrainHeight([x,z])-baseTerrainHeight([x,z]),z);tmp.rotation.set(...e.r);tmp.scale.set(...e.s);tmp.updateMatrix();groundGravel.setMatrixAt(i,tmp.matrix);}groundGravel.instanceMatrix.needsUpdate=true;lastGrass=-100;}
-    if(v.revision!==lastRevision){fieldMap=new Map(v.fieldCells.map(c=>[c.i+","+c.j,c]));lastRevision=v.revision;}
+    if((v.terrainRevision||0)!==terrainVersion){terrainVersion=v.terrainRevision||0;terrainHeight=reliefSampler(v.fieldCells,baseTerrainHeight);const pos=surface.geometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,staticHeight(vertexPoints[i],baseVertexHeights[i]));pos.needsUpdate=true;surface.geometry.computeVertexNormals();surface.geometry.computeBoundingSphere();for(let i=0;i<groundDetails.length;i++){const e=groundDetails[i],x=e.p[0],z=e.p[2];tmp.position.set(x,e.p[1]+staticHeight([x,z],e.base)-e.base,z);tmp.rotation.set(...e.r);tmp.scale.set(...e.s);tmp.updateMatrix();groundGravel.setMatrixAt(i,tmp.matrix);}groundGravel.instanceMatrix.needsUpdate=true;lastGrass=-100;}
+    if(v.fieldCells!==lastFieldCells){fieldGrid=buildFieldGrid(v.fieldCells);lastFieldCells=v.fieldCells;}
     const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};for(let i=0;i<clouds.length;i++){const o=clouds[i],x=((random01(i+801)*19+at.driftX)%19+19)%19-9.5,z=((random01(i+815)*12+at.driftZ)%12+12)%12-6;const c=cellAt(x,z);o.position.set(x,6.1+random01(i+837)*1.1,z);o.material.opacity=clamp((c?.airCloud??at.cloud)-.31,0,.62)*.47;o.material.color.set(mixHex(mixHex("#e7ebe5","#a5b0b0",clamp(w.rain*.65+w.snow*.22,0,1)),"#8197a7",night));o.visible=o.material.opacity>.012;}
-    const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",v.twilight*.32),"#142031",night*.97);scene.background=new THREE.Color(bg);scene.fog.color.copy(scene.background);scene.fog.density=.002+w.fog*.018;
+    const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",v.twilight*.32),"#142031",night*.97);if(scene.background?.isColor)scene.background.set(bg);else scene.background=new THREE.Color(bg);scene.fog.color.copy(scene.background);scene.fog.density=.002+w.fog*.018;
     const sunrise=.5-v.dayLengthNow/2,progress=clamp((v.solarPhase-sunrise)/v.dayLengthNow,0,1);
     sun.position.set(-Math.cos(progress*Math.PI)*15,5+Math.sin(progress*Math.PI)*17,11);sun.intensity=(.10+day*2.3)*(1-w.cloud*.67);sun.color.set(mixHex("#fff2cb","#ffba7d",v.twilight*.63));hemi.intensity=.28+day*1.12+w.cloud*.19;hemi.color.set(mixHex("#edf6e6","#91afe0",night));moon.intensity=night*.30;renderer.toneMappingExposure=.95+day*.20;
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
@@ -370,7 +359,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     for(let i=0;i<ripples.length;i++){const q=v.ripples[i],m=ripples[i];m.visible=!!q&&v.iceCover<.58;if(q){const r=.045+q.age*.5;m.position.set(q.x,pondFactor([q.x,q.z])<extent?level+.013:terrainHeight([q.x,q.z])+.055,q.z);m.scale.set(r,r,1);m.material.opacity=.48*(1-q.age/1.05);}}
     for(let i=0;i<4;i++){const m=ripples[41+i],phase=(t*.23+i*.27)%1,r=.08+phase*.23;m.visible=v.iceCover<.4&&eco.pondVolume>.01;m.position.set(pond.x+.40*Math.sin(i*2.4)*extent,level+.012,pond.z+.23*Math.cos(i*2.4)*extent);m.scale.set(r,r*.66,1);m.material.opacity=.14*(1-phase);}
     footprints.count=Math.min(95,v.footprints.length);for(let i=0;i<footprints.count;i++){const f=v.footprints[i];tmp.position.set(f.p[0],terrainHeight(f.p)+.026,f.p[1]);tmp.rotation.set(-Math.PI/2,0,-f.yaw);const s=.075*(.6+.4*f.strength);tmp.scale.set(s,s*.65,1);tmp.updateMatrix();footprints.setMatrixAt(i,tmp.matrix);color.set(f.snow?0x829a99:0x526b44);footprints.setColorAt(i,color);}footprints.instanceMatrix.needsUpdate=true;if(footprints.instanceColor)footprints.instanceColor.needsUpdate=true;
-    let flowCount=0;for(const c of v.fieldCells){if(!c.flowTo||c.flowRate<.00025||flowCount>=395)continue;const [x,z]=c.p,[a,b]=c.flowTo,k=flowCount*6,phase=(t*1.7+c.i*.31+c.j*.13)%1,dx=a-x,dz=b-z;const p1=[x+dx*phase,z+dz*phase],p2=[x+dx*Math.min(1,phase+.38),z+dz*Math.min(1,phase+.38)];flowArray.set([p1[0],terrainHeight(p1)+.035,p1[1],p2[0],terrainHeight(p2)+.035,p2[1]],k);flowCount++;}flowGeo.setDrawRange(0,flowCount*2);flowGeo.attributes.position.needsUpdate=true;flowLines.visible=flowCount>0&&!reducedMotion();weather(v);renderer.render(scene,camera);
+    let flowCount=0;for(const c of v.fieldCells){if(!c.flowTo||c.flowRate<.00025||flowCount>=395)continue;const [x,z]=c.p,[a,b]=c.flowTo,k=flowCount*6,phase=(t*1.7+c.i*.31+c.j*.13)%1,dx=a-x,dz=b-z;const p1=[x+dx*phase,z+dz*phase],p2=[x+dx*Math.min(1,phase+.38),z+dz*Math.min(1,phase+.38)];flowArray.set([p1[0],terrainHeight(p1)+.035,p1[1],p2[0],terrainHeight(p2)+.035,p2[1]],k);flowCount++;}flowGeo.setDrawRange(0,flowCount*2);flowGeo.attributes.position.needsUpdate=true;flowLines.visible=flowCount>0&&!reducedMotion();weather(v);draw(true);
     canvas.dataset.backend="three-webgl2";canvas.dataset.physics=v.physics?.enabled?"rapier-"+v.physics.version:"none";canvas.dataset.physicsBodies=String(v.physics?.bodies||0);canvas.dataset.physicsSteps=String(v.physics?.steps||0);canvas.dataset.physicsContacts=String(v.physics?.contacts||0);canvas.dataset.pondFill=String(eco.pondFill);canvas.dataset.waterBalance=String(eco.waterError);canvas.dataset.heatBalance=String(eco.landHeat?.error??0);canvas.dataset.vaporBalance=String(eco.vaporField?.error??0);canvas.dataset.pondHeatBalance=String(eco.waterQuality?.heatError??0);canvas.dataset.pondOxygenBalance=String(eco.waterQuality?.oxygenError??0);canvas.dataset.groundwaterVolume=String(eco.groundwater?.volume??0);canvas.dataset.carbonBalance=String(eco.carbon?.error??0);canvas.dataset.buildingTransforms=buildings.map(b=>b.transformKey).join("|");canvas.dataset.physicsBuildingTransforms=(v.physics?.buildingKeys||[]).join("|");canvas.dataset.materialDamage=String(eco.materials?.maxDamage??0);canvas.dataset.buildingDamage=String(eco.materials?.buildingDamage??0);canvas.dataset.duckDecision=String(v.brain?.decision??"roam");canvas.dataset.nutrientBalance=String(eco.nError);canvas.dataset.sedimentBalance=String(eco.sedimentError??0);canvas.dataset.terrainRevision=String(v.terrainRevision??0);canvas.dataset.fishCount=String(eco.waterQuality?.fishCount??0);canvas.dataset.roofStorage=String(eco.roofStorage??0);canvas.dataset.duckMemory=String(v.duckMemorySize??0);canvas.dataset.plants=String(eco.plants);canvas.dataset.revision=String(THREE.REVISION);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.visualDetail="procedural-refined";canvas.dataset.grassTufts=String(grasses.reduce((sum,g)=>sum+g.mesh.count,0));canvas.dataset.foliageElements=String(trees.reduce((sum,tree)=>sum+tree.foliage.count,0));
   }
   // Absolute azimuth: 0° faces the long building frontage from +Z.
@@ -396,5 +385,5 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     return null;
   }
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
-  return Object.freeze({render,resize,pick,setOrbit,homeAngle,revision:THREE.REVISION,dispose(){renderer.dispose();}});
+  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,homeAngle,revision:THREE.REVISION,dispose(){renderer.dispose();}});
 }

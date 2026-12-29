@@ -1,9 +1,9 @@
-import {WALL_CAP} from "./island-materials.js?v=precision-4";
+import {WALL_CAP} from "./island-materials.js?v=precision-5";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-4";
-import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-4";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-4";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-5";
+import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-5";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-5";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=.36,soilCap=area*.15,surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;

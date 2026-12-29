@@ -1,7 +1,8 @@
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=precision-5";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=precision-4";
-import {createIslandSave} from "./island-save.js?v=precision-4";
+import {createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=precision-5";
+import {createIslandSave} from "./island-save.js?v=precision-5";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -30,11 +31,11 @@ const saves=createIslandSave(storage),saveStatus=document.getElementById("save-s
 let saveAt=0;
 function saveWorld(force=false){if(!view.physics?.enabled)return;const result=saves.save(simulation,{force});if(result.message)saveStatus.textContent=result.message;saveAt=performance.now();}
 let view=simulation.snapshot(),{seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view;
-let fieldLookup=new Map(fieldCells.map(c=>[c.i+","+c.j,c]));
-function syncView(){const next=simulation.snapshot();if(next===view)return;view=next;({seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view);fieldLookup=new Map(fieldCells.map(c=>[c.i+","+c.j,c]));}
+let fieldLookup=buildFieldGrid(fieldCells);
+function syncView(){const next=simulation.snapshot();if(next===view)return;const priorField=fieldCells;view=next;({seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view);if(fieldCells!==priorField)fieldLookup=buildFieldGrid(fieldCells);}
 function localEnv(p){
-  const i=Math.round((p[0]+8.1)/.60),j=Math.round((p[1]+5.1)/.60),direct=fieldLookup.get(i+","+j);if(direct)return direct;
-  let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=fieldLookup.get((i+di)+","+(j+dj));if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
+  const i=Math.round((p[0]+8.1)/.60),j=Math.round((p[1]+5.1)/.60),direct=gridAt(fieldLookup,i,j);if(direct)return direct;
+  let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=gridAt(fieldLookup,i+di,j+dj);if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
 }
 
 const findGroundItem=id=>worldItems.find(o=>o.id===id);
@@ -96,9 +97,9 @@ function updateClimateUI(){
       }
 
 function updateStyle(){const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",twilight*.32),"#142031",nightMix*.97),n=parseInt(bg.slice(1),16),luma=((n>>16&255)*.2126+(n>>8&255)*.7152+(n&255)*.0722)/255,dark=luma<.57,text=dark?"#f5f8f3":"#274637",panel=dark?"#293c49":"#eef1e8",border=dark?"#8294a0":"#b8c9ba",key=[bg,text,panel,border].join();if(key!==worldStyleKey){const s=document.body.style;s.setProperty("--world-bg",bg);s.setProperty("--world-text",text);s.setProperty("--world-panel",panel);s.setProperty("--world-border",border);document.body.dataset.stationTone=dark?"night":"day";worldStyleKey=key;}}
-function paint(){if(!active||!gpu)return;syncView();updateStyle();updateClimateUI();updateLifeUI();try{gpu.render(view,hoverItem,aimPoint&&influenceMode!=="observe"?{p:aimPoint,kind:influenceMode,strength:Number(influenceStrength.value)}:null);}catch(err){gpu.dispose();gpu=null;failure(err);}}
+let lastClimateUi=-100;function paint(force=true){if(!active||!gpu)return;const prior=view;syncView();try{if(!force&&view===prior){gpu.redraw();return;}updateStyle();if(force||seconds-lastClimateUi>=.15){updateClimateUI();lastClimateUi=seconds;}updateLifeUI(force);gpu.render(view,hoverItem,aimPoint&&influenceMode!=="observe"?{p:aimPoint,kind:influenceMode,strength:Number(influenceStrength.value)}:null);}catch(err){gpu.dispose();gpu=null;failure(err);}}
 function resize(){if(!active||!gpu)return;gpu.resize();paint();}
-function tick(now){if(!active||document.hidden||reduced.matches)return;if(last!==null)simulation.advance(Math.max(0,(now-last)/1000));last=now;paint();if(now-saveAt>=5000)saveWorld();raf=requestAnimationFrame(tick);}
+function tick(now){if(!active||document.hidden||reduced.matches)return;if(last!==null)simulation.advance(Math.max(0,(now-last)/1000));last=now;paint(false);if(now-saveAt>=5000)saveWorld();raf=requestAnimationFrame(tick);}
 function refresh(){cancelAnimationFrame(raf);last=null;if(!active||document.hidden){saveWorld();return;}paint();if(!reduced.matches)raf=requestAnimationFrame(tick);}
 function configureClimate(){simulation.configure({season:seasonSelect.value,weather:weatherSelect.value,intensity:intensitySelect.value,time:timeSelect.value},{immediate:reduced.matches});paint();saveWorld();}
 function setMode(value){if(!value){orbitDrag=null;suppressPointerClick=false;if(dashboardIsOpen())closeDashboard();else {activateForce("observe");chooseForce("observe");}}active=value;document.body.classList.toggle("world-mode",active);cover.hidden=active;island.hidden=!active;toggle.setAttribute("aria-pressed",String(active));toggle.setAttribute("aria-label",active?"Switch to 2D view":"Switch to 3D view");document.dispatchEvent(new Event("homepage-modechange"));if(active){resize();updateLifeUI(true);}refresh();}
@@ -118,7 +119,7 @@ async function changeMode(to3D){
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
   loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
-  try{await firstLoadingPaint();const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=precision-4"),import("./island-physics.js?v=precision-4")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
+  try{await firstLoadingPaint();const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=precision-5"),import("./island-physics.js?v=precision-5")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
   catch(err){gpu=null;failure(err);}
   finally{loading=false;toggle.disabled=false;toggle.removeAttribute("aria-busy");if(viewLoadStatus?.dataset.state!=="error")showViewLoad("idle");}
 }

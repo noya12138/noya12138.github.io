@@ -1,3 +1,4 @@
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=precision-5";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.
@@ -43,9 +44,10 @@ export function advanceAtmosphere(cells,dt,{t,weather,regional,temp,humidity,day
 // The same committed cell field drives renderer vertices and the Rapier
 // triangle mesh. Missing cells have zero displacement at the island boundary.
 export function reliefSampler(cells,baseHeight){
-  const map=new Map(cells.map(c=>[c.i+","+c.j,c]));
-  return p=>{const i=(p[0]+8.1)/.60,j=(p[1]+5.1)/.60,x=Math.floor(i),z=Math.floor(j),u=i-x,v=j-z;let d=0;
-    for(let a=0;a<2;a++)for(let b=0;b<2;b++)d+=(map.get((x+a)+","+(z+b))?.meshRelief||0)*(a?u:1-u)*(b?v:1-v);return baseHeight(p)+d;};
+  const grid=buildFieldGrid(cells);
+  const offset=p=>{const i=(p[0]+8.1)/.60,j=(p[1]+5.1)/.60,x=Math.floor(i),z=Math.floor(j),u=i-x,v=j-z;let d=0;
+    for(let a=0;a<2;a++)for(let b=0;b<2;b++)d+=(gridAt(grid,x+a,z+b)?.meshRelief||0)*(a?u:1-u)*(b?v:1-v);return d;};
+  const sample=p=>baseHeight(p)+offset(p);sample.offset=offset;return sample;
 }
 export function reliefMesh(base,height){const vertices=new Float32Array(base.vertices);for(let i=0;i<vertices.length;i+=3)vertices[i+1]=height([vertices[i],vertices[i+2]]);return {vertices,indices:base.indices};}
 export function initRoof(){return {wet:0,snow:0,light:0,roofWater:0,roofSnow:0,roofFlow:0,wallTemp:14,interiorTemp:18,weathering:0,freezeCycles:0,frozen:false};}
