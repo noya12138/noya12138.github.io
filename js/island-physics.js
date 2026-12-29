@@ -2,7 +2,7 @@ import {materialResponse,buildingTransform,transformPoint} from "./island-materi
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=succession-1";
+import {yPier,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=nutrient-1";
 
 let boot;
 export async function createIslandPhysics(){
@@ -28,9 +28,9 @@ export async function createIslandPhysics(){
     if(key!==iceKey){if(ice){world.removeCollider(ice,true);ice=null;}if(enabled){const v=[pond.x,0,pond.z],idx=[];for(let i=0;i<64;i++){const a=i*Math.PI*2/64;v.push(pond.x+pond.rx*quant*Math.cos(a),0,pond.z+pond.rz*quant*Math.sin(a));}for(let i=0;i<64;i++)idx.push(0,(i+1)%64+1,i+1);ice=meshCollider(v,idx,.055);}iceKey=key;}
     if(ice)ice.setTranslation({x:0,y:level,z:0});iceEnabled=enabled;
   }
-  const buildingParts=letters.map(()=>[]),buildingHandleIndex=new Map(),buildingKeys=letters.map(()=>null);
+  const buildingParts=letters.map(()=>[]),buildingHandleIndex=new Map(),buildingKeys=letters.map(()=>null);let pierCollider=null;const makePier=()=>world.createCollider(RAPIER.ColliderDesc.cuboid(yPier.w/2,yPier.h/2,yPier.d/2).setTranslation(yPier.x,yPier.y,yPier.z).setFriction(.67));
   function buildingPart(i,desc,base){const col=world.createCollider(desc.setTranslation(...base));buildingParts[i].push({handle:col.handle,base});buildingHandleIndex.set(col.handle,i);}
-  function updateBuildings(env){if(!env?.buildingState)return;for(let i=0;i<buildingParts.length;i++){const b=buildingZones[i],t=buildingTransform(env.buildingState[i],(b.x1+b.x2)/2,(b.z1+b.z2)/2);if(t.key===buildingKeys[i])continue;for(const part of buildingParts[i]){const c=world.getCollider(part.handle),[x,y,z]=transformPoint(part.base,t),[qx,qy,qz,qw]=t.q;c.setTranslation({x,y,z});c.setRotation({x:qx,y:qy,z:qz,w:qw});}buildingKeys[i]=t.key;}}
+  function updateBuildings(env){if(!env?.buildingState)return;for(let i=0;i<buildingParts.length;i++){const b=buildingZones[i],t=buildingTransform(env.buildingState[i],(b.x1+b.x2)/2,(b.z1+b.z2)/2);if(t.key===buildingKeys[i])continue;for(const part of buildingParts[i]){const c=world.getCollider(part.handle),[x,y,z]=transformPoint(part.base,t),[qx,qy,qz,qw]=t.q;c.setTranslation({x,y,z});c.setRotation({x:qx,y:qy,z:qz,w:qw});}if(i===2&&pierCollider){const [x,y,z]=transformPoint([yPier.x,yPier.y,yPier.z],t),[qx,qy,qz,qw]=t.q;pierCollider.setTranslation({x,y,z});pierCollider.setRotation({x:qx,y:qy,z:qz,w:qw});}buildingKeys[i]=t.key;}}
   // Geometry matches the visible letter cells and plinths, plus tree trunks.
   for(let i=0;i<letters.length;i++){
     const grid=letters[i],b=buildingZones[i],z=(b.z1+b.z2)/2,cx=(b.x1+b.x2)/2;
@@ -47,7 +47,7 @@ export async function createIslandPhysics(){
   // The duck follows its own navigation, while its kinematic body physically
   // pushes loose objects. Neither the input adapter nor the renderer can move it.
   let duck=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0,.33,2.12));
-  world.createCollider(RAPIER.ColliderDesc.roundCuboid(.31,.17,.20,.025).setFriction(.4),duck);
+  world.createCollider(RAPIER.ColliderDesc.roundCuboid(.31,.17,.20,.025).setFriction(.4),duck);pierCollider=makePier();buildingHandleIndex.set(pierCollider.handle,2);
   function remove(rec){world.removeRigidBody(rec.body);records.delete(rec.id);poses.delete(rec.id);}
   function make(o,env){
     const s=specs[o.kind];if(!s)return;
@@ -114,7 +114,7 @@ export async function createIslandPhysics(){
     // Rapier's native snapshot retains sleeping state, momentum, constraints,
     // contacts, collider handles, and the remaining physics integration state.
     const bytes=world.takeSnapshot();let binary="";for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
-    return {version:RAPIER.version(),data:btoa(binary),duck:duck.handle,ice:ice?.handle??null,iceKey,steps,lost,contacts,iceEnabled,duckReady,ground:groundCollider.handle,terrainVersion,buildingHandles:buildingParts.map(parts=>parts.map(p=>p.handle)),buildingKeys:buildingKeys.slice(),
+    return {version:RAPIER.version(),data:btoa(binary),duck:duck.handle,ice:ice?.handle??null,iceKey,steps,lost,contacts,iceEnabled,duckReady,ground:groundCollider.handle,terrainVersion,ySupport:pierCollider.handle,buildingHandles:buildingParts.map(parts=>parts.map(p=>p.handle)),buildingKeys:buildingKeys.slice(),
       records:Array.from(records.values(),r=>({id:r.id,kind:r.kind,body:r.body.handle,coll:r.coll.handle,submerged:r.submerged,sleepCount:r.sleepCount,shapeScale:r.shapeScale.slice(),shapeKey:r.shapeKey,dryMass:r.dryMass,friction:r.friction,restitution:r.restitution,impactEnergy:r.impactEnergy,impactImpulse:r.impactImpulse,impactBuildings:r.impactBuildings.slice(),contactCount:r.contactCount})),
       poses:Array.from(poses.entries())};
   }
@@ -127,7 +127,7 @@ export async function createIslandPhysics(){
       if(!d?.isValid()||!ground?.isValid()||(s.ice!==null&&!ic?.isValid()))throw new Error("Missing terrain physics handles");
       for(const r of s.records){const body=next.getRigidBody(r.body),coll=next.getCollider(r.coll);if(!body?.isValid()||!coll?.isValid()||!specs[r.kind])throw new Error("Missing item physics handles");const spec=specs[r.kind];nextRecords.set(r.id,{...r,s:spec,body,coll,shapeScale:r.shapeScale??[1,1,1],shapeKey:r.shapeKey??"1,1,1",dryMass:r.dryMass??spec.mass,friction:r.friction??spec.friction,restitution:r.restitution??spec.restitution,impactEnergy:r.impactEnergy??0,impactImpulse:r.impactImpulse??0,impactBuildings:r.impactBuildings??[],contactCount:r.contactCount??0});}
       for(let i=0;i<buildingParts.length;i++)for(let j=0;j<buildingParts[i].length;j++){const h=buildingParts[i][j].handle;if(!next.getCollider(h)?.isValid()||(s.buildingHandles&&s.buildingHandles[i]?.[j]!==h))throw Error("Missing building physics handles");}
-      buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
+      const oldPier=next.getCollider(s.ySupport??-1);if(s.ySupport!==undefined&&!oldPier?.isValid())throw Error("Missing y support");buildingHandleIndex.delete(pierCollider.handle);buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;pierCollider=oldPier?.isValid()?oldPier:makePier();buildingHandleIndex.set(pierCollider.handle,2);if(!oldPier)buildingKeys[2]=null;duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
     }catch(err){if(world!==next)next.free();throw err;}
   }
   return Object.freeze({sync,step,stats,saveState,restoreState,dispose(){world.free();}});

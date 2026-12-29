@@ -1,4 +1,4 @@
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=succession-1";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=nutrient-1";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.

@@ -73,7 +73,7 @@ export function residentViews(people,plans){
 // Residents approach the existing curving dirt path from each doorway and
 // follow it to the island edge. The edge is a virtual off-island boundary,
 // not a bridge or a physically unsupported walk through empty space.
-export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor},count=10){
+export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor},count=20){
  function road(x,lane=0){let z=trailZ(x)+lane;for(let i=0;i<8&&pondFactor([x,z])<1.18;i++)z-=.035;return z;}
  function shore(dir,lane=0){let inside=0,outside=9;for(let k=0;k<40;k++){const m=(inside+outside)/2,x=m*dir;if(onIsland([x,road(x,lane)]))inside=m;else outside=m;}return (inside-.075)*dir;}
  const exits=[-1,1].map(dir=>{const x=shore(dir);return {x,z:road(x),dir};});
@@ -89,7 +89,7 @@ export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trai
   }
  }
  // Cohabitants use the same real door and path, with staggered shifts.
- const basis=plans.slice();for(let i=basis.length;i<count;i++){const q=basis[i%basis.length];plans.push({...q,id:i,height:q.height*(.94+.035*(i%3)),offset:q.offset+.036+.005*(i%3)});}
+ const basis=plans.slice();for(let i=basis.length;i<count;i++){const q=basis[i%basis.length];plans.push({...q,id:i,height:q.height*(.94+.035*(i%3)),offset:q.offset+(i<10?.036+.005*(i%3):.029*Math.floor(i/basis.length)+.004*(i%3))});}
  return {plans,exits};
 }
 export function migrateResidentRoutes(people,oldPlans,plans){

@@ -33,7 +33,8 @@ export function turfAppearance(c){
 }
 export function crownAppearance(b,season,vital,stress,needle){
  const wood=C((b?.stem??.34125)/.34125,.18,2.3),leaf=C((b?.leaf??.585)/.585,0,1.6),width=C(Math.sqrt(wood),.70,1.25),height=C(Math.cbrt(wood),.72,1.22);
- const phenology=needle?1-.12*season.winter: C(1-.97*season.winter-.12*season.autumn-.40*season.leafFall,.01,1);
+ // The simulated foliage mass already includes dormancy and shedding.
+ const phenology=1;
  const fill=C(leaf*phenology*(.50+.50*vital)*(1-.25*stress),0,1),leafSize=C(.68+.32*Math.sqrt(leaf),.68,1.08);
  return {width,height,fill,leafSize};
 }

@@ -1,0 +1,27 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {createIslandWorld,treeSpecs,yPier,bh,letters} from "../js/island-world.js";
+import {crownAppearance} from "../js/island-vegetation.js";
+const advance=(w,s)=>{for(let i=0;i<s*30;i++)w.advance(1/30);};
+const balance=v=>{assert(Math.abs(v.ecology.carbon.error)<1e-8);assert(Math.abs(v.ecology.nError)<1e-8);assert(Math.abs(v.ecology.waterError)<1e-8);};
+test("new reserves are spatially concentrated in vegetated soil, old v11 receives explicitly counted provisioning exactly once",()=>{
+ const w=createIslandWorld({seed:81}),v=w.snapshot(),cp=w.saveState(),q=v.ecology.nutrients;
+ assert(q.humusC>30&&q.humusN>2);assert(v.fieldCells.filter(c=>c.pondCell).every(c=>c.humusC===0));
+ const near=v.fieldCells.filter(c=>c.humusC>0&&treeSpecs.some(t=>Math.hypot(c.p[0]-t[0],c.p[1]-t[1])<1));
+ const remote=v.fieldCells.filter(c=>c.humusC>0&&treeSpecs.every(t=>Math.hypot(c.p[0]-t[0],c.p[1]-t[1])>3));
+ assert(near.reduce((a,c)=>a+c.humusC,0)/near.length>remote.reduce((a,c)=>a+c.humusC,0)/remote.length*1.3);
+ cp.version=11;cp.state.residents=cp.state.residents.slice(0,10);delete cp.state.litter;
+ for(const c of cp.field)for(const k of ["humusC","humusN","freshLeafC","freshLeafN","agedLeafC","agedLeafN"])delete c[k];
+ cp.carbon.initial-=q.humusC;cp.state.nInitial-=q.humusN;
+ const r=createIslandWorld({seed:81,checkpoint:cp}),rv=r.snapshot();assert.equal(rv.residents.length,20);assert.equal(rv.ecology.nutrients.humusC,q.humusC);assert(Math.abs(rv.ecology.carbon.input-q.humusC)<1e-8);assert(Math.abs(rv.ecology.nInput-q.humusN)<1e-8);balance(rv);
+ const again=createIslandWorld({seed:81,checkpoint:r.saveState()});assert.deepEqual(again.saveState(),r.saveState());balance(again.snapshot());console.log("Reserve supply",q.humusC,q.humusN);w.dispose();r.dispose();again.dispose();
+});
+test("seasonal actual foliage sheds into airborne particles, accumulates on soil, rots and regrows with conserved C/N",()=>{
+ const w=createIslandWorld({seed:82}),initial=w.snapshot().treeBiomass[1].leaf;let peak=0,maxGround=0;
+ w.configure({season:"autumn",weather:"cloudy",intensity:"moderate",time:"day"},{immediate:true});
+ for(let i=0;i<40;i++){advance(w,1);const v=w.snapshot(),n=v.ecology.nutrients;peak=Math.max(peak,v.fallingLeaves.length);maxGround=Math.max(maxGround,n.fresh+n.aged);balance(v);}
+ const autumn=w.snapshot();assert(peak>0&&maxGround>.03&&autumn.ecology.nutrients.fallen>.03);
+ w.configure({season:"winter",weather:"cloudy",intensity:"light",time:"day"},{immediate:true});advance(w,50);const winter=w.snapshot(),wl=winter.treeBiomass[1].leaf;balance(winter);assert(wl<initial*.18);
+ w.configure({season:"spring",weather:"cloudy",intensity:"light",time:"day"},{immediate:true});advance(w,110);const spring=w.snapshot();balance(spring);assert(spring.treeBiomass[1].leaf>wl*4&&spring.ecology.nutrients.decayed>.002);assert(crownAppearance(spring.treeBiomass[1],spring.renderPalette,spring.treeVital[1],0,false).fill>crownAppearance(winter.treeBiomass[1],winter.renderPalette,winter.treeVital[1],0,false).fill);
+ console.log({initial,peak,maxGround,winter:wl,spring:spring.treeBiomass[1].leaf,decayed:spring.ecology.nutrients.decayed});w.dispose();
+});
+test("the y pier spans the previously unsupported left arm down to its foundation",()=>{assert.equal(letters[2][3][0],"1");assert(Math.abs(yPier.y-yPier.h/2-.09)<1e-10);assert(Math.abs(yPier.y+yPier.h/2-(.09+3*bh))<1e-10);});

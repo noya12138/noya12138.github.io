@@ -42,7 +42,7 @@ test("actual v10 checkpoint seeds soil life from existing stores, preserves budg
  const w=createIslandWorld({seed:87}),cp=w.saveState(),base=w.snapshot().ecology;
  cp.version=10;cp.state.residentRouteVersion=2;cp.state.residents=cp.state.residents.slice(0,5);
  for(const c of cp.field){c.soilCarbon+=soilLifeC(c);c.nMass+=soilLifeN(c);for(const k of ["microbeC","microbeN","mossC","mossN","grassSeedC","grassSeedN"])delete c[k];}
- const r=createIslandWorld({seed:cp.seed,checkpoint:cp}),v=r.snapshot();assert.equal(v.residents.length,10);assert(v.ecology.soilLife.microbeC>0);assert(Math.abs(v.ecology.carbon.total-base.carbon.total)<1e-9&&Math.abs(v.ecology.nTotal-base.nTotal)<1e-9);assert(Math.abs(v.ecology.carbon.error)<1e-9&&Math.abs(v.ecology.nError)<1e-9);
+ const r=createIslandWorld({seed:cp.seed,checkpoint:cp}),v=r.snapshot();assert.equal(v.residents.length,20);assert(v.ecology.soilLife.microbeC>0);assert(Math.abs(v.ecology.carbon.total-base.carbon.total)<1e-9&&Math.abs(v.ecology.nTotal-base.nTotal)<1e-9);assert(Math.abs(v.ecology.carbon.error)<1e-9&&Math.abs(v.ecology.nError)<1e-9);
  for(let i=0;i<600;i++)r.advance(1/30);const final=r.snapshot().ecology;assert(Math.abs(final.carbon.error)<1e-8&&Math.abs(final.nError)<1e-8&&Math.abs(final.waterError)<1e-8);
  const copy=createIslandWorld({seed:cp.seed,checkpoint:r.saveState()});assert.deepEqual(copy.saveState(),r.saveState());w.dispose();r.dispose();copy.dispose();
 });

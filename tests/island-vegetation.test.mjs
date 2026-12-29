@@ -13,14 +13,14 @@ test("turf fixes carbon, consumes nitrogen and returns litter; roots survive col
 });
 test("live world conserves water, N and C including grass and migrates old grass-less checkpoint",()=>{
  const w=createIslandWorld({seed:109});w.configure({season:"spring",weather:"clear",time:"day"},{immediate:true});const first=w.snapshot(),before=first.ecology.grassCarbon;for(let i=0;i<900;i++)w.advance(1/30);const end=w.snapshot();assert(end.ecology.grassCarbon!==before);assert(end.treeBiomass.length===2);assert(Math.abs(end.ecology.waterError)<1e-8&&Math.abs(end.ecology.nError)<1e-8&&Math.abs(end.ecology.carbon.error)<1e-8);
- const cp=w.saveState();assert.equal(cp.version,11);const r=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.deepEqual(r.saveState(),cp);
+ const cp=w.saveState();assert.equal(cp.version,12);const r=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.deepEqual(r.saveState(),cp);
  // A true v6-style state has grass carbon and N in the pre-existing soil pools.
  cp.version=6;for(const c of cp.field){c.soilCarbon+=c.grassShoot+c.grassRoot;c.nMass+=c.grassN;delete c.grassShoot;delete c.grassRoot;delete c.grassN;delete c.grassHabitat;}
  const migrated=createIslandWorld({seed:cp.seed,checkpoint:cp});const m=migrated.snapshot();assert(m.ecology.grassCarbon>0);assert(Math.abs(m.ecology.nError)<1e-8&&Math.abs(m.ecology.carbon.error)<1e-8);console.log({before,after:end.ecology.grassCarbon,migrated:m.ecology.grassCarbon,nError:m.ecology.nError,cError:m.ecology.carbon.error});w.dispose();r.dispose();migrated.dispose();
 });
 test("woody growth changes crown dimensions and leaf count, scaled branch joint remains attached",()=>{
  const s={winter:0,autumn:0,leafFall:0},small=crownAppearance({leaf:.25,stem:.20},s,1,0,false),large=crownAppearance({leaf:.75,stem:.50},s,1,0,false);assert(large.width>small.width&&large.height>small.height&&large.fill>small.fill);
- const frozen=crownAppearance({leaf:.75,stem:.50},{winter:1,autumn:0,leafFall:0},1,0,false);assert(frozen.fill<large.fill*.05);
+ const frozen=crownAppearance({leaf:.012,stem:.50},{winter:1,autumn:0,leafFall:0},1,0,false);assert(frozen.fill<large.fill*.05);
  const p=[.018,.65,-.027],scale=[large.width,large.height,large.width],{q,offset}=canopyHinge(p,.05,-.06,scale);const a=rotatePoint(p.map((x,i)=>x*scale[i]),q).map((x,i)=>x+offset[i]);assert(Math.hypot(...a.map((x,i)=>x-p[i]))<1e-12);
 });
 test("calm trunk remains almost fixed, strong wind bends gradually by species, gust is bounded",()=>{
