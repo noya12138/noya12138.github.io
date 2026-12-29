@@ -1,1 +1,15 @@
 # noya12138.github.io
+
+A self-contained 2D homepage and accelerated miniature 3D ecological sandbox.
+
+- **Atmosphere:** evolving regional fronts and a coarse spatial pressure, wind-vector, temperature, humidity and cloud field. Seasonal limits are preserved; local interventions overlap and decay.
+- **Hydrology and terrain:** conservative water, dissolved nitrogen and sediment accounting; hydraulic-head runoff, infiltration, phase change, roof interception/drainage and erosion/deposition. The committed terrain height field is shared by the rendered surface and Rapier collider.
+- **Life:** aquatic nitrogen pools and water-quality response (oxygen, pH, turbidity, temperature); varied plant species, distributed roots, root oxygen, fruit and seed cycles; animal needs, core-temperature approximation, environmental memory, terrain-aware route costs and autonomous choices.
+- **Materials:** wet organic objects exchange water with the water ledger and change physical mass; mineral wear releases sediment; building wall/interior thermal exchange, roof stores, drainage, freeze/thaw and ageing affect local conditions.
+- **Persistence:** local versioned checksummed checkpoints, backup recovery and competing-tab protection. Existing v1 checkpoints are migrated to v2; older clients cannot overwrite a newer format.
+
+The models are deliberately reduced-order and accelerated, not calibrated CFD, laboratory water chemistry, structural engineering, or biological forecasts. Water, nitrogen and sediment accounting and deterministic replay are regression-tested. Aquatic life uses population biomass, with visible fish representing that population. No user command directly controls the 3D duck.
+
+Run tests with Node.js: `node --test tests/*.test.mjs`.
+
+All rendering and physics dependencies are vendored. Open through a local HTTP server or GitHub Pages; no backend or CDN is required.

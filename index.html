@@ -394,6 +394,8 @@
           <h2 id="ecosystem-title">Island conditions</h2>
           <span id="local-metrics" class="world-reading">Local soil · light · shelter</span>
           <span id="eco-metrics" class="world-reading">Pond · humidity · plants</span>
+          <span id="water-quality" class="world-reading">Water chemistry · aquatic life</span>
+          <span id="terrain-metrics" class="world-reading">Sediment · roof runoff</span>
           <div class="world-meters"><div class="world-meter"><label for="pond-fill-meter">Pond level<span id="pond-fill-value">76%</span></label><meter id="pond-fill-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="air-humidity-meter">Air humidity<span id="air-humidity-value">56%</span></label><meter id="air-humidity-meter" min="0" max="100" value="56">56%</meter></div></div>
           <p class="world-card-note">Readings follow the inspected location or the duck.</p>
         </section></div>
@@ -401,7 +403,7 @@
           <h2 id="weather-title">Atmosphere</h2><div class="station-weather"><div><div id="station-temp" class="station-weather-number">13°</div>
           <div class="climate-state" id="climate-state">Spring · Clear</div>
           <div class="climate-detail" id="climate-detail">Sunshine · light breeze</div>
-          </div><svg id="station-weather-symbol" class="station-weather-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><div class="station-weather-meta"><div><span>Local time</span><strong id="station-clock">08:00</strong></div><div><span>Cloud cover</span><strong id="station-cloud">—</strong></div><div><span>Wind</span><strong id="station-wind">—</strong></div></div></div><div class="status" id="climate-metrics">08:00 · 13°C · simulated</div>
+          </div><svg id="station-weather-symbol" class="station-weather-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><div class="station-weather-meta"><div><span>Local time</span><strong id="station-clock">08:00</strong></div><div><span>Cloud cover</span><strong id="station-cloud">—</strong></div><div><span>Wind</span><strong id="station-wind">—</strong></div><div><span>Pressure</span><strong id="station-pressure">—</strong></div><div><span>Humidity</span><strong id="station-humidity">—</strong></div></div></div><div class="status" id="climate-metrics">08:00 · 13°C · simulated</div>
           <div class="climate-options">
       <label>Season<select id="season-select" aria-label="Island season"><option value="auto">Auto</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
       <label>Weather<select id="weather-select" aria-label="Island weather"><option value="auto">Auto</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="fog">Fog</option><option value="wind">Wind</option><option value="storm">Storm</option></select></label>
@@ -594,7 +596,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./island-renderer.js?v=2d-interaction-20261229-1"></script>
+  <script type="module" src="./island-renderer.js?v=ecosystem-v2-20261229"></script>
 
 </body>
 </html>
