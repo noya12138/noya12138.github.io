@@ -1,3 +1,5 @@
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=environment-1";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=environment-1";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
 // not a calibrated weather/soil model. External reservoirs are explicit.
@@ -21,9 +23,11 @@ export function createLandHeat(cells){
     for(let i=0;i<land.length;i++){
       const c=land[i],t=c.surfaceTemp,d=c.soilTemp;
       const q=Kdeep*(.8+.6*c.moisture)*(t-d)*dt;ds[i]-=q;dd[i]+=q;
-      const air=(c.airTemp-t)*(57000+54000*c.wind)*dt;
-      const solar=dt*165000*c.sun*(1-.70*c.snow);
-      const longwave=-dt*(11000+22000*(1-c.sun))*(1-.55*c.airCloud);
+      const physical=Number.isFinite(c.shortwaveWm2)&&Number.isFinite(c.longwaveWm2),speed=Math.hypot(c.windX||0,c.windZ||0)*VELOCITY_TO_MS;
+      const air=physical?dt*ENV.referenceThermalFlux*sensibleFlux(c.airTemp,t,speed):(c.airTemp-t)*(57000+54000*c.wind)*dt;
+      const solar=physical?dt*ENV.referenceThermalFlux*c.shortwaveWm2:dt*165000*c.sun*(1-.70*c.snow);
+      const longwave=physical?dt*ENV.referenceThermalFlux*c.longwaveWm2:-dt*(11000+22000*(1-c.sun))*(1-.55*c.airCloud);
+      if(physical)c.airSensiblePending=(c.airSensiblePending||0)-air;
       const building=dt*57000*(c.buildingHeat||0);
       const intervention=dt*80000*(c.thermal||0);
       const latent=c.latentPending||0;c.latentPending=0;
@@ -49,16 +53,14 @@ export function createLandHeat(cells){
 // Donor-limited simultaneous fluxes from hydraulic head. No grid traversal
 // order decides where newly received water flows within one substep.
 export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance}){
-  const result=[];
-  for(const c of cells){
-    const volume=c.surfaceV;if(volume<1e-12)continue;
-    if(c.pondCell){result.push({src:c,targets:[{dst:c,q:volume}],total:volume});continue;}
-    const head=c.height+volume/area,depth=volume/area;
-    const routes=c.neighbors.map(n=>({dst:n,slope:head-(n.pondCell?Math.max(n.height,pondLevel):n.height+n.surfaceV/area)})).filter(e=>e.slope>.005);
-    const targets=routes.map(({dst,slope})=>({dst,q:dt*area*slope*(.024+.04*clamp(depth/.05,0,1))}));
-    if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&volume>.001)targets.push({dst:null,q:dt*area*(.0015+.10*depth)});
-    const sum=targets.reduce((s,e)=>s+e.q,0),scale=sum>volume?volume/sum:1;
-    if(sum>0){for(const e of targets)e.q*=scale;result.push({src:c,targets,total:sum*scale});}
-  }
-  return result;
+  const result=[],L=WORLD.lengthMeters,spacing=WORLD.fieldSpacing,width=spacing*L,seconds=dt*ENV.hydraulicSecondsPerActiveSecond;
+  for(const c of cells){const volume=c.surfaceV;if(volume<1e-12)continue;if(c.pondCell){result.push({src:c,targets:[{dst:c,q:volume,velocity:0,shearPa:0}],total:volume});continue;}
+    const head=c.height+volume/area,depth=volume/area,rough=soilRoughness(c),targets=[];
+    function route(dst,difference,face){if(difference<=1e-7)return;const slope=difference/spacing,n=dst&&!dst.pondCell?.5*(rough+soilRoughness(dst)):rough;const flow=manningFlow({depthM:depth*L,slope,widthM:width*face,roughness:n});const q=flow.discharge*seconds/WORLD.volumeM3,headLimit=area*difference*(dst&&!dst.pondCell?.45:.85);if(q>1e-12)targets.push({dst,q,headLimit,velocity:flow.velocity,shearPa:flow.shearPa});}
+    for(const n of c.neighbors)route(n,head-(n.pondCell?Math.max(n.height,pondLevel):n.height+n.surfaceV/area),1);
+    if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&volume>.00001)route(null,depth+.020,Math.max(1,4-c.neighbors.length));
+    // Integrate dV/dt = -K*V^(5/3) over the flux interval while holding hydraulic gradients fixed.
+    // The analytic donor limiter avoids one-step emptying at high Courant number; head caps prevent overshoot.
+    const demand=targets.reduce((s,e)=>s+e.q,0);if(demand>0){const ratio=demand/volume,drained=-Math.expm1(-1.5*Math.log1p(2*ratio/3)),scale=drained/ratio;for(const e of targets){e.q=Math.min(e.q*scale,e.headLimit);delete e.headLimit;}const total=targets.reduce((s,e)=>s+e.q,0);if(total>1e-12)result.push({src:c,targets,total});}
+  }return result;
 }

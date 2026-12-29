@@ -18,3 +18,10 @@ The models are deliberately reduced-order and accelerated, not calibrated CFD, l
 Run tests with Node.js: `node --test tests/*.test.mjs`.
 
 Site JavaScript modules live in `js/`, tests in `tests/`, and third-party rendering and physics dependencies in `vendor/`. Open through a local HTTP server or GitHub Pages; no backend or CDN is required.
+
+### Stage 3 — physically constrained environment (checkpoint v17)
+- NOAA solar geometry at a fictitious 42°N location controls lighting and actual surface radiation. Atmospheric attenuation, terrain incidence, albedo and Stefan–Boltzmann longwave exchange drive land and pond heat.
+- Separate air heat control volume with regional forcing and ventilation recorded; condensation and evaporation transfer latent heat. Air/land and air/pond sensible exchange are paired. Pond phase change is energy-limited, with radiation, sensible, phase and unresolved bed/ice terms recorded.
+- Surface runoff uses Manning velocity and discharge, vegetation-dependent roughness, hydraulic head and critical shear stress. Green–Ampt-inspired infiltration responds to wetting front, saturation, roots and frozen soil; groundwater uses Darcy flux. Hydraulic transport uses an effective 16× subclock, not full calendar acceleration. The fixed-gradient Manning donor update integrates the nonlinear V^(5/3) discharge analytically, preventing single-step draining while preserving head caps.
+- Four new conservation accounts include atmospheric heat, air/land pairing, air/pond pairing and pond surface energy. Legacy saves retain inventories and establish new energy baselines. Reduced-order coefficients and inventories are reference-equivalent, not a calibrated watershed or CFD weather forecast.
+- References: [NOAA solar equations](https://www.gml.noaa.gov/grad/solcalc/solareqns.PDF), [FAO 56 evapotranspiration](https://www.fao.org/4/x0490e/x0490e07.htm), [USGS Manning roughness](https://www.usgs.gov/centers/sawsc/science/mannings-roughness-coefficients-south-carolina-streams).

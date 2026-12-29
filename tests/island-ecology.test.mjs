@@ -15,7 +15,7 @@ test("rain, dry weather, snow, thaw, germination, reproduction and recycling obe
   if(sec===0)w.configure({season:"spring",weather:"clear",time:"day",intensity:"moderate"});
   if(sec===25){observed.push(sample());w.configure({weather:"rain",intensity:"strong"});w.intervene("nutrient",[-2,2],1);w.intervene("seed",[-2,2],1);}
   if(sec===65){observed.push(sample());w.configure({season:"summer",weather:"clear",time:"day"});}
-  if(sec===110){observed.push(sample());w.configure({season:"winter",weather:"snow",intensity:"strong"});}
+  if(sec===110){observed.push(sample());w.configure({season:"winter",weather:"snow",intensity:"strong",time:"night"});}
   if(sec===150){observed.push(sample());w.configure({season:"spring",weather:"clear",time:"day"});}
   for(let i=0;i<30;i++)w.advance(1/30);const s=w.snapshot(),e=s.ecology;maxW=Math.max(maxW,Math.abs(e.waterError));maxN=Math.max(maxN,Math.abs(e.nError));
   assert.ok(s.fieldCells.every(c=>["soilV","surfaceV","snowV","iceV","nMass"].every(k=>Number.isFinite(c[k])&&c[k]>=-1e-10)));
@@ -23,10 +23,15 @@ test("rain, dry weather, snow, thaw, germination, reproduction and recycling obe
  const end=sample(),[dry,rain,summer,winter]=observed;
  assert.ok(rain.pondFill>dry.pondFill+.12&&rain.soil>dry.soil&&rain.runoff>0);
  assert.ok(summer.pondFill<rain.pondFill&&summer.evaporation>rain.evaporation);
- assert.ok(winter.iceCover>.40&&winter.snow>summer.snow);
+ // Cooling begins with warm water; a frozen fraction after 1.3 accelerated days is energy-limited, not an arbitrary 40%.
+ assert.ok(winter.pondIce>summer.pondIce&&winter.snow>summer.snow);
+ assert.ok(winter.pondEnergy.phase<summer.pondEnergy.phase&&winter.waterQuality.surfaceTemp<summer.waterQuality.surfaceTemp);
+ assert.ok(Math.abs(winter.pondEnergy.error)<.02&&Math.abs(end.pondEnergy.error)<.02);
  assert.ok(end.iceCover<winter.iceCover&&end.snow<winter.snow);
+ assert.ok(end.pondEnergy.phase>winter.pondEnergy.phase);
  assert.ok(end.births>0&&end.germinations>0&&end.decomposed>0&&end.drinks>0);
  assert.ok(maxW<1e-8&&maxN<1e-8);
+ console.log("Pond thermal phase:",{winterIce:winter.iceCover,thawIce:end.iceCover,freezeEnergy:winter.pondEnergy.phase-summer.pondEnergy.phase,meltEnergy:end.pondEnergy.phase-winter.pondEnergy.phase});
  console.log("Water / nutrient error:",maxW,maxN,"Births / germinated / decomposed:",end.births,end.germinations,end.decomposed);
 });
 test("full Rapier + terrain + ecosystem conserves matter through falling objects and seasonal ice",async()=>{

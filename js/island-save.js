@@ -14,7 +14,7 @@ export function decodeCheckpoint(raw){
   const e=JSON.parse(raw);
   if(e?.format!==1||!Number.isFinite(e.savedAt)||typeof e.payload!=="string"||hash(e.payload)!==e.checksum)throw new Error("Damaged or incompatible checkpoint");
   const checkpoint=JSON.parse(e.payload);
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(checkpoint?.version)||!Number.isInteger(checkpoint.seed)||checkpoint.seed<0||checkpoint.seed>0xffffffff||!checkpoint.physics)throw new Error("Unsupported checkpoint");
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].includes(checkpoint?.version)||!Number.isInteger(checkpoint.seed)||checkpoint.seed<0||checkpoint.seed>0xffffffff||!checkpoint.physics)throw new Error("Unsupported checkpoint");
   return {checkpoint,savedAt:e.savedAt};
 }
 export function createIslandSave(storage){
@@ -24,7 +24,7 @@ export function createIslandSave(storage){
     if(!storage)throw new Error("Storage unavailable");
     initial=storage.getItem(SAVE_KEY);backup=storage.getItem(BACKUP_KEY);
     // An older open page must not overwrite a newer-format checkpoint.
-    for(const raw of [initial,backup])if(raw!==null){try{const e=JSON.parse(raw);if(e.format>1||(typeof e.payload==="string"&&hash(e.payload)===e.checksum&&JSON.parse(e.payload).version>16))blocked=true;}catch{}}
+    for(const raw of [initial,backup])if(raw!==null){try{const e=JSON.parse(raw);if(e.format>1||(typeof e.payload==="string"&&hash(e.payload)===e.checksum&&JSON.parse(e.payload).version>17))blocked=true;}catch{}}
     for(const [raw,isBackup] of [[initial,false],[backup,true]])if(raw!==null){try{options.push({...decodeCheckpoint(raw),raw,isBackup});}catch{}}
   }catch{blocked=true;}
   // A damaged/future save is retained, never silently replaced by a new world.

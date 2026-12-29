@@ -18,7 +18,7 @@ export function shedLeaf(s,index,c,n){s.pending[index].c+=c;s.pending[index].n+=
 export function advanceLitter(s,dt,{trees,random,localEnv,height,onIsland,pondFactor,roofAt,hydro,carbon}){
  for(let i=0;i<trees.length;i++){
   const p=s.pending[i];if(p.c<.00055||s.air.length>=100)continue;
-  const [x,z,size]=trees[i],a=random()*Math.PI*2,r=Math.sqrt(random())*size*.38,q=Math.min(p.c,.0020),n=p.n*q/p.c;
+  const [x,z,size]=trees[i],a=random()*Math.PI*2,r=Math.sqrt(random())*size*.38,q=Math.min(p.c,.0020),n=p.n*(q/p.c); // divide first: an exhausted donor transfers its nitrogen exactly
   p.c-=q;p.n-=n;s.air.push({id:s.next++,tree:i,c:q,n,x:x+Math.cos(a)*r,z:z+Math.sin(a)*r,y:height([x,z])+size*(.65+random()*.78),age:0,phase:random()*6.28,vx:0,vz:0});
  }
  for(let i=s.air.length-1;i>=0;i--){

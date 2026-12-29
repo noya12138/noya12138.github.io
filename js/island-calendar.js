@@ -1,4 +1,5 @@
-import {WORLD} from "./island-core.js?v=foundation-1";
+import {solarPosition} from "./island-environment.js?v=environment-1";
+import {WORLD} from "./island-core.js?v=environment-1";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.
 export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=Date.UTC(2026,3,15),INITIAL_PHASE=.34;
@@ -26,7 +27,7 @@ function between(c,monthValues){
  const a=prev?Date.UTC(c.year,c.month-2,15):center,b=prev?center:Date.UTC(c.year,c.month,15),i=prev?(c.month+10)%12:c.month-1,j=(i+1)%12;
  return mix(monthValues[i],monthValues[j],smooth((current-a)/(b-a)));
 }
-export function climateProfile(c){return {temp:between(c,temp),dayLength:between(c,length),wetness:between(c,wet)};}
+export function climateProfile(c){return {temp:between(c,temp),dayLength:solarPosition(c).dayLength,wetness:between(c,wet)};}
 export function seasonalBlend(c){
  const t=Date.UTC(c.year,c.month-1,c.day)+c.phase*DAY_MS,centers=[];
  for(let y=c.year-1;y<=c.year+1;y++)for(const s of SEASONS){const [m,d]=mid[s];centers.push({name:s,t:Date.UTC(y,m,d)});}centers.sort((a,b)=>a.t-b.t);

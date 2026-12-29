@@ -45,9 +45,12 @@ test("coupled ecology + Rapier remains deterministic at 30/60/144 FPS",async()=>
         assert.equal(ids.length,new Set(ids).size);
         assert.ok(v.worldItems.every(o=>!o.physics||[o.physics.y,...o.physics.quaternion,...o.physics.velocity].every(Number.isFinite)));
       }
-      const s=w.snapshot();assert.equal(s.physics.steps,4800);assert.equal(s.stepCount,2400);assert.ok(s.physics.iceEnabled);
+      const s=w.snapshot();assert.equal(s.physics.steps,4800);assert.equal(s.stepCount,2400);assert.equal(s.physics.iceEnabled,s.ecology.iceCover>.58&&s.ecology.pondExtent>.05);assert.ok(s.core.audit.ok);
       return s;
     }finally{w.dispose();}
   }
   const base=await run(30);assert.deepEqual(await run(60),base);assert.deepEqual(await run(144),base);
 });
+
+// Ice contact is tested directly, independent of the seasonal cooling rate.
+test("a load-bearing ice sheet enables contact and thaw removes it",async()=>{const phy=await createIslandPhysics(),env=still(),items=[obj(1,"stone",[2.05,3.25],1.0)];try{env.iceCover=.85;env.pondLevel=.04;env.pondExtent=1;let q;for(let i=0;i<180;i++)q=phy.step(items,env);assert.equal(phy.stats().iceEnabled,true);assert.ok(q.poses.get(1).y>.04);env.iceCover=0;for(let i=0;i<240;i++)q=phy.step(items,env);assert.equal(phy.stats().iceEnabled,false);assert.ok(q.poses.get(1).y<-.15);}finally{phy.dispose();}});

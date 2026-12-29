@@ -1,4 +1,4 @@
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=foundation-1";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=environment-1";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;

@@ -1,5 +1,6 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {createIslandWorld,treeSpecs,yTransferBeams,bw,bh,letters} from "../js/island-world.js";
+import {advanceLitter,newLitter,validLitter,litterAir} from "../js/island-litter.js";
 import {crownAppearance} from "../js/island-vegetation.js";
 const advance=(w,s)=>{for(let i=0;i<s*30;i++)w.advance(1/30);};
 const balance=v=>{assert(Math.abs(v.ecology.carbon.error)<1e-8);assert(Math.abs(v.ecology.nError)<1e-8);assert(Math.abs(v.ecology.waterError)<1e-8);};
@@ -25,3 +26,10 @@ test("seasonal actual foliage sheds into airborne particles, accumulates on soil
  console.log({initial,peak,maxGround,winter:wl,spring:spring.treeBiomass[1].leaf,decayed:spring.ecology.nutrients.decayed});w.dispose();
 });
 test("two transfer girders support the elevated y arm from the existing core without filling the open lower silhouette",()=>{assert.equal(letters[2][3][0],"1");assert.equal(letters[2][5][4],"1");assert.equal(yTransferBeams.length,2);for(const b of yTransferBeams){assert(Math.abs(b.y+b.h/2-(.09+3*bh))<1e-10);assert(b.y-b.h/2>.09+2*bh);assert(b.w>4*bw);assert(b.d<.3);}assert(yTransferBeams[0].z<yTransferBeams[1].z);});
+
+test("fully shed leaf transfers all nitrogen exactly without negative roundoff in checkpoints",()=>{
+ const trees=[[0,0,1]],s=newLitter(trees),c=.000638,n=.0000116796;
+ assert(n*c/c>n,"fixture exposes multiply-before-divide rounding");
+ s.pending[0]={c,n};advanceLitter(s,0,{trees,random:()=>.5,localEnv:()=>({windX:0,windZ:0}),height:()=>0,onIsland:()=>true,pondFactor:()=>2});
+ assert.deepEqual(s.pending[0],{c:0,n:0});assert.equal(litterAir(s,"c"),c);assert.equal(litterAir(s,"n"),n);assert(validLitter(s,1));
+});

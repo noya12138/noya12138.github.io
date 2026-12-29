@@ -1,18 +1,18 @@
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=foundation-1";
-import {surfaceWaterSample} from "./island-surface-water.js?v=foundation-1";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=environment-1";
+import {surfaceWaterSample} from "./island-surface-water.js?v=environment-1";
 import {createPeople} from "./island-people-render.js?v=nutrient-1";
 import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=nutrient-1";
 import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=foundation-1";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=environment-1";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=foundation-1";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=environment-1";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=foundation-1";
+import {DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=environment-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -392,7 +392,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};atmosphereView={at,w,night};
     const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",v.twilight*.32),"#142031",night*.97);if(scene.background?.isColor)scene.background.set(bg);else scene.background=new THREE.Color(bg);scene.fog.color.copy(scene.background);scene.fog.density=.002+w.fog*.018;
     const sunrise=.5-v.dayLengthNow/2,progress=clamp((v.solarPhase-sunrise)/v.dayLengthNow,0,1);
-    sun.position.set(-Math.cos(progress*Math.PI)*15,5+Math.sin(progress*Math.PI)*17,11);sun.intensity=(.10+day*2.3)*(1-w.cloud*.67);sun.color.set(mixHex("#fff2cb","#ffba7d",v.twilight*.63));hemi.intensity=.28+day*1.12+w.cloud*.19;hemi.color.set(mixHex("#edf6e6","#91afe0",night));moon.intensity=night*.30;renderer.toneMappingExposure=.95+day*.20;
+    const sv=v.solar?.vector||[-Math.cos(progress*Math.PI),Math.sin(progress*Math.PI),.4];sun.position.set(sv[0]*28,Math.max(.4,sv[1]*28),sv[2]*28);sun.intensity=(.04+day*2.3)*(1-w.cloud*.67)*Math.max(.12,Math.sqrt(Math.max(0,sv[1])));sun.color.set(mixHex("#fff2cb","#ffba7d",v.twilight*.63));hemi.intensity=.28+day*1.12+w.cloud*.19;hemi.color.set(mixHex("#edf6e6","#91afe0",night));moon.intensity=night*.30;renderer.toneMappingExposure=.95+day*.20;
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);updateLitterGround(v);lastGrass=t;}
     turfSide.color.set(p.rim);

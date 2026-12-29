@@ -1,4 +1,5 @@
-import {WORLD,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=foundation-1";
+import {vaporCapacityRatio} from "./island-environment.js?v=environment-1";
+import {WORLD,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=environment-1";
 // Reduced-order atmospheric circulation and cloud microphysics. The calendar
 // drives boundary conditions; no weather preset deposits water directly.
 // All cloud water is liquid-equivalent m³; coefficients and height are scaled.
@@ -22,17 +23,17 @@ export function createCloudCycle(cells,airCap){
    const convergence=C(-div/Math.max(1,n)*.40,-.3,.5),front=.5+.5*Math.sin(c.p[0]*.47+c.p[1]*.33-time*.24),buoyancy=C((c.temp-warm+2)*.12)*daylight;
    const lift=C(.08+.48*low+.74*wet+.24*cloudiness+.30*convergence+.14*terrainLift+.22*buoyancy+.18*front*wet+.9*localRain-.14*(1-low)*(1-wet),0,1.6);
    c.cloudLift=lerp(c.cloudLift,lift,dt*1.1);
-   const cloudT=warm-5-10*c.cloudLift;
+   const cloudT=warm-.0098*Math.min(c.cloudBaseM,3500)-.006*Math.max(0,c.cloudTopM-c.cloudBaseM)*.5;
    c.cloudTemp=lerp(c.cloudTemp,cloudT,dt*1.4);
-   const cap=base*C(Math.exp(.025*(warm-13))*(.77-.54*C(c.cloudLift)),.22,1.6);
+   const cap=base*C(vaporCapacityRatio(warm)*(.77-.54*C(c.cloudLift)),.22,1.6);
    // God-role rain imports moisture rather than depositing water.
    const extra=dt*base*.22*localRain;
    c.airWater+=extra;vaporDelta+=extra;input+=extra;ledger.imported+=extra;
    const excess=c.airWater-cap,rate=C(.22+.9*c.cloudLift);
    const capacity=base*(.32+.22*C(c.cloudLift)),q=Math.min(c.airWater,Math.max(0,capacity-c.cloudWater),Math.max(0,excess)*Math.min(1,dt*rate));
-   c.airWater-=q;c.cloudWater+=q;vaporDelta-=q;ledger.condensed+=q;
+   c.airWater-=q;c.cloudWater+=q;vaporDelta-=q;ledger.condensed+=q;c.airPhaseHeat=(c.airPhaseHeat||0)+q*2.45e9;
    const dry=Math.max(0,cap-c.airWater),evap=Math.min(c.cloudWater,dry*dt*(.24+.56*(1-C(c.cloudLift)))+Math.max(0,c.cloudWater-capacity)*Math.min(1,dt*.8));
-   c.cloudWater-=evap;c.airWater+=evap;vaporDelta+=evap;ledger.evaporated+=evap;
+   c.cloudWater-=evap;c.airWater+=evap;vaporDelta+=evap;ledger.evaporated+=evap;c.airPhaseHeat=(c.airPhaseHeat||0)-evap*2.45e9;
    c.cloudHumidity=C(c.airWater/Math.max(1e-10,cap));
    const height=cloudGeometry(warm,c.airHumidity,c.cloudLift,weather.storm||0);
    c.dewPointC=height.dewPointC;c.cloudBaseM=lerp(c.cloudBaseM,height.baseM,dt*.9);c.cloudTopM=lerp(c.cloudTopM,height.topM,dt*.9);
@@ -58,7 +59,7 @@ export function createCloudCycle(cells,airCap){
    const maxRate=RAIN*(1-snowFraction)+SNOW*snowFraction;
    const fall=Math.min(c.cloudWater,dt*maxRate,dt*c.cloudWater*fallRate);
    const virga=Math.min(fall,fall*.22*C((.60-c.airHumidity)/.60));
-   c.cloudWater-=fall;c.airWater+=virga;vaporDelta+=virga;ledger.evaporated+=virga;
+   c.cloudWater-=fall;c.airWater+=virga;vaporDelta+=virga;ledger.evaporated+=virga;c.airPhaseHeat=(c.airPhaseHeat||0)-virga*2.45e9;
    const rain=(fall-virga)*(1-snowFraction),snow=(fall-virga)*snowFraction;
    ledger.rain+=rain;ledger.snow+=snow;
    c.cloudRain=C(rain/(dt*RAIN));c.cloudSnow=C(snow/(dt*SNOW));
