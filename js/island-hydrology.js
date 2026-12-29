@@ -1,8 +1,9 @@
+import {WALL_CAP} from "./island-materials.js?v=precision-4";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-3";
-import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-3";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-3";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-4";
+import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-4";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-4";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=.36,soilCap=area*.15,surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;
@@ -14,7 +15,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
   const pondCells=cells.filter(c=>c.pondCell),pondAir=pondCells[0]||cells[0];
   const pondAdd=(q,temp=0,o=8)=>{if(q>0){column.add(q,temp,o);pondLiquid+=q;}};
   const pondRemove=q=>{if(q>0){column.remove(q);pondLiquid=Math.max(0,pondLiquid-q);}};
-  const waterTotal=()=>vapor+pondLiquid+pondIce+duckWater+itemWater()+buildings.reduce((sum,b)=>sum+b.roofWater+b.roofSnow,0)+cells.reduce((sum,c)=>sum+c.soilV+c.surfaceV+c.snowV+c.iceV+c.groundV,0);
+  const waterTotal=()=>vapor+pondLiquid+pondIce+duckWater+itemWater()+buildings.reduce((sum,b)=>sum+b.roofWater+b.roofSnow+b.wallWater,0)+cells.reduce((sum,c)=>sum+c.soilV+c.surfaceV+c.snowV+c.iceV+c.groundV,0);
   const initial=waterTotal();
   const nTotal=()=>pondN+aquaticN(aquatic)+cells.reduce((sum,c)=>sum+c.nMass+c.groundN,0);
   const initialN=nTotal();
@@ -60,7 +61,21 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     }
     // Roof reservoirs intercept precipitation exactly once. Melt, runoff and
     // evaporation return to the same water ledger, instead of duplicating rain.
-    for(let i=0;i<buildings.length;i++){const b=buildings[i],melt=Math.min(b.roofSnow,dt*(Math.max(0,b.wallTemp)*.00036+daylight*.0006));b.roofSnow-=melt;b.roofWater+=melt;const q=Math.min(b.roofWater,dt*(.018*b.roofWater+Math.max(0,b.roofWater-.006)*1.8));b.roofWater-=q;b.roofFlow=q/Math.max(dt,1e-9);const outlet=roofDrain(i);if(outlet){if(outlet.pondCell)pondAdd(q,b.wallTemp);else outlet.surfaceV+=q;}else exportWater(q);const e=Math.min(b.roofWater,dt*(.00012+Math.max(0,b.wallTemp)*.000015+daylight*.00026)*(1-humidity*.50));b.roofWater-=e;evap(e,outlet||pondAir);}
+    for(let i=0;i<buildings.length;i++){
+      const b=buildings[i],outlet=roofDrain(i),melt=Math.min(b.roofSnow,dt*(Math.max(0,b.wallTemp)*.00036+daylight*.0006));b.roofSnow-=melt;b.roofWater+=melt;
+      const q=Math.min(b.roofWater,dt*(.018*b.roofWater+Math.max(0,b.roofWater-.006)*1.8));b.roofWater-=q;
+      const soak=Math.min(q*(.10+.12*b.structure.crack),Math.max(0,WALL_CAP-b.wallWater));b.wallWater+=soak;
+      const capillary=outlet&&!outlet.pondCell?Math.min(outlet.soilV,Math.max(0,WALL_CAP-b.wallWater),dt*.00019*Math.max(0,(outlet.soilV/soilCap)-.48)*(1+b.structure.crack)):0;
+      if(capillary>0){outlet.soilV-=capillary;b.wallWater+=capillary;}
+      // Ice is a subset of pore water. Latent heat limits phase change before
+      // the wall temperature can cross freezing, and only liquid drains.
+      const heatCapacity=1.8e6,freeze=Math.min(Math.max(0,b.wallWater-b.wallIce),dt*b.wallWater*.10*Math.max(0,-b.wallTemp),Math.max(0,-b.wallTemp)*heatCapacity/FUSION),thaw=Math.min(b.wallIce,dt*b.wallWater*.14*Math.max(0,b.wallTemp),Math.max(0,b.wallTemp)*heatCapacity/FUSION);
+      b.wallIce+=freeze-thaw;b.wallTemp+=(freeze-thaw)*FUSION/heatCapacity;
+      const drain=Math.min(Math.max(0,b.wallWater-b.wallIce),dt*.055*Math.max(0,b.wallWater-b.wallIce-WALL_CAP*.24));b.wallWater-=drain;
+      const runoff=q-soak+drain;b.roofFlow=runoff/Math.max(dt,1e-9);if(outlet){if(outlet.pondCell)pondAdd(runoff,b.wallTemp);else outlet.surfaceV+=runoff;}else exportWater(runoff);
+      const e=Math.min(b.roofWater,dt*(.00012+Math.max(0,b.wallTemp)*.000015+daylight*.00026)*(1-humidity*.50));b.roofWater-=e;evap(e,outlet||pondAir);
+      const wallEvap=Math.min(Math.max(0,b.wallWater-b.wallIce),dt*(.00005+Math.max(0,b.wallTemp)*.000006+daylight*.00008)*C(b.wallWater/WALL_CAP)*(1-humidity*.55));b.wallWater-=wallEvap;b.wallIce=Math.max(0,Math.min(b.wallIce,b.wallWater));evap(wallEvap,outlet||pondAir);
+    }
     // Pairwise flux: each transfer is debited exactly once and credited exactly once.
     for(const c of cells)for(const n of c.neighbors){
       if(n.i<c.i||n.i===c.i&&n.j<c.j)continue;
