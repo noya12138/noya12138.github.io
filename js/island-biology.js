@@ -23,7 +23,7 @@ export function createCarbonCycle(cells,organisms,aqueous=()=>0){
  function respire(q,kind="plantRespiration"){q=Math.max(0,q);air+=q;budget[kind]+=q;}
  function deposit(c,q){c.soilCarbon+=Math.max(0,q);}
  function input(q){budget.input+=Math.max(0,q);}function output(q){budget.output+=Math.max(0,q);}
- function step(dt){for(const c of cells){const fit=C((c.soilTemp+5)/23,0,1.8)*C(.25+1.4*c.moisture)*C(c.rootOxygen+.15);const q=Math.min(c.soilCarbon,dt*.0012*c.soilCarbon*fit);c.soilCarbon-=q;respire(q,"soilRespiration");}const oxid=Math.min(methaneAir,dt*.014*methaneAir),exported=Math.min(methaneAir-oxid,dt*.008*methaneAir);methaneAir-=oxid+exported;air+=oxid;output(exported);const q=dt*.08*(targetAir-air);if(q>0){air+=q;input(q);}else{air+=q;output(-q);}}
+ function step(dt){for(const c of cells){if(Number.isFinite(c.microbeC))continue;const fit=C((c.soilTemp+5)/23,0,1.8)*C(.25+1.4*c.moisture)*C(c.rootOxygen+.15);const q=Math.min(c.soilCarbon,dt*.0012*c.soilCarbon*fit);c.soilCarbon-=q;respire(q,"soilRespiration");}const oxid=Math.min(methaneAir,dt*.014*methaneAir),exported=Math.min(methaneAir-oxid,dt*.008*methaneAir);methaneAir-=oxid+exported;air+=oxid;output(exported);const q=dt*.08*(targetAir-air);if(q>0){air+=q;input(q);}else{air+=q;output(-q);}}
  function stats(){const soil=soilTotal(),biomass=organisms(),water=aqueous(),t=air+methaneAir+soil+biomass+water;return {air,methaneAir,soil,organisms:biomass,water,initial,...budget,total:t,error:t-initial-budget.input+budget.output};}
  function save(){return {air,methaneAir,initial,budget:{...budget}};}
  function restore(s){if(!s||!Number.isFinite(s.air)||s.air<0||!Number.isFinite(s.initial)||s.initial<0||fields.some(k=>!Number.isFinite(s.budget?.[k])||s.budget[k]<0)||cells.some(c=>!Number.isFinite(c.soilCarbon)||c.soilCarbon<0))throw Error("Invalid carbon ledger");if(s.methaneAir!==undefined&&(!Number.isFinite(s.methaneAir)||s.methaneAir<0))throw Error("Invalid atmospheric methane");air=s.air;methaneAir=s.methaneAir??0;initial=s.initial;budget={...s.budget};}
@@ -31,8 +31,8 @@ export function createCarbonCycle(cells,organisms,aqueous=()=>0){
 }
 export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,dormancy=0,soilCell=null},cycle){
  const light=sun<=0?0:C(1.22*sun/(sun+.22)),thermal=C(1-Math.abs(temp-22)/27),hydraulic=C(moistureFit)*C(rootAeration);
- const storageCap=.012+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),.15,1),rate=tree?.072*(1-.35*dormancy):.22,photosynthesis=cycle.fix(dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor());b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
- const q10=C(Math.pow(1.6,(temp-18)/10),.25,3),demand=dt*q10*(.004*b.leaf+.0026*b.root+.0016*b.stem+.0018*b.reserve)*(tree?.74*(1-.72*C(dormancy)):1);
+ const storageCap=.012+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),.15,1),rate=tree?.105*(1-.35*dormancy):.22,photosynthesis=cycle.fix(dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor());b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
+ const q10=C(Math.pow(1.6,(temp-18)/10),.25,3),demand=dt*q10*(.004*b.leaf+.0026*b.root+.0016*b.stem+.0018*b.reserve)*(tree?.64*(1-.72*C(dormancy)):1);
  const respiration=takeBiomass(b,demand);cycle.respire(respiration);
  return {photosynthesis,respiration,shortfall:demand>1e-12?C(1-respiration/demand):0};
 }
@@ -70,4 +70,20 @@ export function chooseDuckAction({hydration,energy,full,alarm,feels,wet,waterAva
  const scores={drink:waterAvailable?1.65*thirst:0,rest:1.40*fatigue,forage:food?Math.max(0,1.53*hunger+.10*food.quality-.035*food.distance-.12*(food.remembered?1:0)):0,shelter:.88*discomfort+.65*alarm,curiosity:curiosity?.39*(1-.65*Math.max(hunger,thirst,fatigue))*(1-alarm):0,roam:.34+.13*(food?0:hunger)};
  const priority=["drink","rest","forage","shelter","curiosity","roam"];const action=priority.reduce((a,b)=>scores[b]>scores[a]+1e-12?b:a,"roam");
  return {action,score:scores[action],scores,reason:({drink:"Hydration",rest:"Fatigue",forage:"Hunger / food memory",shelter:"Thermal comfort / safety",curiosity:"Visible object",roam:"Exploration"})[action]};
+}
+
+// Seasonal foliage transfers: reserve-powered budburst can start even with no
+// leaves. Autumn retranslocates part of C, the remainder becomes litter.
+export function treePhenology(b,dt,{needle=false,winter=0,autumn=0,temp=14,stress=0,vital=1}){
+ const target=Math.min(needle?.70:.82,Math.max(.12,b.stem*(needle?1.70:1.85))),cold=C((6-temp)/10),dormant=needle?C(winter*.25):C(winter+.65*autumn);
+ const desired=target*(needle?1-.18*dormant:1-.97*dormant);
+ const shed=Math.min(b.leaf,dt*Math.max(0,b.leaf-desired)*(.025+.12*dormant+.03*stress));
+ b.leaf-=shed;b.reserve+=shed*(needle?.25:.58);
+ const litter=shed*(needle?.75:.42);
+ const warm=C((temp-2)/11),flush=Math.min(Math.max(0,b.reserve-.045),dt*.22*Math.max(0,desired-b.leaf)*warm*(1-stress)*vital*(1-dormant));
+ b.reserve-=flush;b.leaf+=flush;
+ // A severely depleted tree uses a limited standing nonstructural wood reserve,
+ // never creates carbon, and retains the structural minimum.
+ if(dormant<.15&&warm>.25&&b.leaf<desired*.42&&b.reserve<.065){const available=Math.max(0,b.stem-.15)+Math.max(0,b.root-.17),transfer=Math.min(available,dt*.006*warm);const fromStem=Math.min(Math.max(0,b.stem-.15),transfer*.55),fromRoot=Math.min(Math.max(0,b.root-.17),transfer-fromStem);b.stem-=fromStem;b.root-=fromRoot;b.reserve+=fromStem+fromRoot;}
+ return {litter,flush};
 }

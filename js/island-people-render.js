@@ -27,12 +27,14 @@ export function createPeople(scene,layout){
   const satchel=group(body,0,.59,-.125);box(satchel,bag,0,0,0,.205,.242,.090);box(satchel,metal,0,.015,-.05,.028,.026,.012,false);
   const umbrella=group(body,.19,.84,.11);mesh(cyl,metal,umbrella,0,.15,0,.009,.44,.009,false);mesh(capGeo,umbrellaMat,umbrella,0,.37,0,.38,.115,.38);umbrella.visible=false;
   const lantern=group(body,-.18,.43,.11);box(lantern,metal,0,-.029,0,.071,.12,.071,false);ball(lantern,lampMat,0,-.029,.037,.038,.043,.016,false);lantern.visible=false;
-  root.visible=false;return {root,body,hips,torso,jacket,head,hat,hairCap,scarf,legs,arms,satchel,umbrella,lantern,shirt,coat,umbrellaMat,base:colors[id%5]};
+  const unique=new Map(),fading=[];root.traverse(o=>{if(!o.isMesh)return;const original=o.material;if(!unique.has(original))unique.set(original,original.clone());o.material=unique.get(original);fading.push({mesh:o,shadow:o.castShadow});});
+  root.visible=false;return {root,body,fading,materials:[...unique.values()],hips,torso,jacket,head,hat,hairCap,scarf,legs,arms,satchel,umbrella,lantern,shirt:unique.get(shirt),coat:unique.get(coat),umbrellaMat:unique.get(umbrellaMat),base:colors[id%5]};
  });
  const rot=new THREE.Vector3(),wetColor=new THREE.Color(0x434b48);
  function update(v,terrainHeight,buildings,reduced){
   let actual=0;
   for(let i=0;i<models.length;i++){const m=models[i],p=v.residents?.[i];m.root.visible=!!p?.visible;if(!p?.visible)continue;actual++;
+   const alpha=p.arrival??1,fade=alpha<.999;for(const mat of m.materials){if(mat.transparent!==fade){mat.transparent=fade;mat.depthWrite=!fade;mat.needsUpdate=true;}mat.opacity=alpha;}for(const o of m.fading)o.mesh.castShadow=o.shadow&&alpha>.5;
    const [x,z]=p.p;let y=terrainHeight([x,z]);
    if(p.distance<.75){const b=buildings[p.building],home=layout.plans[i].home;rot.set(home[0],.09,home[1]).applyQuaternion(b.group.quaternion).add(b.group.position);y=rot.y*(1-smooth(p.distance/.75))+y*smooth(p.distance/.75);}
    m.root.position.set(x,y+.008,z);m.root.rotation.y=p.yaw;

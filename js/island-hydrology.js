@@ -36,7 +36,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       const before=src.surfaceV,load=landWater(src,"surface",q,before,true);
       const n=Math.min(src.nMass,src.nMass*q/Math.max(soilCap*.2,src.soilV+before)*.18);
       src.surfaceV=Math.max(0,before-q);src.nMass-=n;src.runoff+=q;src.erosion=C(src.erosion+q*1.8*(.3+src.compaction));
-      const eroded=Math.min(q*.075*(.38+src.compaction)*src.erodible,Math.max(0,(src.relief+.12)*area));
+      const eroded=Math.min(q*.075*(.38+src.compaction)*src.erodible*(1-.45*C((src.grassRoot||0)/.008)-.25*C((src.mossC||0)/.004)),Math.max(0,(src.relief+.12)*area));
       src.relief-=eroded/area;src.height=src.baseHeight+src.relief;src.sediment+=eroded;
       const moving=Math.min(src.sediment,eroded+src.sediment*q/Math.max(q,before));src.sediment-=moving;
       if(carbonCycle&&!src.pondCell){const doc=Math.min(src.soilCarbon,q*.004),poc=Math.min(src.soilCarbon-doc,moving*.60);src.soilCarbon-=doc+poc;load.doc+=doc;load.poc+=poc;}
@@ -59,9 +59,9 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       else{c.surfaceV+=rain;c.snowV+=snow;}
       const melt=Math.min(c.snowV,dt*area*(warm*.00019+c.sun*.00042+c.rain*.00035));c.snowV-=melt;c.surfaceV+=melt;
       const freeze=Math.min(c.surfaceV,dt*area*cold*.00022),thaw=Math.min(c.iceV,dt*area*(warm*.00032+c.sun*.0003));c.surfaceV+=thaw-freeze;c.iceV+=freeze-thaw;if(!c.pondCell)c.latentPending+=FUSION*(freeze-thaw-melt);
-      const infiltration=Math.min(c.surfaceV,soilCap-c.soilV,dt*area*(.00065+.0028*(1-c.moisture))*(1-c.compaction*.65)*(mulch?1.18:1));if(infiltration>0){addLandWater(c,"soil",landWater(c,"surface",infiltration,c.surfaceV));c.surfaceV-=infiltration;c.soilV+=infiltration;infiltrationTotal+=infiltration;}
+      const infiltration=Math.min(c.surfaceV,soilCap-c.soilV,dt*area*(.00065+.0028*(1-c.moisture))*(1-c.compaction*.65)*(mulch?1.18:1)*(1+.22*C((c.mossC||0)/.004)+.14*C((c.grassRoot||0)/.008)));if(infiltration>0){addLandWater(c,"soil",landWater(c,"surface",infiltration,c.surfaceV));c.surfaceV-=infiltration;c.soilV+=infiltration;infiltrationTotal+=infiltration;}
       const e=dt*area*(.00008+warm*.000014+c.sun*.00032)*(.55+c.wind*.95)*(1-(c.airHumidity??humidity)*.55)*(1-c.rain*.70);
-      const a=Math.min(c.surfaceV,e);c.surfaceV-=a;const b=Math.min(c.soilV,e*(.25+.55*c.moisture)*(mulch?.42:1)*(c.surfaceV>.002?.25:1));c.soilV-=b;evap(a+b,c);if(!c.pondCell)c.latentPending-=VAPORIZATION*(a+b);
+      const a=Math.min(c.surfaceV,e);c.surfaceV-=a;const b=Math.min(c.soilV,e*(.25+.55*c.moisture)*(mulch?.42:1)*(1-.25*C((c.mossC||0)/.004))*(c.surfaceV>.002?.25:1));c.soilV-=b;evap(a+b,c);if(!c.pondCell)c.latentPending-=VAPORIZATION*(a+b);
       c.compaction=C(c.compaction-dt*(.006+c.moisture*.012+thaw*.8),0,1);c.erosion=C(c.erosion-dt*.0006,0,1);c.rootOxygen=C(c.rootOxygen+dt*.45*(C(1-.67*c.water-.35*c.moisture-.30*c.compaction)-c.rootOxygen),.01,1);
       if(!c.pondCell&&c.erodible>0){const settled=Math.min(c.sediment,Math.max(0,(.12-c.relief)*area),c.sediment*dt*(.24+.9*(1-c.water))*c.erodible);c.sediment-=settled;c.relief+=settled/area;c.height=c.baseHeight+c.relief;}
     }

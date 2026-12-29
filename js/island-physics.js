@@ -2,7 +2,7 @@ import {materialResponse,buildingTransform,transformPoint} from "./island-materi
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=precision-5";
+import {letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=succession-1";
 
 let boot;
 export async function createIslandPhysics(){

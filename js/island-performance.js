@@ -48,11 +48,11 @@ export function createSoilRaster(width,height,noise,trailZ,random01,{extendTrail
  function paint(grid,p,texData,roughData,{vegetation=false}={}){
   const a=rgb(p.grass1),b=rgb(p.grass3),trail=rgb(p.trail);
   for(let i=0;i<n;i++){
-   let water=0,moist=0,cover=0,nutrient=0,compact=0,ice=0,bareSum=0,erosion=0,sum=0;
-   for(let q=0;q<4;q++){const k=i*4+q,c=grid[indices[k]];if(!c)continue;const x=weights[k];sum+=x;water+=x*c.water;moist+=x*c.moisture;cover+=x*c.snow;nutrient+=x*c.nutrient;compact+=x*c.compaction;ice+=x*c.ice;if(vegetation){erosion+=x*(c.erosion||0);bareSum+=x*(c.grassHabitat>0?C((.0035-c.grassShoot)/.0035,0,1)*.55:0);}}
-   if(sum){water/=sum;moist/=sum;cover/=sum;nutrient/=sum;compact/=sum;ice/=sum;bareSum/=sum;erosion/=sum;}
+   let water=0,moist=0,cover=0,nutrient=0,compact=0,ice=0,bareSum=0,erosion=0,moss=0,sum=0;
+   for(let q=0;q<4;q++){const k=i*4+q,c=grid[indices[k]];if(!c)continue;const x=weights[k];sum+=x;water+=x*c.water;moist+=x*c.moisture;cover+=x*c.snow;nutrient+=x*c.nutrient;compact+=x*c.compaction;ice+=x*c.ice;if(vegetation){moss+=x*(c.mossC||0);erosion+=x*(c.erosion||0);bareSum+=x*(c.grassHabitat>0?C((.0035-c.grassShoot)/.0035,0,1)*.55:0);}}
+   if(sum){water/=sum;moist/=sum;cover/=sum;nutrient/=sum;compact/=sum;ice/=sum;bareSum/=sum;erosion/=sum;moss/=sum;}
    const base=bases[i],path=paths[i],damp=C(water*.55+Math.max(0,moist-.42)*.5,0,.7),local=grid[nearest[i]],bare=vegetation?bareSum*(.90+.18*base):0,earth=C(compact*.44+(vegetation?erosion:(local?.erosion||0))*.35+bare,0,vegetation?.84:.65),fert=C((nutrient-.38)*.4,0,.3),s=C(cover*.9+ice*.45,0,1),k=i*4;
-   for(let c=0;c<3;c++){let x=a[c]*(1-base)+b[c]*base;x=x*(1-path)+trail[c]*path;x=x*(1-fert)+fertile[c]*fert;x=x*(1-earth)+mud[c]*earth;x=x*(1-damp)+wet[c]*damp;x=x*(1-s)+snowRGB[c]*s;texData[k+c]=C(x+noiseA[i]+noiseB[i],0,255);}
+   for(let c=0;c<3;c++){let x=a[c]*(1-base)+b[c]*base;x=x*(1-path)+trail[c]*path;x=x*(1-fert)+fertile[c]*fert;x=x*(1-earth)+mud[c]*earth;const mossCover=vegetation?C(moss/.0035,0,.72)*(1-path*.8)*( .65+.35*base):0;x=x*(1-mossCover)+[75,112,57][c]*mossCover;x=x*(1-damp)+wet[c]*damp;x=x*(1-s)+snowRGB[c]*s;texData[k+c]=C(x+noiseA[i]+noiseB[i],0,255);}
    texData[k+3]=255;const rough=C(230-water*120-ice*85,55,245);roughData[k]=roughData[k+1]=roughData[k+2]=rough;roughData[k+3]=255;
   }
  }

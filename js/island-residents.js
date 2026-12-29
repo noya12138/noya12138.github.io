@@ -65,15 +65,15 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
  }
 }
 export function residentViews(people,plans){
- return people.map((r,i)=>{const p=plans[i],q=residentPosition(p,r.distance),visible=r.distance>.015&&r.distance<p.length-.015;
-  return {...r,p:q.p,height:p.height,building:p.building,door:p.door,exit:p.exit,visible,arrival:smooth(Math.min(r.distance,p.length-r.distance)/.18)};
+ return people.map((r,i)=>{const p=plans[i],q=residentPosition(p,r.distance),visible=r.distance>.001&&r.distance<p.length-.001;
+  return {...r,p:q.p,height:p.height,building:p.building,door:p.door,exit:p.exit,visible,arrival:smooth(Math.min(r.distance/.18,(p.length-r.distance)/.65))};
  });
 }
 
 // Residents approach the existing curving dirt path from each doorway and
 // follow it to the island edge. The edge is a virtual off-island boundary,
 // not a bridge or a physically unsupported walk through empty space.
-export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor}){
+export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor},count=10){
  function road(x,lane=0){let z=trailZ(x)+lane;for(let i=0;i<8&&pondFactor([x,z])<1.18;i++)z-=.035;return z;}
  function shore(dir,lane=0){let inside=0,outside=9;for(let k=0;k<40;k++){const m=(inside+outside)/2,x=m*dir;if(onIsland([x,road(x,lane)]))inside=m;else outside=m;}return (inside-.075)*dir;}
  const exits=[-1,1].map(dir=>{const x=shore(dir);return {x,z:road(x),dir};});
@@ -88,6 +88,8 @@ export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trai
    plans.push({id,building:i,door:c,home,exit:dir,pts,dist,length:dist.at(-1),roadStart:dist[roadStart],height:[.345,.325,.365,.335,.352][id%5],offset:[0,.030,.016,.043,.023][id%5]});
   }
  }
+ // Cohabitants use the same real door and path, with staggered shifts.
+ const basis=plans.slice();for(let i=basis.length;i<count;i++){const q=basis[i%basis.length];plans.push({...q,id:i,height:q.height*(.94+.035*(i%3)),offset:q.offset+.036+.005*(i%3)});}
  return {plans,exits};
 }
 export function migrateResidentRoutes(people,oldPlans,plans){
