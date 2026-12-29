@@ -64,7 +64,7 @@ export function thermalBuilding(b,dt,{air,sun,rain,snow,night,cloud}){
 export function initAquatic(available){const total=Math.min(.0026,available*.35);return {algae:total*.36,plants:total*.30,grazers:total*.14,fish:total*.16,eggs:total*.04,oxygen:8.2,pH:7.1,waterTemp:13,turbidity:.12,births:0,deaths:0};}
 export const aquaticN=a=>a.algae+a.plants+a.grazers+a.fish+(a.eggs||0);
 export function advanceAquatic(a,dt,{liquid,airTemp,light,wind,ice,silt,nutrient,take,release}){
-  a.waterTemp=mix(a.waterTemp,airTemp+2.2*light,dt*.075);
+  a.waterTemp=Math.max(0,mix(a.waterTemp,airTemp+2.2*light,dt*.075));
   const volume=Math.max(.0001,liquid),dry=C(volume/.04),warm=C(1-Math.abs(a.waterTemp-19)/24,.05,1),photo=C(light*(1-a.turbidity*.72)*(1-ice*.8))*dry;
   const oxygenFit=C(a.oxygen/5),resource=C(nutrient/(volume+.03)*32),limit=C(1-(a.algae+a.plants)/(.010+volume*.016));
   const uptake=Math.max(0,take(dt*.00014*photo*warm*resource*limit));a.algae+=uptake*.62;a.plants+=uptake*.38;

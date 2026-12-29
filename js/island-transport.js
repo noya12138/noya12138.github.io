@@ -1,0 +1,64 @@
+// Conservative surface transfers and a reduced-order land heat budget.
+// Heat in J relative to 0 C; coefficients are accelerated effective rates,
+// not a calibrated weather/soil model. External reservoirs are explicit.
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+export const FUSION=334e6, VAPORIZATION=2.45e9; // J / m3 water equivalent
+const Cs=450000,Cd=900000, Kdeep=24000, Klateral=7000;
+const keys=["air","solar","longwave","building","intervention","latent"];
+export function createLandHeat(cells){
+  const land=cells.filter(c=>!c.pondCell),indices=new Map(land.map((c,i)=>[c,i]));
+  const edges=[];for(let i=0;i<land.length;i++)for(const n of land[i].neighbors){const j=indices.get(n);if(j!==undefined&&j>i)edges.push([i,j]);}
+  const total=()=>land.reduce((s,c)=>s+Cs*c.surfaceTemp+Cd*c.soilTemp,0);
+  let initial=0,exchange={},peakError=0;
+  function reset(fromSavedAir=false){
+    for(const c of cells){const t=fromSavedAir?c.temp:13;c.surfaceTemp=t;c.soilTemp=t;c.latentPending=0;}
+    initial=total();exchange=Object.fromEntries(keys.map(k=>[k,0]));peakError=0;
+  }
+  reset();
+  function step(dt){
+    // Evaluate pairwise conductive flux from the same initial state.
+    const ds=new Float64Array(land.length),dd=new Float64Array(land.length);
+    for(let i=0;i<land.length;i++){
+      const c=land[i],t=c.surfaceTemp,d=c.soilTemp;
+      const q=Kdeep*(.8+.6*c.moisture)*(t-d)*dt;ds[i]-=q;dd[i]+=q;
+      const air=(c.airTemp-t)*(57000+54000*c.wind)*dt;
+      const solar=dt*165000*c.sun*(1-.70*c.snow);
+      const longwave=-dt*(11000+22000*(1-c.sun))*(1-.55*c.airCloud);
+      const building=dt*57000*(c.buildingHeat||0);
+      const intervention=dt*80000*(c.thermal||0);
+      const latent=c.latentPending||0;c.latentPending=0;
+      const flux={air,solar,longwave,building,intervention,latent};
+      for(const k of keys){ds[i]+=flux[k];exchange[k]+=flux[k];}
+    }
+    for(const [i,j] of edges){
+      const a=land[i],b=land[j],wet=(a.moisture+b.moisture)/2,insulation=1-.5*Math.max(a.snow,b.snow);
+      const q=dt*Klateral*(.65+.7*wet)*insulation*(a.surfaceTemp-b.surfaceTemp);
+      ds[i]-=q;ds[j]+=q;
+      const qd=dt*Klateral*.6*(a.soilTemp-b.soilTemp);
+      dd[i]-=qd;dd[j]+=qd;
+    }
+    for(let i=0;i<land.length;i++){land[i].surfaceTemp+=ds[i]/Cs;land[i].soilTemp+=dd[i]/Cd;}
+    for(const c of cells)if(c.pondCell){c.surfaceTemp=c.temp;c.soilTemp=c.temp;c.latentPending=0;}
+    peakError=Math.max(peakError,Math.abs(total()-initial-keys.reduce((s,k)=>s+exchange[k],0)));
+  }
+  function stats(){const energy=total(),net=keys.reduce((s,k)=>s+exchange[k],0),n=Math.max(1,land.length);return {energy,initial,net,exchange:{...exchange},error:energy-initial-net,peakError,surfaceTemp:land.reduce((s,c)=>s+c.surfaceTemp,0)/n,soilTemp:land.reduce((s,c)=>s+c.soilTemp,0)/n};}
+  function saveState(){return {initial,exchange:{...exchange},peakError};}
+  function restoreState(s){if(!s||!Number.isFinite(s.initial)||!Number.isFinite(s.peakError)||s.peakError<0||keys.some(k=>!Number.isFinite(s.exchange?.[k])))throw Error("Invalid land heat ledger");for(const c of cells)if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");initial=s.initial;exchange={...s.exchange};peakError=s.peakError;}
+  return {step,stats,saveState,restoreState,reset};
+}
+// Donor-limited simultaneous fluxes from hydraulic head. No grid traversal
+// order decides where newly received water flows within one substep.
+export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance}){
+  const result=[];
+  for(const c of cells){
+    const volume=c.surfaceV;if(volume<1e-12)continue;
+    if(c.pondCell){result.push({src:c,targets:[{dst:c,q:volume}],total:volume});continue;}
+    const head=c.height+volume/area,depth=volume/area;
+    const routes=c.neighbors.map(n=>({dst:n,slope:head-(n.pondCell?Math.max(n.height,pondLevel):n.height+n.surfaceV/area)})).filter(e=>e.slope>.005);
+    const targets=routes.map(({dst,slope})=>({dst,q:dt*area*slope*(.024+.04*clamp(depth/.05,0,1))}));
+    if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&volume>.001)targets.push({dst:null,q:dt*area*(.0015+.10*depth)});
+    const sum=targets.reduce((s,e)=>s+e.q,0),scale=sum>volume?volume/sum:1;
+    if(sum>0){for(const e of targets)e.q*=scale;result.push({src:c,targets,total:sum*scale});}
+  }
+  return result;
+}
