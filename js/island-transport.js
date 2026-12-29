@@ -1,5 +1,6 @@
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=behavior-1";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=behavior-1";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT} from "./island-core.js?v=behavior-1";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=precision-7";
+import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
 // not a calibrated weather/soil model. External reservoirs are explicit.
@@ -11,10 +12,10 @@ export function createLandHeat(cells){
   const land=cells.filter(c=>!c.pondCell),indices=new Map(land.map((c,i)=>[c,i]));
   const edges=[];for(let i=0;i<land.length;i++)for(const n of land[i].neighbors){const j=indices.get(n);if(j!==undefined&&j>i)edges.push([i,j]);}
   const total=()=>land.reduce((s,c)=>s+Cs*c.surfaceTemp+Cd*c.soilTemp,0);
-  let initial=0,exchange={},peakError=0;
+  let initial=0,exchange={},peakError=0,correction=emptyCorrection(keys);
   function reset(fromSavedAir=false){
     for(const c of cells){const t=fromSavedAir?c.temp:13;c.surfaceTemp=t;c.soilTemp=t;c.latentPending=0;}
-    initial=total();exchange=Object.fromEntries(keys.map(k=>[k,0]));peakError=0;
+    initial=total();exchange=Object.fromEntries(keys.map(k=>[k,0]));correction=emptyCorrection(keys);peakError=0;
   }
   reset();
   function step(dt){
@@ -32,7 +33,7 @@ export function createLandHeat(cells){
       const intervention=dt*80000*(c.thermal||0);
       const latent=c.latentPending||0;c.latentPending=0;
       const flux={air,solar,longwave,building,intervention,latent};
-      for(const k of keys){ds[i]+=flux[k];exchange[k]+=flux[k];}
+      for(const k of keys){ds[i]+=flux[k];compensatedAdd(exchange,correction,k,flux[k]);}
     }
     for(const [i,j] of edges){
       const a=land[i],b=land[j],wet=(a.moisture+b.moisture)/2,insulation=1-.5*Math.max(a.snow,b.snow);
@@ -43,17 +44,18 @@ export function createLandHeat(cells){
     }
     for(let i=0;i<land.length;i++){land[i].surfaceTemp+=ds[i]/Cs;land[i].soilTemp+=dd[i]/Cd;}
     for(const c of cells)if(c.pondCell){c.surfaceTemp=c.temp;c.soilTemp=c.temp;c.latentPending=0;}
-    peakError=Math.max(peakError,Math.abs(total()-initial-keys.reduce((s,k)=>s+exchange[k],0)));
+    peakError=Math.max(peakError,Math.abs(total()-initial-stableSum(keys.map(k=>exchange[k]))));
   }
-  function stats(){const energy=total(),net=keys.reduce((s,k)=>s+exchange[k],0),n=Math.max(1,land.length);return {energy,initial,net,exchange:{...exchange},error:energy-initial-net,peakError,surfaceTemp:land.reduce((s,c)=>s+c.surfaceTemp,0)/n,soilTemp:land.reduce((s,c)=>s+c.soilTemp,0)/n};}
-  function saveState(){return {initial,exchange:{...exchange},peakError};}
-  function restoreState(s){if(!s||!Number.isFinite(s.initial)||!Number.isFinite(s.peakError)||s.peakError<0||keys.some(k=>!Number.isFinite(s.exchange?.[k])))throw Error("Invalid land heat ledger");for(const c of cells)if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");initial=s.initial;exchange={...s.exchange};peakError=s.peakError;}
+  function stats(){const energy=total(),net=stableSum(keys.map(k=>exchange[k])),n=Math.max(1,land.length);return {energy,initial,net,exchange:{...exchange},error:energy-initial-net,peakError,surfaceTemp:land.reduce((s,c)=>s+c.surfaceTemp,0)/n,soilTemp:land.reduce((s,c)=>s+c.soilTemp,0)/n};}
+  function saveState(){return {initial,exchange:{...exchange},peakError,compensation:{...correction}};}
+  function restoreState(s){if(!s||!Number.isFinite(s.initial)||!Number.isFinite(s.peakError)||s.peakError<0||keys.some(k=>!Number.isFinite(s.exchange?.[k])))throw Error("Invalid land heat ledger");for(const c of cells)if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");initial=s.initial;exchange={...s.exchange};peakError=s.peakError;correction=restoreCorrection(s.compensation,keys);}
   return {step,stats,saveState,restoreState,reset};
 }
 // Donor-limited simultaneous fluxes from hydraulic head. No grid traversal
 // order decides where newly received water flows within one substep.
-export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance}){
-  const result=[],L=WORLD.lengthMeters,spacing=WORLD.fieldSpacing,width=spacing*L,seconds=dt*ENV.hydraulicSecondsPerActiveSecond;
+export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance,spacing=WORLD.fieldSpacing}){
+  if(!Number.isFinite(spacing)||spacing<=0||!Number.isFinite(area)||area<=0)throw Error("Invalid hydraulic mesh");
+  const result=[],L=WORLD.lengthMeters,width=spacing*L,seconds=dt*ENV.hydraulicSecondsPerActiveSecond;
   for(const c of cells){const volume=c.surfaceV;if(volume<1e-12)continue;if(c.pondCell){result.push({src:c,targets:[{dst:c,q:volume,velocity:0,shearPa:0}],total:volume});continue;}
     const head=c.height+volume/area,depth=volume/area,rough=soilRoughness(c),targets=[];
     function route(dst,difference,face){if(difference<=1e-7)return;const slope=difference/spacing,n=dst&&!dst.pondCell?.5*(rough+soilRoughness(dst)):rough;const flow=manningFlow({depthM:depth*L,slope,widthM:width*face,roughness:n});const q=flow.discharge*seconds/WORLD.volumeM3,headLimit=area*difference*(dst&&!dst.pondCell?.45:.85);if(q>1e-12)targets.push({dst,q,headLimit,velocity:flow.velocity,shearPa:flow.shearPa});}
@@ -63,4 +65,19 @@ export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance}){
     // The analytic donor limiter avoids one-step emptying at high Courant number; head caps prevent overshoot.
     const demand=targets.reduce((s,e)=>s+e.q,0);if(demand>0){const ratio=demand/volume,drained=-Math.expm1(-1.5*Math.log1p(2*ratio/3)),scale=drained/ratio;for(const e of targets){e.q=Math.min(e.q*scale,e.headLimit);delete e.headLimit;}const total=targets.reduce((s,e)=>s+e.q,0);if(total>1e-12)result.push({src:c,targets,total});}
   }return result;
+}
+
+// A Courant-like transport constraint uses the current water head and local
+// Manning velocity. Keep the former 0.10 s cap in calm conditions; subdivide
+// wet, steep flow without changing the master clock or visual cadence.
+export function hydraulicSubsteps(cells,{dt,area,pondLevel,edgeDistance,spacing=WORLD.fieldSpacing,maxSteps=16,targetCourant=.25}){
+ let maxVelocity=0;const L=WORLD.lengthMeters;
+ for(const c of cells){if(c.pondCell||c.surfaceV<1e-8)continue;
+  const depth=c.surfaceV/area,head=c.height+depth;let slope=0;
+  for(const n of c.neighbors){const other=n.pondCell?Math.max(n.height,pondLevel):n.height+n.surfaceV/area;slope=Math.max(slope,(head-other)/spacing);}
+  if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&c.surfaceV>.00001)slope=Math.max(slope,(depth+.020)/spacing);
+  if(slope>0){const flow=manningFlow({depthM:depth*L,slope,widthM:spacing*L,roughness:soilRoughness(c)});maxVelocity=Math.max(maxVelocity,flow.velocity);}
+ }
+ const courant=maxVelocity*dt*ENV.hydraulicSecondsPerActiveSecond/(spacing*L);
+ return Math.max(1,Math.min(maxSteps,Math.max(Math.ceil(dt/TRANSPORT_DT),Math.ceil(courant/targetCourant))));
 }

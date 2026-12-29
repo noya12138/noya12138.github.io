@@ -1,4 +1,4 @@
-import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=behavior-1";
+import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=precision-7";
 // Autonomous residents share the island clock and local weather. Commutes
 // are kinematic pedestrian paths; off-island work is an explicit hidden state.
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));

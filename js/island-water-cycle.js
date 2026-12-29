@@ -1,4 +1,4 @@
-import {vaporCapacityRatio,darcyVolume} from "./island-environment.js?v=behavior-1";
+import {vaporCapacityRatio,darcyVolume} from "./island-environment.js?v=precision-7";
 import {WORLD} from "./island-core.js?v=behavior-1";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=behavior-1";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved

@@ -1,0 +1,82 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {createIslandWorld,free} from '../js/island-world.js';
+import {createIslandPhysics} from '../js/island-physics.js';
+import {ACCOUNT_NAMES,CADENCE,WORLD} from '../js/island-core.js';
+import {precipitationDepthMm} from '../js/island-cloud-cycle.js';
+
+const args=process.argv.slice(2);
+function option(name,def){const i=args.indexOf('--'+name);return i<0?def:args[i+1];}
+const requested=Number(option('days','7')),seed=Number(option('seed','29571'));
+const mode=option('mode','natural');
+const out=path.resolve(option('output','island-validation.ndjson'));
+const ck=out+'.checkpoint.json';
+const stride=Number(option('checkpoint-days','7'));
+const stepsPerDay=CADENCE.masterHz*WORLD.activeSecondsPerDay;
+if(!Number.isSafeInteger(requested)||requested<1||!Number.isSafeInteger(stride)||stride<1||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!['natural','windows'].includes(mode))throw new Error('Invalid validation arguments');
+const resume=args.includes('--resume');
+if(resume&&mode!=='natural')throw Error('Resume is only supported for a continuous run');
+if(!resume&&fs.existsSync(out))throw new Error('Output already exists; choose another path or --resume');
+const massFields=['soilV','surfaceV','snowV','iceV','nMass','groundV','groundN','airWater','cloudWater','soilCarbon','soilDOC','soilDIC','surfaceDOC','surfaceDIC','surfacePOC','groundDOC','groundDIC','groundDON','groundCH4','soilDON','soilCH4','surfaceDON','surfacePON','surfaceCH4','microbeC','microbeN','mossC','mossN','grassShoot','grassRoot','grassN','grassSeedC','grassSeedN','humusC','humusN','freshLeafC','freshLeafN','agedLeafC','agedLeafN','soilP','surfaceP','groundP','surfacePOP','pSorbed','pOrganic','pBiota','pMineral','soilO2','ammoniumN','sediment','erodible'];
+const boundedFields=['moisture','water','snow','ice','compaction','rootOxygen','airHumidity','cloudIce','redox'];
+const log=event=>{fs.appendFileSync(out,JSON.stringify(event)+'\n');console.log(JSON.stringify(event));};
+function atomic(filename,obj){const temp=filename+'.tmp';fs.writeFileSync(temp,JSON.stringify(obj));fs.renameSync(temp,filename);}
+function validate(v){
+ const e=v.ecology,a=v.core.audit;
+ for(const k of ACCOUNT_NAMES){const val=a.accounts[k];assert(Number.isFinite(val.residual),k+' residual is nonfinite');assert(Number.isFinite(a.peaks[k]),k+' peak is nonfinite');}
+ assert(a.ok,'Conservation audit failed: '+a.currentFailed.join(',')+' historical violations='+a.violations+' last='+a.lastFailed.join(','));
+ assert.equal(a.samples,Math.floor(v.stepCount/CADENCE.masterHz));
+ assert.equal(v.physics.steps,2*v.stepCount);
+ assert(free(v.duckPos),'Duck left the accessible domain');
+ assert(v.duckHealth>=0&&v.duckHealth<=1&&v.duckCoreTemp>20&&v.duckCoreTemp<55);
+ assert(v.residents.every(r=>Number.isFinite(r.distance)&&r.distance>=0),'Invalid resident state');
+ const ids=v.worldItems.map(o=>o.id);if(v.held)ids.push(v.held.id);if(v.carried&&v.carried.id!==v.held?.id)ids.push(v.carried.id);
+ assert.equal(new Set(ids).size,ids.length,'Duplicate object identity');
+ for(const c of v.fieldCells){
+  for(const [k,n] of Object.entries(c))if(typeof n==='number')assert(Number.isFinite(n),'Nonfinite field '+k+' at '+c.i+','+c.j);
+  for(const k of massFields)assert(Number.isFinite(c[k])&&c[k]>=-1e-9,'Negative or nonfinite stock '+k+'='+c[k]+' at '+c.i+','+c.j);
+  for(const k of boundedFields)assert(c[k]>=-1e-9&&c[k]<=1+1e-9,'Out of range '+k+'='+c[k]);
+  assert(c.soilPH>=3&&c.soilPH<=10);
+ }
+ assert(e.pondVolume>=0&&e.pondLiquid>=0&&e.pondIce>=0&&e.waterQuality.oxygen>=0,'Invalid pond');
+ assert(v.worldItems.every(o=>!o.physics||[o.physics.y,...o.physics.quaternion,...o.physics.velocity].every(Number.isFinite)));
+ return v;
+}
+function record(v,label,day,elapsed){
+ const e=v.ecology,a=v.core.audit;
+ const total=k=>v.fieldCells.reduce((s,c)=>s+c[k],0);
+ const mean=k=>total(k)/v.fieldCells.length;
+ const ratios=Object.fromEntries(ACCOUNT_NAMES.map(k=>[k,a.peaks[k]/a.accounts[k].tolerance]));
+ return {kind:'day',label,day,tick:v.stepCount,date:v.calendar.date,season:v.calendar.season,weather:v.weatherName,
+  elapsedSeconds:Math.round(elapsed*100)/100,accountPeaks:a.peaks,maxAuditFraction:Math.max(...Object.values(ratios)),auditSamples:a.samples,
+  water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
+  carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
+  soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,airTemp:v.airTemperature,soilMoisture:mean('moisture'),pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
+  plants:e.plants,residentHealth:e.residents.meanHealth,duckHealth:v.duckHealth,items:v.worldItems.length,groundSnow:total('snowV'),leaf:v.treeBiomass.map(x=>x.leaf)};
+}
+async function run(label,season,checkpoint){
+ const physics=await createIslandPhysics(),w=createIslandWorld({seed,physics,checkpoint});
+ const started=performance.now();let lastDay=Math.floor(w.snapshot().stepCount/stepsPerDay);
+ try{
+  if(season)w.configure({season},{immediate:true});
+  validate(w.snapshot());
+  for(let day=lastDay+1;day<=requested;day++){
+   const startTick=w.snapshot().stepCount,target=day*stepsPerDay;
+   for(let tick=startTick;tick<target;tick++)assert.equal(w.advance(1/CADENCE.masterHz),1);
+   const v=validate(w.snapshot());
+   log(record(v,label,day,(performance.now()-started)/1000));
+   if(mode==='natural'&&(day%stride===0||day===requested))atomic(ck,w.saveState());
+   lastDay=day;
+  }
+  log({kind:'complete',label,days:requested,date:w.snapshot().calendar.date,elapsedSeconds:(performance.now()-started)/1000});
+ }catch(err){
+  const v=w.snapshot();
+  atomic(out+'.failure.json',w.saveState());
+  log({kind:'failure',label,day:lastDay+1,tick:v.stepCount,date:v.calendar.date,error:String(err.stack||err),currentFailed:v.core.audit.currentFailed,previousFailed:v.core.audit.lastFailed,peaks:v.core.audit.peaks});
+  throw err;
+ }finally{w.dispose();}
+}
+log({kind:'start',mode,seed,days:requested,resume,accounts:ACCOUNT_NAMES,stepsPerDay,physics:'Rapier',startedAt:new Date().toISOString()});
+if(mode==='natural')await run('natural',null,resume?JSON.parse(fs.readFileSync(ck,'utf8')):null);
+else for(const season of ['spring','summer','autumn','winter'])await run(season,season,null);

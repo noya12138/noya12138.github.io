@@ -2,6 +2,7 @@
 // Rates are illustrative effective kinetics, not calibrated field chemistry.
 // Soil P is lumped across the biological community; it does not pretend to
 // attach a separate elemental inventory to every rendered plant or animal.
+import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const PN=.13;
 export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral"]);
@@ -12,12 +13,13 @@ const sum=(cs,k)=>cs.reduce((a,c)=>a+(c[k]||0),0);
 const warm=c=>C((c.soilTemp+4)/24,0,1.6);
 const capacity=c=>12*C(1-.78*c.moisture-.15*c.compaction,.06,1);
 export function createSoilChemistry(cells,pond){
- let ledger=zero(),enabled=false;
+ let ledger=zero(),correction=emptyCorrection(KEYS),enabled=false;
+ const add=(k,q)=>compensatedAdd(ledger,correction,k,q);
  const land=cells.filter(c=>!c.pondCell);
  const pTotal=()=>P_FIELDS.reduce((s,k)=>s+sum(cells,k),0)+pond.phosphorus().total+ledger.animalP;
  const oTotal=()=>sum(cells,"soilO2");
  function initialize(){
-  ledger=zero();for(const c of cells){for(const k of CHEM_FIELDS)c[k]=0;c.soilPH=6.7;c.redox=0;
+  ledger=zero();correction=emptyCorrection(KEYS);for(const c of cells){for(const k of CHEM_FIELDS)c[k]=0;c.soilPH=6.7;c.redox=0;
    if(c.pondCell)continue;
    const cover=C(c.grassHabitat||0),root=C((c.grassRoot||0)/.008);
    c.soilP=.0026+.0010*cover;c.pSorbed=.009+.006*cover;c.pOrganic=.004+.005*cover;c.pMineral=.021;
@@ -26,7 +28,7 @@ export function createSoilChemistry(cells,pond){
   enabled=true;ledger.initialP=pTotal();ledger.initialO2=oTotal();
  }
  function pause(){enabled=false;}
- function restore(s){if(!s||KEYS.some(k=>!Number.isFinite(s[k])||s[k]<0)||cells.some(c=>CHEM_FIELDS.some(k=>!Number.isFinite(c[k])||c[k]<0)||c.redox>1||c.soilPH<3||c.soilPH>10))throw Error("Invalid soil chemistry checkpoint");ledger={...s};enabled=true;}
+ function restore(s){if(!s||KEYS.some(k=>!Number.isFinite(s[k])||s[k]<0)||cells.some(c=>CHEM_FIELDS.some(k=>!Number.isFinite(c[k])||c[k]<0)||c.redox>1||c.soilPH<3||c.soilPH>10))throw Error("Invalid soil chemistry checkpoint");ledger=Object.fromEntries(KEYS.map(k=>[k,s[k]]));correction=restoreCorrection(s.compensation,KEYS);enabled=true;}
  function availableN(c){return enabled&&!c.pondCell?Math.min(c.nMass,c.soilP/PN):c.nMass;}
  function uptake(c,n){if(!enabled||c.pondCell)return;const p=Math.min(c.soilP,Math.max(0,n)*PN);c.soilP-=p;c.pBiota+=p;ledger.uptake+=p;}
  function turnover(c,n){if(!enabled||c.pondCell)return;const p=Math.min(c.pBiota,Math.max(0,n)*PN);c.pBiota-=p;c.pOrganic+=p;ledger.turnover+=p;}
@@ -42,10 +44,10 @@ export function createSoilChemistry(cells,pond){
   // Exchange with atmospheric O2, then respiration and nitrification draw
   // from the same finite soil oxygen reservoir.
   const gas=(target-c.soilO2)*(1-Math.exp(-dt*(.08+.34*(1-wet)**2)));c.soilO2+=gas;
-  if(gas>0)ledger.oxygenIn+=gas;else ledger.oxygenOut-=gas;
+  if(gas>0)add("oxygenIn",gas);else add("oxygenOut",-gas);
   let ox=C(c.soilO2/Math.max(.001,airCap));
   const resp=Math.min(c.soilO2,dt*.04*w*(.25+C((c.microbeC||0)/.004,0,3)+C((c.grassRoot||0)/.008))*C(wet/.3));
-  c.soilO2-=resp;ledger.respirationO2+=resp;
+  c.soilO2-=resp;add("respirationO2",resp);
   // N pools are an explicit NH4/NO3 partition of existing mineral N.
   // Net transfers by the old hydrology are apportioned proportionally for
   // losses, with new mineralization treated primarily as ammonium.
@@ -53,7 +55,7 @@ export function createSoilChemistry(cells,pond){
   if(now>last)c.ammoniumN+=(now-last)*.75;else if(last>0)c.ammoniumN*=now/last;
   c.ammoniumN=C(c.ammoniumN,0,now);
   const oxidized=Math.min(c.ammoniumN,dt*.010*c.ammoniumN*w*ox,c.soilO2/4570);
-  c.ammoniumN-=oxidized;c.soilO2-=oxidized*4570;ledger.nitrified+=oxidized;ledger.nitrificationO2+=oxidized*4570;
+  c.ammoniumN-=oxidized;c.soilO2-=oxidized*4570;ledger.nitrified+=oxidized;add("nitrificationO2",oxidized*4570);
   ox=C(c.soilO2/Math.max(.001,airCap));const reduced=Math.min(c.nMass-c.ammoniumN,dt*.0018*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
   c.nMass-=reduced;ledger.denitrified+=reduced;c.mineralNLast=c.nMass;
   c.redox=ox;c.rootOxygen=C(.80*c.rootOxygen+.20*ox,.01,1);
@@ -70,8 +72,8 @@ export function createSoilChemistry(cells,pond){
  function stats(){
   const total=pTotal(),oxygen=oTotal(),p=pond.phosphorus();return {...ledger,total,error:total-ledger.initialP-ledger.inputP+ledger.exportP,
    soilLabile:sum(cells,"soilP"),soilSorbed:sum(cells,"pSorbed"),soilOrganic:sum(cells,"pOrganic"),soilBiota:sum(cells,"pBiota"),mineralP:sum(cells,"pMineral"),surface:sum(cells,"surfaceP")+sum(cells,"surfacePOP"),ground:sum(cells,"groundP"),pond:p,
-   oxygen,oxygenError:oxygen-ledger.initialO2-ledger.oxygenIn+ledger.oxygenOut+ledger.respirationO2+ledger.nitrificationO2,soilRedox:sum(land,"redox")/Math.max(1,land.length),soilPHMean:sum(land,"soilPH")/Math.max(1,land.length),
+   oxygen,oxygenError:stableSum([oxygen,-ledger.initialO2,-ledger.oxygenIn,ledger.oxygenOut,ledger.respirationO2,ledger.nitrificationO2]),soilRedox:sum(land,"redox")/Math.max(1,land.length),soilPHMean:sum(land,"soilPH")/Math.max(1,land.length),
    ammonium:land.reduce((s,c)=>s+C(c.ammoniumN,0,c.nMass),0),nitrate:land.reduce((s,c)=>s+Math.max(0,c.nMass-c.ammoniumN),0)};
  }
- return {initialize,pause,restore,save:()=>({...ledger}),availableN,uptake,turnover,addP,exportP,wash,drink,excrete,step,stats,enabled:()=>enabled};
+ return {initialize,pause,restore,save:()=>({...ledger,compensation:{...correction}}),availableN,uptake,turnover,addP,exportP,wash,drink,excrete,step,stats,enabled:()=>enabled};
 }

@@ -1,4 +1,4 @@
-import {solarPosition} from "./island-environment.js?v=behavior-1";
+import {solarPosition} from "./island-environment.js?v=precision-7";
 import {WORLD} from "./island-core.js?v=behavior-1";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.

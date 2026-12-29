@@ -1,14 +1,14 @@
-import {createSoilChemistry} from "./island-chemistry.js?v=behavior-1";
-import {ENV,vaporCapacityRatio,radiationBudget,sensibleFlux,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=behavior-1";
+import {createSoilChemistry} from "./island-chemistry.js?v=precision-7";
+import {ENV,vaporCapacityRatio,radiationBudget,sensibleFlux,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=precision-7";
 import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS} from "./island-core.js?v=behavior-1";
-import {createCloudCycle} from "./island-cloud-cycle.js?v=behavior-1";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=precision-7";
 import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=behavior-1";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
 import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=behavior-1";
-import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=behavior-1";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=behavior-1";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-7";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-7";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=area*.15,surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;
@@ -65,7 +65,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     const cloudFlux=clouds.step(dt,{weather,regional,daylight,season,time,local,manual});vapor+=cloudFlux.vaporDelta;waterIn(cloudFlux.input,"localMoisture");waterOut(cloudFlux.output,"cloudOutflow");
     for(const c of cells){
       const oldShear=c.shearStressPa||0;c.runoff=0;c.flowRate=0;c.flowTo=null;c.flowVelocity=0;c.shearStressPa=0;c.criticalShearPa=criticalShear(c);const groundTemp=c.pondCell?c.temp:.70*c.temp+.30*c.surfaceTemp,warm=Math.max(0,groundTemp),cold=Math.max(0,-groundTemp),mulch=mulchAt(c.p);
-      const rain=dt*area*c.cloudRain*.0027,snow=dt*area*c.cloudSnow*.0018;rainTotal+=rain+snow;lastRain+=rain+snow;c.rain=c.cloudRain*(1-c.shelter*.66);c.snowRate=c.cloudSnow*(1-c.shelter*.42);
+      const rain=dt*area*c.cloudRain*RAIN_DEPTH_PER_ACTIVE_SECOND,snow=dt*area*c.cloudSnow*SNOW_DEPTH_PER_ACTIVE_SECOND;rainTotal+=rain+snow;lastRain+=rain+snow;c.rain=c.cloudRain*(1-c.shelter*.66);c.snowRate=c.cloudSnow*(1-c.shelter*.42);
       const roof=roofAt(c.p);if(roof>=0&&buildings[roof]){const b=buildings[roof];b.roofWater+=rain;b.roofSnow+=snow;}
       else if(c.pondCell){pondAdd(rain,Math.max(0,c.airTemp));if(c.temp<0)pondIce+=snow;else pondAdd(snow,0,0);}
       else{c.surfaceV+=rain;c.snowV+=snow;}
@@ -104,7 +104,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     groundwater.step(dt,{pondLevel:pondSurface(),pondIn:(q,n,t,load)=>{pondAdd(q,t,5,load,"deep","baseflow");pondN+=n;},pondOut:req=>{const q=Math.min(req,pondLiquid),n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.80);pondN-=n;const load=pondRemove(q,"seepage","deep");return {q,n,load};},exportOut:(q,n,load)=>{exportWater(q,"groundwater");nExport+=n;exportCarbon(load);}});
     // Fixed hydrology substeps with synchronized donor/receiver transfers.
     // Maximum 0.10 model seconds per transport step, independently of render FPS.
-    const substeps=Math.max(1,Math.ceil(dt/TRANSPORT_DT));for(let i=0;i<substeps;i++)flowStep(dt/substeps);
+    const substeps=hydraulicSubsteps(cells,{dt,area,pondLevel:pondSurface(),edgeDistance:p=>terrain.edgeDistance(p)});for(let i=0;i<substeps;i++)flowStep(dt/substeps);
     // Pond liquid/ice and vapor use the same volume ledger.
     const total=pondLiquid+pondIce,level=pondSurface(),pondArea=terrain.pondArea(level);
     // A shared air/pond sensible transfer and energy-limited phase transitions.
