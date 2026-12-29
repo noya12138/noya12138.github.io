@@ -4,7 +4,7 @@ const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=C(x);return x*x*(3-2*x);};
 const len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 export const EXIT_Z=-.43,EXIT_LENGTH=.66,EXIT_INSET=.58;
-export function residentLayout({outline,letters,bw,gap,startX,buildingZones}){
+export function legacyResidentLayout({outline,letters,bw,gap,startX,buildingZones}){
  const xs=[];
  for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length];if((a[1]<=EXIT_Z&&b[1]>EXIT_Z)||(b[1]<=EXIT_Z&&a[1]>EXIT_Z))xs.push(a[0]+(b[0]-a[0])*(EXIT_Z-a[1])/(b[1]-a[1]));}
  const exits=[{x:Math.min(...xs),dir:-1,z:EXIT_Z},{x:Math.max(...xs),dir:1,z:EXIT_Z}];
@@ -47,7 +47,7 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
   else{
    const direction=work?1:-1;r.direction=direction;
    // Late arrivals and rough ground change pace, but there is no teleport.
-   const speed=1.52*(1-.24*rain-.38*snow-.22*C(c.ice||0)-.14*C(c.water||0)-.10*wind)*(.82+.18*C(r.warmth*1.6));
+   const speed=1.68*(1-.24*rain-.38*snow-.22*C(c.ice||0)-.14*C(c.water||0)-.10*wind)*(.82+.18*C(r.warmth*1.6));
    let yieldFactor=1;
    if(duckPos&&len(pos,duckPos)<.40&&outside)yieldFactor=.30;
    for(let j=0;j<people.length;j++)if(j!==i&&people[j].distance>0&&people[j].distance<plans[j].length&&len(pos,previous[j])<.24&&j<i)yieldFactor=Math.min(yieldFactor,.35);
@@ -68,4 +68,28 @@ export function residentViews(people,plans){
  return people.map((r,i)=>{const p=plans[i],q=residentPosition(p,r.distance),visible=r.distance>.015&&r.distance<p.length-.015;
   return {...r,p:q.p,height:p.height,building:p.building,door:p.door,exit:p.exit,visible,arrival:smooth(Math.min(r.distance,p.length-r.distance)/.18)};
  });
+}
+
+// Residents approach the existing curving dirt path from each doorway and
+// follow it to the island edge. The edge is a virtual off-island boundary,
+// not a bridge or a physically unsupported walk through empty space.
+export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor}){
+ function road(x,lane=0){let z=trailZ(x)+lane;for(let i=0;i<8&&pondFactor([x,z])<1.18;i++)z-=.035;return z;}
+ function shore(dir,lane=0){let inside=0,outside=9;for(let k=0;k<40;k++){const m=(inside+outside)/2,x=m*dir;if(onIsland([x,road(x,lane)]))inside=m;else outside=m;}return (inside-.075)*dir;}
+ const exits=[-1,1].map(dir=>{const x=shore(dir);return {x,z:road(x),dir};});
+ const plans=[];
+ for(let i=0;i<letters.length;i++){
+  const b=buildingZones[i],z=(b.z1+b.z2)/2,row=letters[i].at(-1);
+  for(let c=0;c<5;c++)if(row[c]==="1"&&(c+i)%4===0){
+   const id=plans.length,x=startX+i*(5*bw+gap)+(c+.5)*bw,dir=x<0?-1:1,lane=[-.13,-.04,-.20,-.09,-.16][id%5],join=id===1?x+.42:x,end=shore(dir,lane),home=[x,z+.55];
+   const pts=[home,[x,z+.80],[x+(join-x)*.65,.20],[join,road(join,lane)-.25],[join,road(join,lane)]],roadStart=pts.length-1;
+   const count=Math.max(1,Math.ceil(Math.abs(end-join)/.20));for(let j=1;j<=count;j++){const xx=join+(end-join)*j/count;pts.push([xx,road(xx,lane)]);}
+   const dist=[0];for(let k=1;k<pts.length;k++)dist.push(dist[k-1]+len(pts[k-1],pts[k]));
+   plans.push({id,building:i,door:c,home,exit:dir,pts,dist,length:dist.at(-1),roadStart:dist[roadStart],height:[.345,.325,.365,.335,.352][id%5],offset:[0,.030,.016,.043,.023][id%5]});
+  }
+ }
+ return {plans,exits};
+}
+export function migrateResidentRoutes(people,oldPlans,plans){
+ return people.map((r,i)=>{const p=plans[i],old=oldPlans[i],ratio=C(r.distance/Math.max(.001,old.length)),distance=r.mode==="away"?p.length:["home","sheltering"].includes(r.mode)?0:p.length*ratio;const yaw=residentPosition(p,distance).yaw+(r.direction===-1?Math.PI:0);return {...r,distance,yaw};});
 }

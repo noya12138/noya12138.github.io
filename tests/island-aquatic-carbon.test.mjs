@@ -36,5 +36,5 @@ test("whole island carries water carbon through storm, drought, freezing and tha
 test("v8-style migration funds new carbon reservoirs from existing mass rather than creating carbon or nitrogen",()=>{
  const w=createIslandWorld({seed:8});for(let i=0;i<180;i++)w.advance(1/30);const v=w.snapshot(),cp=w.saveState();cp.version=8;const q=v.ecology.waterQuality.carbon;cp.carbon.air+=cp.carbon.methaneAir+q.total;delete cp.carbon.methaneAir;cp.hydrology.pondN+=q.organicN;delete cp.hydrology.pondBiogeochemistry;
  for(const c of cp.field){c.soilCarbon+=landCarbon(c);c.nMass+=landOrganicN(c);for(const k of LAND_C)delete c[k];}
- const r=createIslandWorld({seed:cp.seed,checkpoint:cp}),e=r.snapshot().ecology;assert.equal(r.saveState().version,9);assert(e.waterQuality.carbon.total>0);assert(Math.abs(e.carbon.total-v.ecology.carbon.total)<1e-8);assert(Math.abs(e.nTotal-v.ecology.nTotal)<1e-8);assert(Math.abs(e.carbon.error)<1e-8&&Math.abs(e.nError)<1e-8);w.dispose();r.dispose();
+ const r=createIslandWorld({seed:cp.seed,checkpoint:cp}),e=r.snapshot().ecology;assert.equal(r.saveState().version,10);assert(e.waterQuality.carbon.total>0);assert(Math.abs(e.carbon.total-v.ecology.carbon.total)<1e-8);assert(Math.abs(e.nTotal-v.ecology.nTotal)<1e-8);assert(Math.abs(e.carbon.error)<1e-8&&Math.abs(e.nError)<1e-8);w.dispose();r.dispose();
 });

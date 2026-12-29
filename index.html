@@ -335,6 +335,36 @@
     @media(max-width:690px){.view-switch{top:12px;right:12px}.world-entry{top:12px;left:12px}.world-entry button{padding:0 10px}.world-entry .world-cancel{padding:0}.world-entry svg{width:18px;height:18px}#world-entry-label{max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.island-view{aspect-ratio:1/1.2;min-height:340px}.island-view .island-caption{left:4%;bottom:5%}}
     @media(max-width:840px) and (orientation:portrait),(max-width:560px){body.world-page-open{--scene-height:44dvh;height:var(--scene-height);min-height:0;max-height:var(--scene-height);padding:56px 10px 6px}body.world-page-open .island-view{height:100%;min-height:0;aspect-ratio:auto;max-height:none}body.world-page-open .view-switch{right:12px;top:12px}body.world-page-open .island-caption{bottom:0;left:2%;font-size:.64rem;gap:0}body.world-page-open .island-caption a{font-size:.72rem}.world-page{inset:var(--scene-height) 0 0;width:100%;height:calc(100dvh - var(--scene-height));border-left:0;border-top:1px solid var(--station-rule);animation:station-fade .15s ease-out}.world-page-shell{padding:0 18px}.world-page-header{padding:11px 0 0}.station-heading{padding-bottom:9px}.station-heading small{display:none}.world-page-header h1{font-size:1.5rem}.world-back{height:36px;min-height:36px}.world-back svg{transform:rotate(90deg)}.station-panel{padding-top:17px}.world-card{padding-bottom:15px;margin-bottom:15px}.station-tabs button{min-height:42px}.pouch-slots button{min-height:60px}}
     @media(prefers-reduced-motion:reduce){.world-page,.station-panel{animation:none}}
+
+    /* Compact field notes: overview, expandable ecological records. */
+    body.world-page-open{--sidebar-width:clamp(320px,32vw,440px)}
+    .station-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .station-tabs button{font-size:.78rem;padding-inline:3px}
+    .station-dayline{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--station-rule);padding:0 0 12px;margin:0 0 18px;color:var(--station-muted);font-size:.79rem}
+    .station-dayline strong{font:500 .92rem/1.3 ui-monospace,Consolas,monospace;color:var(--station-ink)}
+    .resident-ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .resident-ledger>div{border-left:1px solid var(--station-rule);padding-left:12px}
+    .resident-ledger>div:first-child{padding-left:0;border-left:0}
+    .resident-ledger strong{display:block;font:400 1.65rem/1 Georgia,"Times New Roman",serif;color:var(--station-ink);font-variant-numeric:lining-nums tabular-nums}
+    .resident-ledger span{display:block;font-size:.73rem;color:var(--station-muted);margin-top:5px;white-space:nowrap}
+    .station-sr{position:absolute!important;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+    .ecology-intro{padding-bottom:14px;margin-bottom:0}
+    .ecology-intro .world-card-note{margin:0}
+    .ecology-intro .world-reading{font-family:ui-monospace,Consolas,monospace;font-size:.71rem;margin-top:10px}
+    .station-details{border-bottom:1px solid var(--station-rule);margin:0}
+    .station-details summary{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;gap:8px;align-items:center;cursor:pointer;padding:15px 0;list-style:none;min-width:0}
+    .station-details summary::-webkit-details-marker{display:none}
+    .station-details summary span{font:400 1.1rem/1.25 Georgia,"Times New Roman",serif;color:var(--station-ink)}
+    .station-details summary small{font-size:.68rem;color:var(--station-muted);text-align:right;line-height:1.25}
+    .station-details summary::after{content:"";width:7px;height:7px;border-right:1px solid var(--station-muted);border-bottom:1px solid var(--station-muted);transform:rotate(-45deg);justify-self:center}
+    .station-details[open] summary::after{transform:rotate(45deg)}
+    .station-details summary:hover{color:var(--station-ink);background:var(--station-field)}
+    .station-details summary:focus-visible{outline:2px solid var(--station-accent);outline-offset:3px}
+    .station-records{margin:0 0 12px;padding:0}
+    .station-records>div{display:grid;grid-template-columns:minmax(82px,31%) minmax(0,1fr);gap:8px;align-items:baseline;padding:9px 0;border-top:1px solid var(--station-rule)}
+    .station-records dt{font-size:.73rem;color:var(--station-muted);line-height:1.4}
+    .station-records dd{min-width:0;margin:0;font-size:.78rem;line-height:1.5;color:var(--station-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    @media(max-width:480px){.station-tabs button{font-size:.74rem}.station-details summary{padding:12px 0}.station-panel{padding-top:16px}.station-records>div{grid-template-columns:minmax(75px,30%) minmax(0,1fr);gap:7px}.resident-ledger span{font-size:.68rem}}
   </style>
 </head>
 <body>
@@ -378,40 +408,61 @@
         <div class="station-heading"><div><small>NOYA / ISLAND</small><h1 id="world-page-title">Field station</h1></div><button type="button" id="world-back" class="world-back" aria-label="Collapse World sidebar" title="Close console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
         <div class="station-tabs" role="tablist" aria-label="World console">
           <button type="button" id="tab-observe" role="tab" aria-controls="panel-observe" aria-selected="true" tabindex="0" data-station-tab="observe">Observe</button>
+          <button type="button" id="tab-ecology" role="tab" aria-controls="panel-ecology" aria-selected="false" tabindex="-1" data-station-tab="ecology">Ecology</button>
           <button type="button" id="tab-climate" role="tab" aria-controls="panel-climate" aria-selected="false" tabindex="-1" data-station-tab="climate">Climate</button>
           <button type="button" id="tab-influence" role="tab" aria-controls="panel-influence" aria-selected="false" tabindex="-1" data-station-tab="influence">Influence</button>
         </div>
       </header>
       <div class="world-grid">
-        <div class="station-panel" id="panel-observe" role="tabpanel" aria-labelledby="tab-observe" data-station-panel="observe"><section class="world-card" aria-labelledby="duck-title">
-          <h2 id="duck-title">Inhabitant</h2>
-          <strong id="island-action" class="world-emphasis" role="status">Exploring the island</strong>
-          <div class="world-meters"><div class="world-meter"><label for="duck-energy-meter">Energy<span id="duck-energy-value">85%</span></label><meter id="duck-energy-meter" min="0" max="100" value="85">85%</meter></div><div class="world-meter"><label for="duck-full-meter">Fullness<span id="duck-full-value">76%</span></label><meter id="duck-full-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="duck-water-meter">Hydration<span id="duck-water-value">82%</span></label><meter id="duck-water-meter" min="0" max="100" value="82">82%</meter></div></div>
-          <span id="duck-metrics" class="world-reading">Dry</span>
-          <span id="duck-motive" class="world-reading">Exploration</span>
-          <p id="pouch-detail" class="world-card-note">Duck acts independently.</p>
-        </section>
-<section class="world-card" aria-labelledby="ecosystem-title">
-          <h2 id="ecosystem-title">Island conditions</h2>
-          <span id="local-metrics" class="world-reading">Local soil · light · shelter</span>
-          <span id="eco-metrics" class="world-reading">Pond · humidity · plants</span>
-          <span id="water-quality" class="world-reading">Water chemistry · aquatic life</span>
-          <span id="terrain-metrics" class="world-reading">Sediment · roof runoff</span>
-              <span id="thermal-metrics" class="world-reading">Ground — · soil —</span>
-          <span id="groundwater-metrics" class="world-reading">Groundwater —</span>
-          <span id="pond-layers" class="world-reading">Pond layers —</span>
-          <span id="aquatic-carbon" class="world-reading">Pond carbon</span>
-          <span id="aquatic-carbon-flux" class="world-reading">Aquatic carbon flux</span>
-          <span id="aquatic-carbon-biota" class="world-reading">Aquatic biota</span>
-          <span id="aquatic-carbon-chemistry" class="world-reading">Water chemistry</span>
-          <span id="vapor-cycle" class="world-reading">Dew/frost —</span>
-          <span id="carbon-cycle" class="world-reading">Carbon cycle —</span>
-          <span id="resident-metrics" class="world-reading">Residents</span>
-          <span id="material-cycle" class="world-reading">Material condition —</span>
-          <span id="building-cycle" class="world-reading">Building condition —</span>
-          <div class="world-meters"><div class="world-meter"><label for="pond-fill-meter">Pond level<span id="pond-fill-value">76%</span></label><meter id="pond-fill-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="air-humidity-meter">Air humidity<span id="air-humidity-value">56%</span></label><meter id="air-humidity-meter" min="0" max="100" value="56">56%</meter></div></div>
-          <p class="world-card-note">Readings follow the inspected location or the duck.</p>
-        </section></div>
+        <div class="station-panel" id="panel-observe" role="tabpanel" aria-labelledby="tab-observe" data-station-panel="observe">
+          <div class="station-dayline"><span id="overview-season">Spring · Clear</span><strong id="overview-clock">08:00</strong></div>
+          <section class="world-card" aria-labelledby="duck-title">
+            <h2 id="duck-title">Duck</h2><strong id="island-action" class="world-emphasis" role="status">Exploring the island</strong>
+            <div class="world-meters"><div class="world-meter"><label for="duck-energy-meter">Energy<span id="duck-energy-value">85%</span></label><meter id="duck-energy-meter" min="0" max="100" value="85">85%</meter></div><div class="world-meter"><label for="duck-full-meter">Fullness<span id="duck-full-value">76%</span></label><meter id="duck-full-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="duck-water-meter">Hydration<span id="duck-water-value">82%</span></label><meter id="duck-water-meter" min="0" max="100" value="82">82%</meter></div></div>
+            <span id="duck-metrics" class="world-reading">Dry</span><span id="duck-motive" class="world-reading">Exploration</span>
+          </section>
+          <section class="world-card" aria-labelledby="residents-title">
+            <h2 id="residents-title">Residents</h2>
+            <div class="resident-ledger"><div><strong id="station-home">5</strong><span>At home</span></div><div><strong id="station-travel">0</strong><span>Travelling</span></div><div><strong id="station-away">0</strong><span>Off island</span></div></div>
+            <span id="resident-metrics" class="station-sr">Residents</span>
+          </section>
+          <section class="world-card" aria-labelledby="snapshot-title">
+            <h2 id="snapshot-title">Island at a glance</h2><span id="eco-metrics" class="world-reading">Pond · humidity · plants</span>
+            <div class="world-meters"><div class="world-meter"><label for="pond-fill-meter">Pond level<span id="pond-fill-value">76%</span></label><meter id="pond-fill-meter" min="0" max="100" value="76">76%</meter></div><div class="world-meter"><label for="air-humidity-meter">Air humidity<span id="air-humidity-value">56%</span></label><meter id="air-humidity-meter" min="0" max="100" value="56">56%</meter></div></div>
+          </section>
+          <section class="world-card" aria-labelledby="inspect-title">
+            <h2 id="inspect-title">Inspection</h2><p id="pouch-detail" class="world-card-note">Select a subject or follow the duck.</p><span id="local-metrics" class="world-reading">Local soil · light · shelter</span>
+          </section>
+        </div>
+        <div class="station-panel" id="panel-ecology" role="tabpanel" aria-labelledby="tab-ecology" data-station-panel="ecology" hidden>
+          <section class="world-card ecology-intro"><h2>Ecosystem</h2><p class="world-card-note">Matter and energy move between land, water and organisms.</p><span id="mass-balance" class="world-reading">Matter balance</span></section>
+          <details class="station-details" open><summary><span>Water &amp; carbon</span><small id="pond-summary">Pond</small></summary>
+            <dl class="station-records">
+              <div><dt>Water quality</dt><dd id="water-quality">—</dd></div>
+              <div><dt>Water layers</dt><dd id="pond-layers">—</dd></div>
+              <div><dt>Carbon pools</dt><dd id="aquatic-carbon">—</dd></div>
+              <div><dt>Living &amp; mineral C</dt><dd id="aquatic-carbon-biota">—</dd></div>
+              <div><dt>Carbon transfers</dt><dd id="aquatic-carbon-flux">—</dd></div>
+              <div><dt>Chemistry &amp; gas flux</dt><dd id="aquatic-carbon-chemistry">—</dd></div>
+            </dl>
+          </details>
+          <details class="station-details"><summary><span>Land &amp; vegetation</span><small id="land-summary">Grass and trees</small></summary>
+            <dl class="station-records">
+              <div><dt>Vegetation</dt><dd id="vegetation-reading">—</dd></div>
+              <div><dt>Carbon uptake</dt><dd id="carbon-cycle">—</dd></div>
+              <div><dt>Soil heat</dt><dd id="thermal-metrics">—</dd></div>
+              <div><dt>Groundwater</dt><dd id="groundwater-metrics">—</dd></div>
+              <div><dt>Moisture exchange</dt><dd id="vapor-cycle">—</dd></div>
+              <div><dt>Sediment &amp; roof</dt><dd id="terrain-metrics">—</dd></div>
+            </dl>
+          </details>
+          <details class="station-details"><summary><span>Built environment</span><small id="built-summary">Condition</small></summary>
+            <dl class="station-records">
+              <div><dt>Materials</dt><dd id="material-cycle">—</dd></div>
+              <div><dt>Buildings</dt><dd id="building-cycle">—</dd></div>
+            </dl>
+          </details>
+        </div>
         <div class="station-panel" id="panel-climate" role="tabpanel" aria-labelledby="tab-climate" data-station-panel="climate" hidden><section class="world-card" aria-labelledby="weather-title">
           <h2 id="weather-title">Atmosphere</h2><div class="station-weather"><div><div id="station-temp" class="station-weather-number">13°</div>
           <div class="climate-state" id="climate-state">Spring · Clear</div>
@@ -609,7 +660,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=aquatic-carbon-20261229"></script>
+  <script type="module" src="./js/island-renderer.js?v=trail-console-20261229"></script>
 
 </body>
 </html>

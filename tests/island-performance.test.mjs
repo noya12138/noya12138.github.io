@@ -41,3 +41,13 @@ test("vegetation painting exposes soil after actual grass biomass loss without c
  let changed=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])changed++;
  assert(changed>TX*TZ*.35);assert.deepEqual(roughA,roughB);console.log("Bare turf pixels",changed);
 });
+test("grass loss gradients blend rather than producing square cell boundaries; road continues to shore",()=>{
+ const TX=240,TZ=144,noise=new Float32Array(TX*TZ).fill(.5),rnd=()=>.5;
+ const cells=[];for(let i=0;i<28;i++)for(let j=0;j<18;j++)cells.push({i,j,water:0,moisture:.45,snow:0,nutrient:.4,compaction:0,ice:0,erosion:0,grassHabitat:1,grassShoot:i<14?0:.009});
+ const grid=buildFieldGrid(cells),palette={grass1:"#83ab73",grass3:"#83ab73",trail:"#b3a17d"},a=new Uint8Array(TX*TZ*4),b=new Uint8Array(a.length),r=new Uint8Array(a.length);
+ const old=createSoilRaster(TX,TZ,noise,trailZ,rnd),newPath=createSoilRaster(TX,TZ,noise,trailZ,rnd,{extendTrail:true});
+ newPath.paint(grid,palette,a,r,{vegetation:true});old.paint(grid,palette,b,r,{vegetation:true});
+ const row=20;let max=0;for(let i=115;i<125;i++)for(let k=0;k<3;k++)max=Math.max(max,Math.abs(a[(row*TX+i)*4+k]-a[(row*TX+i+1)*4+k]));assert(max<12);
+ const x=7.35,z=trailZ(x),ix=Math.floor((x+8.5)/17*TX),iz=Math.floor((z+5.1)/10.2*TZ),offset=(iz*TX+ix)*4;
+ assert(Math.abs(a[offset]-b[offset])>15);console.log("Smooth boundary maximum adjacent RGB change",max);
+});

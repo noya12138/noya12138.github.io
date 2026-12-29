@@ -1,8 +1,8 @@
-import {residentLayout,makeResidents,advanceResidents,residentViews,checkResidents} from "./island-residents.js?v=residents-1";
+import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidents,residentViews,checkResidents} from "./island-residents.js?v=trail-1";
 import {initTurf,advanceTurf,checkTurf,turfCarbon} from "./island-vegetation.js?v=growth-1";
 import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=precision-5";
 import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=precision-5";
-import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=aquatic-carbon-1";
+import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=trail-1";
 import {createLandHeat} from "./island-transport.js?v=precision-5";
 import {createTerrain} from "./island-terrain.js";
 import {createHydrology} from "./island-hydrology.js?v=aquatic-carbon-1";
@@ -29,7 +29,7 @@ import {PLANTS,regionalWeather,initAir,advanceAtmosphere,reliefSampler,reliefMes
       const margin=.65, cell=.23, originNav=[-8.5,-5.0];
       const buildingZones=letters.map((_,i)=>({x1:startX+i*(5*bw+gap)-.11,x2:startX+i*(5*bw+gap)+5*bw+.11,z1:-2.3,z2:-1.06}));
       const treeZones=treeSpecs;
-export const islandResidents=residentLayout({outline,letters,bw,gap,startX,buildingZones});
+
       const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
       function segDistance(p,a,b) {
         const dx=b[0]-a[0],dz=b[1]-a[1],f=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz),0,1);
@@ -65,6 +65,9 @@ export const islandResidents=residentLayout({outline,letters,bw,gap,startX,build
           const a=outline[i],b=outline[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
         }return inside;
       }
+const residentConfig={outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor};
+export const islandResidents=residentLayout(residentConfig);
+const legacyResidents=legacyResidentLayout(residentConfig);
 const terrain=createTerrain(outline,pond,puddles,buildingZones);
 export const terrainHeight=terrain.height,terrainMesh=terrain.mesh;
 export {forceLabels,clamp,outline,allowedWeather,seasonLabel,weatherLabel,mixHex,smooth,wave,random01,trailZ,letters,bw,bh,gap,span,startX,treeSpecs,buildingZones,dist,free,clearSegment,itemTypes,puddles,pond,pondFactor,onIsland};
@@ -349,10 +352,10 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
         showAction("Duck leaves the "+itemTypes[o.kind].name.toLowerCase());actionUntil=seconds+2;return true;
       }
       function releaseTreeItem(index){
-        if(seconds-treeDropAt[index]<3.4||worldItems.length>=worldCapacity)return;
-        treeDropAt[index]=seconds;const [x,z]=treeSpecs[index],kind=seasonName==="spring"?(simulationRandom()<.55?"flower":"seed"):seasonName==="autumn"?"leaf":seasonName==="winter"?"seed":(simulationRandom()<.56?"seed":"leaf");
-        const n=organicOf(kind),mass=defaultCarbon(kind,n),pool=treeCarbon[index];if(treeN[index]<n+.008||pool.reserve+pool.leaf+pool.root+pool.stem<mass)return;
-        const child=addGroundItem(kind,[x+(x>0?-1.25:1.25)+weatherNow.wind*.21,z-.33+(simulationRandom()-.5)*.6],"loose",null,physics?treeSpecs[index][2]*1.25:null,n,mass);if(child){treeN[index]-=n;takeBiomass(pool,mass,kind==="leaf"?["leaf","reserve","stem","root"]:undefined);births++;}
+        const needle=index===0,interval=needle?7.5:seasonName==="autumn"?3.4:6.4;if(seconds-treeDropAt[index]<interval||worldItems.length>=worldCapacity)return;
+        treeDropAt[index]=seconds;const [x,z]=treeSpecs[index],kind=needle?(seasonName==="winter"||simulationRandom()<.64?"seed":"leaf"):seasonName==="spring"?(simulationRandom()<.55?"flower":"seed"):seasonName==="autumn"?"leaf":seasonName==="winter"?"seed":(simulationRandom()<.56?"seed":"leaf");
+        const n=organicOf(kind),mass=defaultCarbon(kind,n),pool=treeCarbon[index];const poolKey=kind==="leaf"?"leaf":"reserve",floor=poolKey==="leaf"?(needle?.18:.025):.015;if(treeN[index]<n+.008||pool[poolKey]-floor<mass)return;
+        const child=addGroundItem(kind,[x+(x>0?-1.25:1.25)+weatherNow.wind*.21,z-.33+(simulationRandom()-.5)*.6],"loose",null,physics?treeSpecs[index][2]*1.25:null,n,mass);if(child){treeN[index]-=n;takeBiomass(pool,mass,[poolKey]);births++;}
       }
       function ensureMaterial(o,temp=13){if(!o.material||o.material.kind!==o.kind){const prior=o.material;o.material=makeMaterial(o.kind,prior?.temp??temp,itemCarbon(o));o.material.frozenWater=Math.min(o.boundWater||0,prior?.frozenWater||0);}return o.material;}
       function exchangeItemWater(o,p,dt){
@@ -531,7 +534,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
         advanceField(dt);
         for(let i=0;i<treeSpecs.length;i++){
           const [x,z]=treeSpecs[i],c=localEnv([x,z]),ex=exposureAt([x,z],w),stress=clamp(Math.max(0,.28-c.moisture)*1.6+Math.max(0,c.water-.65)+Math.max(0,c.temp-31)*.05+Math.max(0,-c.temp-3)*.035,0,1);
-          const canopySun=daylight*(1-c.airCloud*.65),pool=treeCarbon[i],bio=plantMetabolism(pool,dt,{sun:canopySun,temp:c.temp,moistureFit:1-stress,rootAeration:c.rootOxygen,nutrientFit:clamp(c.nutrient*2.8,0,1),stress,tree:true,soilCell:c},carbon);const n=hydro.takeN([x,z],Math.min(dt*.00014*c.sun*(1-stress),pool.reserve/TREE_CN));treeN[i]+=n;allocateGrowth(pool,n,TREE_CN,{moistureFit:1-stress,rootAeration:c.rootOxygen,sun:canopySun,growth:treeVital[i]});hydro.transpire([x,z],dt*.00016*c.sun*(1-stress));treeVital[i]=clamp(treeVital[i]+dt*(.018*(1-stress)-.035*stress-(treeN[i]<.012?.012:0)-.02*bio.shortfall),.12,1);
+          const dormancy=clamp(seasonNow.winter*(i===0?.48:.96)+seasonNow.autumn*(i===0?.10:.38),0,1),canopySun=daylight*(1-c.airCloud*.65)*(1-dormancy*.78),pool=treeCarbon[i],bio=plantMetabolism(pool,dt,{sun:canopySun,temp:c.temp,moistureFit:1-stress,rootAeration:c.rootOxygen,nutrientFit:clamp(c.nutrient*2.8,0,1),stress,tree:true,dormancy,soilCell:c},carbon);const n=hydro.takeN([x,z],Math.min(dt*.00014*c.sun*(1-stress),pool.reserve/TREE_CN));treeN[i]+=n;allocateGrowth(pool,n,TREE_CN,{moistureFit:1-stress,rootAeration:c.rootOxygen,sun:canopySun,growth:treeVital[i]});hydro.transpire([x,z],dt*.00016*c.sun*(1-stress));treeVital[i]=clamp(treeVital[i]+dt*(.018*(1-stress)-.035*stress-(treeN[i]<.012?.012:0)-.02*bio.shortfall),.12,1);
           if(ex.wind>.64&&simulationRandom()<dt*(ex.wind-.55)*.9)shakeTree(i);
         }
         for(let i=0;i<buildingZones.length;i++){
@@ -673,16 +676,16 @@ function snapshot(){
 // Checkpoint captures all model state, rather than the renderer's derived view.
 // Static navigation and field topology are rebuilt from the versioned terrain.
 function saveState(){
-  const state={config,seconds,stepCount,accumulator,revision,regionalNow,autoWeather,autoWeatherAt,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemory,memoryAt,duckMetabolism,brain,treeCarbon,residents,actionText,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,timeChoice,timeFrom,timeAt,hop,held,disturbances,influenceEvents,duckAlarm,avoidedAt,seasonName,weatherName,sFrom,sAt,wFrom,wAt,seasonNow,weatherNow,priorSeasonChoice,manualSeasonStart,seasonFade,lastIntensity,tempFrom,tempMean,dayLengthNow,lengthFrom,duckPos,duckYaw,route,routeAt,pause,walking,destination,activityKind,intentWeather,wetness,snowCover,stepDistance,footSide,actionUntil,peckUntil,duckEnergy,duckFull,duckWet,duckFeels,carried,carryUntil,nextItemId,nextNaturalDrop,lastRetarget,fieldClock,fieldTick,treeN,duckN,nInput,nLost,nInitial,lastDropping,births,germinations,decomposed,drinks,treeShake,treeDropAt,footprints,bursts,ripples,shakeStress,treeVital,buildingState,worldItems};
+  const state={config,seconds,stepCount,accumulator,revision,regionalNow,autoWeather,autoWeatherAt,atmosphere,terrainRevision,duckCoreTemp,duckHealth,duckMemory,memoryAt,duckMetabolism,brain,treeCarbon,residents,residentRouteVersion:2,actionText,solarPhase,daylight,nightMix,twilight,airTemperature,iceCover,soilMoisture,canopyStress,leafFall,weatherEnergy,timeChoice,timeFrom,timeAt,hop,held,disturbances,influenceEvents,duckAlarm,avoidedAt,seasonName,weatherName,sFrom,sAt,wFrom,wAt,seasonNow,weatherNow,priorSeasonChoice,manualSeasonStart,seasonFade,lastIntensity,tempFrom,tempMean,dayLengthNow,lengthFrom,duckPos,duckYaw,route,routeAt,pause,walking,destination,activityKind,intentWeather,wetness,snowCover,stepDistance,footSide,actionUntil,peckUntil,duckEnergy,duckFull,duckWet,duckFeels,carried,carryUntil,nextItemId,nextNaturalDrop,lastRetarget,fieldClock,fieldTick,treeN,duckN,nInput,nLost,nInitial,lastDropping,births,germinations,decomposed,drinks,treeShake,treeDropAt,footprints,bursts,ripples,shakeStress,treeVital,buildingState,worldItems};
   state.carryUntil=Number.isFinite(carryUntil)?carryUntil:null;
-  return structuredClone({version:9,seed,random:[simulationRandom.state(),visualRandom.state()],state,
+  return structuredClone({version:10,seed,random:[simulationRandom.state(),visualRandom.state()],state,
     field:fieldCells.map(({neighbors,...c})=>c),hydrology:hydro.saveState(),thermal:landHeat.saveState(),carbon:carbon.save(),physics:physics?.saveState()??null});
 }
 function restoreState(raw){
-  if(![1,2,3,4,5,6,7,8,9].includes(raw?.version)||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
+  if(![1,2,3,4,5,6,7,8,9,10].includes(raw?.version)||raw.seed!==seed||!raw.state||!Array.isArray(raw.random)||raw.random.length!==2||!Array.isArray(raw.field)||raw.field.length!==fieldCells.length||Boolean(raw.physics)!==Boolean(physics))throw new Error("Incompatible ecosystem checkpoint");
   const {state:s,field:cells,hydrology}=structuredClone(raw);
   const reference=saveState().state;
-  if(raw.version<8&&!Object.hasOwn(s,"residents"))s.residents=makeResidents(islandResidents.plans,s.solarPhase,s.seasonName,Math.floor(.34+s.seconds/dayDuration));
+  if(raw.version<10&&s.residentRouteVersion!==2){if(Object.hasOwn(s,"residents")){if(!checkResidents(s.residents,legacyResidents.plans))throw Error("Invalid legacy resident state");s.residents=migrateResidentRoutes(s.residents,legacyResidents.plans,islandResidents.plans);}else s.residents=makeResidents(islandResidents.plans,s.solarPhase,s.seasonName,Math.floor(.34+s.seconds/dayDuration));s.residentRouteVersion=2;}else if(raw.version<8&&!Object.hasOwn(s,"residents"))s.residents=makeResidents(islandResidents.plans,s.solarPhase,s.seasonName,Math.floor(.34+s.seconds/dayDuration));
   if(!checkResidents(s.residents,islandResidents.plans))throw Error("Invalid resident state");
   if(raw.version===1){for(const k of ["regionalNow","autoWeather","autoWeatherAt","atmosphere","terrainRevision","duckCoreTemp","duckHealth","duckMemory","memoryAt"])if(!Object.hasOwn(s,k))s[k]=structuredClone(reference[k]);s.buildingState=s.buildingState.map(b=>({...initRoof(),...b}));for(let i=0;i<cells.length;i++){const c=cells[i],orig=fieldCells[i];for(const k of ["baseHeight","relief","meshRelief","sediment","erodible","pressure","airHumidity","airCloud","airTemp","windX","windZ","rootOxygen"])if(!Object.hasOwn(c,k))c[k]=orig[k];}for(const o of [...s.worldItems,...(s.held?[s.held]:[]),...(s.carried?[s.carried]:[])]){o.species??=speciesFor(o.p||s.duckPos,o.id);o.wear??=0;o.boundWater??=0;o.fruitN??=0;o.fruitRipeness??=0;}}
   if(raw.version<5){s.duckMetabolism=initDuckMetabolism(s.duckFull);s.brain=initBrain();s.treeCarbon=s.treeN.map(n=>makeBiomass(n*TREE_CN));for(const o of [...s.worldItems,...(s.held?[s.held]:[])]){delete o.biomass;delete o.carbon;if(o.stage==="planted")o.biomass=makeBiomass(o.organicN*HERB_CN,(o.fruitN||0)*HERB_CN);else o.carbon=defaultCarbon(o.kind,o.organicN);}}

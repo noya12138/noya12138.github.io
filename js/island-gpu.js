@@ -1,16 +1,16 @@
-import {createPeople} from "./island-people-render.js?v=residents-1";
+import {createPeople} from "./island-people-render.js?v=trail-1";
 import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=growth-1";
 import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=growth-1";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=trail-1";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
 import {reliefSampler,PLANTS} from "./island-systems.js?v=precision-5";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=aquatic-carbon-1";
+import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=trail-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -74,7 +74,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   };soilMat.customProgramCacheKey=()=>"island-foundation-clip-v1";
   const surface=tag(mesh(terrainGeo(),soilMat,scene,0,0,0,1,1,1,false),{kind:"ground"});
   const surfacePos=surface.geometry.attributes.position,baseVertexHeights=new Float64Array(surfacePos.count),vertexPoints=Array.from({length:surfacePos.count},(_,i)=>[surfacePos.getX(i),surfacePos.getZ(i)]);for(let i=0;i<vertexPoints.length;i++)baseVertexHeights[i]=baseTerrainHeight(vertexPoints[i]);
-  const soilRaster=createSoilRaster(TX,TZ,soilNoise,trailZ,random01);
+  const soilRaster=createSoilRaster(TX,TZ,soilNoise,trailZ,random01,{extendTrail:true});
   // Subdivided natural cliff side. The upper boundary stays exactly aligned
   // with the shared terrain; lower geological strata vary independently.
   const edgeSamples=[];for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],n=Math.ceil(dist(a,b)/.25);for(let j=0;j<n;j++){const f=j/n;edgeSamples.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);}}
@@ -206,7 +206,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   // It visually marks worn paths and exposed soil, without adding hidden bodies.
   const groundDetails=[];
   for(let i=0;i<340;i++){
-    const x=-6.05+12.1*random01(i+13141),z=trailZ(x)+(random01(i+5122)-.5)*.90;
+    const x=-7.65+15.3*random01(i+13141),z=trailZ(x)+(random01(i+5122)-.5)*.90;
     if(!onIsland([x,z])||pondFactor([x,z])<1.15)continue;
     const r=.014+random01(i+807)*.033;
     groundDetails.push({base:baseTerrainHeight([x,z]),p:[x,terrainHeight([x,z])+r*.15,z],r:[random01(i+936)*1.3,random01(i+739)*6.283,random01(i+202)*.7],s:[r,r*.36,r*(.65+random01(i+555)*.6)],c:[0xa39a83,0x8d9480,0xc9c1a4,0x6c7665][i%4]});
@@ -323,11 +323,12 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const cellAt=(x,z)=>gridAt(fieldGrid,Math.round((x+8.1)/.6),Math.round((z+5.1)/.6));
   function staticHeight(p,base){return terrainHeight.offset?base+terrainHeight.offset(p):base;}
   function updateSoil(v){soilRaster.paint(fieldGrid,v.renderPalette,texData,roughData,{vegetation:true});tex.needsUpdate=roughTex.needsUpdate=true;}
+  function smoothTurf(x,z){const fi=(x+8.1)/.6,fj=(z+5.1)/.6,ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;let total=0,grassShoot=0,snow=0,soilTemp=0,moisture=0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const c=gridAt(fieldGrid,ix+a,iz+b);if(!c)continue;const w=(a?dx:1-dx)*(b?dz:1-dz);total+=w;grassShoot+=w*(c.grassShoot??.0056);snow+=w*c.snow;soilTemp+=w*c.soilTemp;moisture+=w*c.moisture;}return total?{grassShoot:grassShoot/total,snow:snow/total,soilTemp:soilTemp/total,moisture:moisture/total}:cellAt(x,z);}
   function updateGrass(v){
     const leaf=new THREE.Color(v.renderPalette.leaf),grass2=new THREE.Color(v.renderPalette.grass2),dryColor=new THREE.Color(0xb6a06b),snowColor=new THREE.Color(0xe2eae2);
     let visible=0,heightSum=0;
     for(const {mesh:m,entries} of grasses){let count=0;const limit=Math.round(entries.length*detailScale);
-      for(let i=0;i<limit;i++){const p=entries[i],c=cellAt(p.x,p.z),grown=turfAppearance(c),rank=random01(p.x*81+p.z*119+228),emerge=smooth((grown.density-rank+.08)/.16);
+      for(let i=0;i<limit;i++){const p=entries[i],c=smoothTurf(p.x,p.z),grown=turfAppearance(c),rank=random01(p.x*81+p.z*119+228),emerge=smooth((grown.density-rank+.08)/.16);
         if(emerge<.012)continue;
         tmp.position.set(p.x,staticHeight([p.x,p.z],p.base)+.008,p.z);tmp.rotation.set(0,p.rot,.07);tmp.scale.set(p.scale*Math.sqrt(emerge),grown.height*p.scale*emerge,p.scale*Math.sqrt(emerge));tmp.updateMatrix();m.setMatrixAt(count,tmp.matrix);
         color.copy(leaf).lerp(grass2,p.tone*.57).lerp(dryColor,grown.dry*.8).lerp(snowColor,grown.snow*.8);m.setColorAt(count,color);count++;heightSum+=grown.height*emerge;}
@@ -385,7 +386,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);lastGrass=t;}
     turfSide.color.set(p.rim);
-    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*1.6));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);const occupants=v.residents?.filter(person=>person.building===i)||[],home=occupants.filter(person=>person.mode==="home"||person.mode==="sheltering").length;
+    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*.85));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.cracks.material.opacity=.20+.44*damage;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);const occupants=v.residents?.filter(person=>person.building===i)||[],home=occupants.filter(person=>person.mode==="home"||person.mode==="sheltering").length;
       b.glass.emissiveIntensity=s.light*(.35+night*1.6)*(occupants.length?.16+.84*home/occupants.length:1);
       for(const door of b.doorLeaves){const person=occupants.find(person=>person.door===door.c),distance=person?.distance??10,open=person?.visible&&distance<.55?smooth(1-distance/.55):0;const dt=door.last===null?0:clamp(t-door.last,0,.25);door.last=t;door.angle=reducedMotion()?open*1.43:door.angle+(open*1.43-door.angle)*(1-Math.exp(-dt/.09));door.leaf.rotation.y=-door.angle;}}
     for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),stress=v.shakeStress[i],vital=v.treeVital[i],grown=crownAppearance(v.treeBiomass?.[i],p,vital,stress,i===0);
@@ -427,7 +428,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   // Absolute azimuth: 0° faces the long building frontage from +Z.
   // Fit the full allowed range once, not the current angle. The same orthographic
   // projection is used throughout a drag, so rotation never zooms the world.
-  const framePoints=[];for(const e of islandResidents.exits){framePoints.push(new THREE.Vector3(e.x+e.dir*.75,.57,e.z-.30),new THREE.Vector3(e.x+e.dir*.75,.57,e.z+.30));}
+  const framePoints=[];
   for(const [x,z] of outline)for(const y of [-1.45,.32])for(const dx of [-.36,.36])for(const dz of [-.36,.36])framePoints.push(new THREE.Vector3(x+dx,y,z+dz));
   scene.updateMatrixWorld(true);
   for(const obj of pickable){if(!["building","tree"].includes(obj.userData.hit?.kind))continue;const b=new THREE.Box3().setFromObject(obj);if(b.isEmpty())continue;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])framePoints.push(new THREE.Vector3(x,y,z));}

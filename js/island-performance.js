@@ -34,24 +34,24 @@ const C=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rgb=hex=>{const v=parseInt(hex.slice(1),16);return [v>>16&255,v>>8&255,v&255];};
 // Geometry, noise, interpolation addresses and path mask do not change across
 // texture refreshes. Cache doubles to preserve the exact old pixel math.
-export function createSoilRaster(width,height,noise,trailZ,random01){
+export function createSoilRaster(width,height,noise,trailZ,random01,{extendTrail=false}={}){
  const n=width*height,indices=new Int16Array(n*4),weights=new Float64Array(n*4),nearest=new Int16Array(n),bases=new Float64Array(n),paths=new Float64Array(n),noiseA=new Float64Array(n),noiseB=new Float64Array(n);
  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
   const k=j*width+i,x=(i+.5)/width*17-8.5,z=(j+.5)/height*10.2-5.1,v=noise[k];
   bases[k]=C(.23+.23*Math.sin(x*.32)+.18*Math.cos(z*.57)+.47*v,0,1);
   const fi=(x+8.1)/.6,fj=(z+5.1)/.6,ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;
   for(let u=0;u<2;u++)for(let v2=0;v2<2;v2++){const at=k*4+u*2+v2;indices[at]=fieldIndex(ix+u,iz+v2);weights[at]=(u?dx:1-dx)*(v2?dz:1-dz);}
-  nearest[k]=fieldIndex(Math.round(fi),Math.round(fj));const path=Math.abs(x)<6.05?C((.47+.12*(v-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
+  nearest[k]=fieldIndex(Math.round(fi),Math.round(fj));const path=Math.abs(x)<(extendTrail?8.55:6.05)?C((.47+.12*(v-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
   paths[k]=path;noiseA[k]=(v-.5)*31;noiseB[k]=(random01(i*7+j*width+316)-.5)*(path>.5?23:8);
  }
  const wet=[59,88,67],snowRGB=[230,240,236],mud=[111,84,58],fertile=[105,151,76];
  function paint(grid,p,texData,roughData,{vegetation=false}={}){
   const a=rgb(p.grass1),b=rgb(p.grass3),trail=rgb(p.trail);
   for(let i=0;i<n;i++){
-   let water=0,moist=0,cover=0,nutrient=0,compact=0,ice=0,sum=0;
-   for(let q=0;q<4;q++){const k=i*4+q,c=grid[indices[k]];if(!c)continue;const x=weights[k];sum+=x;water+=x*c.water;moist+=x*c.moisture;cover+=x*c.snow;nutrient+=x*c.nutrient;compact+=x*c.compaction;ice+=x*c.ice;}
-   if(sum){water/=sum;moist/=sum;cover/=sum;nutrient/=sum;compact/=sum;ice/=sum;}
-   const base=bases[i],path=paths[i],damp=C(water*.55+Math.max(0,moist-.42)*.5,0,.7),local=grid[nearest[i]],bare=vegetation&&local?.grassHabitat>0?C((.0035-local.grassShoot)/.0035,0,1)*.55:0,earth=C(compact*.44+(local?.erosion||0)*.35+bare,0,vegetation?.84:.65),fert=C((nutrient-.38)*.4,0,.3),s=C(cover*.9+ice*.45,0,1),k=i*4;
+   let water=0,moist=0,cover=0,nutrient=0,compact=0,ice=0,bareSum=0,erosion=0,sum=0;
+   for(let q=0;q<4;q++){const k=i*4+q,c=grid[indices[k]];if(!c)continue;const x=weights[k];sum+=x;water+=x*c.water;moist+=x*c.moisture;cover+=x*c.snow;nutrient+=x*c.nutrient;compact+=x*c.compaction;ice+=x*c.ice;if(vegetation){erosion+=x*(c.erosion||0);bareSum+=x*(c.grassHabitat>0?C((.0035-c.grassShoot)/.0035,0,1)*.55:0);}}
+   if(sum){water/=sum;moist/=sum;cover/=sum;nutrient/=sum;compact/=sum;ice/=sum;bareSum/=sum;erosion/=sum;}
+   const base=bases[i],path=paths[i],damp=C(water*.55+Math.max(0,moist-.42)*.5,0,.7),local=grid[nearest[i]],bare=vegetation?bareSum*(.90+.18*base):0,earth=C(compact*.44+(vegetation?erosion:(local?.erosion||0))*.35+bare,0,vegetation?.84:.65),fert=C((nutrient-.38)*.4,0,.3),s=C(cover*.9+ice*.45,0,1),k=i*4;
    for(let c=0;c<3;c++){let x=a[c]*(1-base)+b[c]*base;x=x*(1-path)+trail[c]*path;x=x*(1-fert)+fertile[c]*fert;x=x*(1-earth)+mud[c]*earth;x=x*(1-damp)+wet[c]*damp;x=x*(1-s)+snowRGB[c]*s;texData[k+c]=C(x+noiseA[i]+noiseB[i],0,255);}
    texData[k+3]=255;const rough=C(230-water*120-ice*85,55,245);roughData[k]=roughData[k+1]=roughData[k+2]=rough;roughData[k+3]=255;
   }

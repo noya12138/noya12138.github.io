@@ -16,7 +16,8 @@ test("coupled climate, relief, roof, plants, aquatic life, animal memory and mat
     step(w,30);const s=w.snapshot(),e=s.ecology,a=s.atmosphere,q=e.waterQuality;
     maxWater=Math.max(maxWater,Math.abs(e.waterError));maxN=Math.max(maxN,Math.abs(e.nError));maxSed=Math.max(maxSed,Math.abs(e.sedimentError));pressure(a);
     peakRoof=Math.max(peakRoof,e.roofStorage);peakRunoff=Math.max(peakRunoff,...s.buildingState.map(b=>b.roofFlow));
-    peakFruit=Math.max(peakFruit,...s.worldItems.map(o=>o.fruitN||0));sawFruit||=s.worldItems.some(o=>o.kind==="fruit");rootLow=Math.min(rootLow,...s.fieldCells.map(c=>c.rootOxygen));for(const o of s.worldItems)if(o.stage==="planted")species.add(o.species);
+    // Track both ripening fruit on plants and detached fruit; the latter has already debited the parent pool.
+    peakFruit=Math.max(peakFruit,s.worldItems.reduce((sum,o)=>sum+(o.fruitN||0)+(o.kind==="fruit"?(o.organicN||0):0),0));sawFruit||=s.worldItems.some(o=>o.kind==="fruit");rootLow=Math.min(rootLow,...s.fieldCells.map(c=>c.rootOxygen));for(const o of s.worldItems)if(o.stage==="planted")species.add(o.species);
     temps.push(s.duckCoreTemp);press.push(a.pressure);oxygen.push(q.oxygen);drift=Math.max(drift,Math.hypot(a.driftX,a.driftZ));
     assert(s.fieldCells.every(c=>[c.pressure,c.windX,c.windZ,c.airCloud,c.airHumidity,c.rootOxygen,c.relief,c.meshRelief].every(Number.isFinite)));
     assert(q.oxygen>=0&&q.oxygen<=14&&q.pH>=5.6&&q.pH<=9&&q.fish>=0);assert(e.itemWater>=0);assert(s.duckMemorySize<=100);
@@ -48,5 +49,5 @@ test("v1 checkpoint migrates without changing identity, configuration or total n
  s.buildingState=s.buildingState.map(b=>({wet:b.wet,snow:b.snow,light:b.light}));for(const c of old.field)for(const k of ["baseHeight","relief","meshRelief","sediment","erodible","pressure","airHumidity","airCloud","airTemp","windX","windZ","rootOxygen"])delete c[k];
  for(const o of s.worldItems)for(const k of ["species","wear","boundWater","fruitN","fruitRipeness"])delete o[k];
  h.pondN+=aquaticN(h.aquatic);for(const k of ["aquatic","pondSilt","pondSuspended","sedimentExport","sedimentIn"])delete h[k];
- const restored=createIslandWorld({seed:12,checkpoint:old});const next=restored.saveState();assert.equal(next.version,9);assert.equal(next.seed,old.seed);assert.deepEqual(next.state.config,old.state.config);assert(Math.abs(restored.snapshot().ecology.waterError)<1e-8&&Math.abs(restored.snapshot().ecology.nError)<1e-8);step(restored,60);assert(Math.abs(restored.snapshot().ecology.waterError)<1e-8&&Math.abs(restored.snapshot().ecology.nError)<1e-8);
+ const restored=createIslandWorld({seed:12,checkpoint:old});const next=restored.saveState();assert.equal(next.version,10);assert.equal(next.seed,old.seed);assert.deepEqual(next.state.config,old.state.config);assert(Math.abs(restored.snapshot().ecology.waterError)<1e-8&&Math.abs(restored.snapshot().ecology.nError)<1e-8);step(restored,60);assert(Math.abs(restored.snapshot().ecology.waterError)<1e-8&&Math.abs(restored.snapshot().ecology.nError)<1e-8);
 });
