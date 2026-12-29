@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>noya</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <style>
     :root {
       color-scheme: light;
@@ -14,7 +15,7 @@
       --cover-ink: #f1f4e8;
       --mint: #bde7c9;
       --grid: #a6ccae26;
-      --sprite: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%2232%22%20viewBox%3D%220%200%20128%2032%22%20shape-rendering%3D%22crispEdges%22%3E%3Cg%20transform%3D%22translate(0%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V15H19V16H14V15H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V15H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(32%200)%22%3E%3Cg%20transform%3D%22translate(32%200)%20scale(-1%201)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM18%2025H22V27H24V29H17V27H18Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H21V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M3%2016H6V18H9V16H13V14H23V17H25V23H23V26H20V28H10V27H7V25H5V22H3Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M4%2018H6V20H9V18H13V16H22V18H24V23H22V25H20V26H10V25H7V23H6V21H4Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M7%2024H11V25H20V24H23V23H24V24H22V25H20V26H10V25H7Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M9%2019H17V20H19V23H16V24H11V23H9Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M10%2019H15V20H11V21H10Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M15%204H23V5H25V7H27V11H29V13H31V16H29V18H25V20H15V18H13V15H12V9H13V6H15Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M15%206H23V7H25V9H26V13H25V16H23V18H15V16H14V9H15Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M15%206H22V7H24V8H16V9H14V8H15Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M26%2012H28V13H30V15H28V16H25V14H26Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2215%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(64%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM18%2025H22V27H24V29H17V27H18Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H21V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M3%2016H6V18H9V16H13V14H23V17H25V23H23V26H20V28H10V27H7V25H5V22H3Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M4%2018H6V20H9V18H13V16H22V18H24V23H22V25H20V26H10V25H7V23H6V21H4Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M7%2024H11V25H20V24H23V23H24V24H22V25H20V26H10V25H7Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M9%2019H17V20H19V23H16V24H11V23H9Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M10%2019H15V20H11V21H10Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M15%204H23V5H25V7H27V11H29V13H31V16H29V18H25V20H15V18H13V15H12V9H13V6H15Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M15%206H23V7H25V9H26V13H25V16H23V18H15V16H14V9H15Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M15%206H22V7H24V8H16V9H14V8H15Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M26%2012H28V13H30V15H28V16H25V14H26Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2215%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(96%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V15H19V16H14V15H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V15H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+      --sprite: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2232%22%20viewBox%3D%220%200%20160%2032%22%20shape-rendering%3D%22crispEdges%22%3E%3Cg%20transform%3D%22translate(0%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V15H19V16H14V15H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V15H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(32%200)%22%3E%3Cg%20transform%3D%22translate(32%200)%20scale(-1%201)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM18%2025H22V27H24V29H17V27H18Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H21V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M3%2016H6V18H9V16H13V14H23V17H25V23H23V26H20V28H10V27H7V25H5V22H3Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M4%2018H6V20H9V18H13V16H22V18H24V23H22V25H20V26H10V25H7V23H6V21H4Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M7%2024H11V25H20V24H23V23H24V24H22V25H20V26H10V25H7Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M9%2019H17V20H19V23H16V24H11V23H9Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M10%2019H15V20H11V21H10Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M15%204H23V5H25V7H27V11H29V13H31V16H29V18H25V20H15V18H13V15H12V9H13V6H15Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M15%206H23V7H25V9H26V13H25V16H23V18H15V16H14V9H15Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M15%206H22V7H24V8H16V9H14V8H15Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M26%2012H28V13H30V15H28V16H25V14H26Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2215%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(64%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM18%2025H22V27H24V29H17V27H18Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H21V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M3%2016H6V18H9V16H13V14H23V17H25V23H23V26H20V28H10V27H7V25H5V22H3Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M4%2018H6V20H9V18H13V16H22V18H24V23H22V25H20V26H10V25H7V23H6V21H4Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M7%2024H11V25H20V24H23V23H24V24H22V25H20V26H10V25H7Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M9%2019H17V20H19V23H16V24H11V23H9Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M10%2019H15V20H11V21H10Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M15%204H23V5H25V7H27V11H29V13H31V16H29V18H25V20H15V18H13V15H12V9H13V6H15Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M15%206H23V7H25V9H26V13H25V16H23V18H15V16H14V9H15Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M15%206H22V7H24V8H16V9H14V8H15Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Cpath%20d%3D%22M26%2012H28V13H30V15H28V16H25V14H26Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2215%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(96%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V15H19V16H14V15H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V15H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(128%200)%22%3E%3Cpath%20d%3D%22M10%2025H15V29H8V27H10ZM17%2025H22V27H24V29H17Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2026H14V28H9V27H10ZM18%2026H22V27H23V28H18Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Cpath%20d%3D%22M8%2017H10V15H22V17H24V19H26V24H24V26H21V28H11V26H8V24H6V19H8Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M10%2017H22V19H24V24H22V26H10V24H8V19H10Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M8%2023H10V24H13V25H22V24H24V25H22V26H10V25H8Z%22%20fill%3D%22%23d9a747%22%2F%3E%3Cpath%20d%3D%22M8%2019H11V21H12V23H10V24H8ZM21%2019H24V24H22V23H20V21H21Z%22%20fill%3D%22%23ebbc55%22%2F%3E%3Cpath%20d%3D%22M11%204H21V5H23V7H25V12H24V15H22V17H10V15H8V12H7V8H9V6H11Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M11%206H21V7H23V9H24V12H22V15H10V13H9V8H11Z%22%20fill%3D%22%23f4d66f%22%2F%3E%3Cpath%20d%3D%22M11%206H19V7H21V8H12V9H9V8H11Z%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%222%22%20height%3D%223%22%20fill%3D%22%2326362c%22%2F%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffeca8%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%221%22%20fill%3D%22%23efa86d%22%2F%3E%3Cpath%20d%3D%22M14%2012H19V13H21V16H19V18H14V16H12V13H14Z%22%20fill%3D%22%2323382a%22%2F%3E%3Cpath%20d%3D%22M14%2013H19V14H20V16H19V17H14V16H13V14H14Z%22%20fill%3D%22%23f3a449%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2215%22%20width%3D%223%22%20height%3D%221%22%20fill%3D%22%23cf7836%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -155,21 +156,27 @@
       width: var(--duck-size);
       aspect-ratio: 1;
       transform: translate(-50%, -50%);
-      pointer-events: none;
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .sprite {
       display: block;
       width: 100%;
       height: 100%;
-      background: var(--sprite) var(--frame, 0%) 0 / 400% 100% no-repeat;
+      background: var(--sprite) var(--frame, 0%) 0 / 500% 100% no-repeat;
       image-rendering: pixelated;
       pointer-events: none;
     }
 
-    .pet[data-frame="west"] .sprite { --frame: 33.333333%; }
-    .pet[data-frame="east"] .sprite { --frame: 66.666667%; }
-    .pet[data-frame="blink"] .sprite { --frame: 100%; }
+    .pet[data-frame="west"] .sprite { --frame: 25%; }
+    .pet[data-frame="east"] .sprite { --frame: 50%; }
+    .pet[data-frame="blink"] .sprite { --frame: 75%; }
+    .pet[data-frame="happy"] .sprite { --frame: 100%; }
 
     .pet.is-walking .sprite {
       animation: duck-step .32s ease-in-out infinite alternate;
@@ -178,6 +185,32 @@
     @keyframes duck-step {
       from { transform: translateY(0); }
       to { transform: translateY(-3px); }
+    }
+
+    .reticle {
+      position: absolute;
+      z-index: 1;
+      width: 17px;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      color: #c4e7cc;
+      opacity: 0;
+      transition: opacity .18s ease;
+      pointer-events: none;
+    }
+
+    .reticle::before, .reticle::after { position: absolute; inset: 50% auto auto 50%; content: ""; background: currentColor; transform: translate(-50%, -50%); }
+    .reticle::before { width: 17px; height: 1px; }
+    .reticle::after { width: 1px; height: 17px; }
+    .field.has-pointer .reticle { opacity: .65; }
+
+    .speck {
+      position: absolute;
+      z-index: 3;
+      width: 4px;
+      height: 4px;
+      background: var(--mint);
+      pointer-events: none;
     }
 
     .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -193,6 +226,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .reticle { display: none; transition: none; }
       .pet.is-walking .sprite { animation: none; }
     }
 
@@ -316,9 +350,10 @@
     <div class="field" id="field">
       <div class="chart" aria-hidden="true"><span class="chart-dot"></span></div>
       <span class="floor" aria-hidden="true"></span>
-      <span class="pet" id="pet" data-frame="idle" aria-label="A free-roaming duck">
-        <span class="sprite" aria-hidden="true"></span>
-      </span>
+      <span class="reticle" id="reticle" aria-hidden="true"></span>
+      <button class="pet" type="button" id="pet" data-frame="idle" aria-label="Pet the duck">
+        <span class="sprite" id="sprite" aria-hidden="true"></span>
+      </button>
       <span class="status" id="pet-status" role="status"></span>
     </div>
   </main>
@@ -391,15 +426,25 @@
   <script>
     {
       const field = document.getElementById("field");
+      const reticle = document.getElementById("reticle");
       const pet = document.getElementById("pet");
+      const sprite = document.getElementById("sprite");
+      const status = document.getElementById("pet-status");
       const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      const directions = [[-28, -20], [-18, -36], [4, -43], [22, -33], [33, -15]];
+      let gaze = "idle";
+      let hop;
+      let happy = false;
       let restingTimer;
       let walkingFrame;
       let duckX = .55;
       let walking = false;
 
-      const canWander = () => !field.closest('[hidden]') && !document.hidden &&
-        !reducedMotion.matches;
+      const canWander = () => !field.closest("[hidden]") && !document.hidden &&
+        !reducedMotion.matches &&
+        !field.classList.contains("has-pointer") &&
+        !pet.matches(":focus-visible") &&
+        hop?.playState !== "running";
 
       function stopWander() {
         clearTimeout(restingTimer);
@@ -407,7 +452,7 @@
         if (walking) {
           walking = false;
           pet.classList.remove("is-walking");
-          pet.dataset.frame = "idle";
+          pet.dataset.frame = gaze;
         }
       }
 
@@ -454,10 +499,16 @@
 
       function refreshWander() {
         stopWander();
+        field.classList.remove("has-pointer");
+        gaze = "idle";
+        if (hop) { const running = hop; hop = null; running.cancel(); }
+        field.querySelectorAll(".speck").forEach(s => { s.getAnimations().forEach(a => a.cancel()); s.remove(); });
+        pet.dataset.frame = "idle";
+        if (field.closest("[hidden]") || document.hidden) return;
         if (reducedMotion.matches) {
           duckX = .55;
           field.style.setProperty("--pet-x", "55%");
-          pet.dataset.frame = "idle";
+          pet.dataset.frame = happy ? "happy" : "idle";
         } else scheduleWander(1400);
       }
 
@@ -474,20 +525,76 @@
         }
         scheduleWander();
       });
+      pet.addEventListener("focus", () => {
+        if (pet.matches(":focus-visible")) stopWander();
+      });
+      pet.addEventListener("blur", () => scheduleWander());
+
+      field.addEventListener("pointermove", (event) => {
+        if (field.closest("[hidden]") || event.pointerType !== "mouse" || reducedMotion.matches) return;
+        stopWander();
+        const area = field.getBoundingClientRect();
+        const duck = pet.getBoundingClientRect();
+        const direction = event.clientX - duck.left - duck.width / 2;
+        gaze = direction < -18 ? "west" : direction > 18 ? "east" : "idle";
+        if (hop?.playState !== "running") pet.dataset.frame = gaze;
+        reticle.style.left = (event.clientX - area.left) + "px";
+        reticle.style.top = (event.clientY - area.top) + "px";
+        field.classList.add("has-pointer");
+      });
+
+      field.addEventListener("pointerleave", () => {
+        gaze = "idle";
+        if (hop?.playState !== "running") pet.dataset.frame = gaze;
+        field.classList.remove("has-pointer");
+        scheduleWander(1800);
+      });
+
       setInterval(() => {
-        if (field.closest("[hidden]") || document.hidden || reducedMotion.matches || walking) return;
+        if (field.closest("[hidden]") || document.hidden || reducedMotion.matches || walking || field.classList.contains("has-pointer") || hop?.playState === "running") return;
         pet.dataset.frame = "blink";
         setTimeout(() => {
-          if (pet.dataset.frame === "blink") pet.dataset.frame = "idle";
+          if (pet.dataset.frame === "blink") pet.dataset.frame = gaze;
         }, 140);
       }, 6800);
+
+      pet.addEventListener("click", () => {
+        if (field.closest("[hidden]") || hop?.playState === "running") return;
+        stopWander();
+        if (reducedMotion.matches) {
+          happy = !happy;
+          pet.dataset.frame = happy ? "happy" : "idle";
+          status.textContent = happy ? "The duck perks up." : "The duck settles down.";
+          return;
+        }
+
+        pet.dataset.frame = "happy";
+        status.textContent = "The duck perks up.";
+        hop = sprite.animate([{ transform: "translateY(0)" }, { transform: "translateY(-6px)", offset: .38 }, { transform: "translateY(0)" }], { duration: 390, easing: "ease-out" });
+        const animation = hop;
+        const settle = () => { if (hop !== animation) return; hop = null; pet.dataset.frame = gaze; scheduleWander(); };
+        animation.finished.then(settle, settle);
+        const area = field.getBoundingClientRect();
+        const duck = pet.getBoundingClientRect();
+
+        for (const [dx, dy] of directions) {
+          const speck = document.createElement("span");
+          speck.className = "speck";
+          speck.setAttribute("aria-hidden", "true");
+          speck.style.left = (duck.left - area.left + duck.width * .5) + "px";
+          speck.style.top = (duck.top - area.top + duck.height * .23) + "px";
+          field.append(speck);
+          const flight = speck.animate([{ transform: "translate(0, 0) rotate(45deg)", opacity: .9 }, { transform: "translate(" + dx + "px, " + dy + "px) rotate(45deg)", opacity: 0 }], { duration: 470, easing: "ease-out" });
+          flight.finished.then(() => speck.remove(), () => speck.remove());
+        }
+      });
 
       scheduleWander(2100);
     }
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./island-renderer.js?v=cleanup-20261229-1"></script>
+  <script type="module" src="./island-renderer.js?v=2d-interaction-20261229-1"></script>
 
 </body>
 </html>
