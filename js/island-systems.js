@@ -31,7 +31,7 @@ export function advanceAtmosphere(cells,dt,{t,weather,regional,temp,humidity,day
     c.windX=mix(a.vx,(Math.cos(regional.angle)*speed-gradX*.23)*shield,dt*.85);
     c.windZ=mix(a.vz,(Math.sin(regional.angle)*speed-gradZ*.23)*shield,dt*.85);
     const targetH=C(humidity+.12*(c.moisture-.5)+.10*c.water+.14*weather.fog-.08*c.sun);
-    c.airHumidity=C(mix(mix(a.humidity,weight?advH/weight:a.humidity,dt*.55),targetH,dt*.65));
+    c.airHumidity=Number.isFinite(c.airWater)?a.humidity:C(mix(mix(a.humidity,weight?advH/weight:a.humidity,dt*.55),targetH,dt*.65));
     const cloudGoal=C(weather.cloud+.25*(c.airHumidity-humidity)-.018*(c.pressure-regional.pressure)+.045*front);
     c.airCloud=C(mix(mix(a.cloud,weight?advC/weight:a.cloud,dt*.50),cloudGoal,dt*.72));
     c.airTemp=mix(a.temp,temp+1.6*daylight*(1-c.airCloud)-1.3*c.water+.5*front,dt*.60);
@@ -63,8 +63,8 @@ export function thermalBuilding(b,dt,{air,sun,rain,snow,night,cloud}){
 // Oxygen and pH are reduced-order water-quality states, not lab chemistry.
 export function initAquatic(available){const total=Math.min(.0026,available*.35);return {algae:total*.36,plants:total*.30,grazers:total*.14,fish:total*.16,eggs:total*.04,oxygen:8.2,pH:7.1,waterTemp:13,turbidity:.12,births:0,deaths:0};}
 export const aquaticN=a=>a.algae+a.plants+a.grazers+a.fish+(a.eggs||0);
-export function advanceAquatic(a,dt,{liquid,airTemp,light,wind,ice,silt,nutrient,take,release}){
-  a.waterTemp=Math.max(0,mix(a.waterTemp,airTemp+2.2*light,dt*.075));
+export function advanceAquatic(a,dt,{liquid,airTemp,light,wind,ice,silt,nutrient,column,take,release}){
+  const layers=column?.stats();a.waterTemp=layers?layers.surfaceTemp:Math.max(0,mix(a.waterTemp,airTemp+2.2*light,dt*.075));if(layers)a.oxygen=.65*layers.surfaceOxygen+.35*layers.deepOxygen;
   const volume=Math.max(.0001,liquid),dry=C(volume/.04),warm=C(1-Math.abs(a.waterTemp-19)/24,.05,1),photo=C(light*(1-a.turbidity*.72)*(1-ice*.8))*dry;
   const oxygenFit=C(a.oxygen/5),resource=C(nutrient/(volume+.03)*32),limit=C(1-(a.algae+a.plants)/(.010+volume*.016));
   const uptake=Math.max(0,take(dt*.00014*photo*warm*resource*limit));a.algae+=uptake*.62;a.plants+=uptake*.38;
@@ -74,7 +74,7 @@ export function advanceAquatic(a,dt,{liquid,airTemp,light,wind,ice,silt,nutrient
   for(const k of ["algae","plants","grazers","fish"]){const loss=Math.min(a[k],dt*a[k]*(.006+mortality*(k==="fish"?1.7:1)));a[k]-=loss;release(loss);if(k==="fish")a.deaths+=loss;}
   const laying=Math.min(a.fish,dt*.008*a.fish*warm*oxygenFit*dry*resource),hatch=Math.min(a.eggs,dt*.025*a.eggs*warm*oxygenFit*dry),eggLoss=Math.min(a.eggs-hatch,dt*a.eggs*(.002+(1-dry)*.07));a.fish+=hatch-laying;a.eggs+=laying-hatch-eggLoss;release(eggLoss);a.births+=hatch;
   const saturation=C(13.9-.24*Math.max(0,a.waterTemp),5,14),aeration=(.026+wind*.09)*(1-ice*.86),production=38*(a.algae+a.plants)*photo,respiration=16*(a.algae+a.plants+a.grazers+a.fish)*(1+.65*(1-photo))+.9*mortality;
-  a.oxygen=C(a.oxygen+dt*((saturation-a.oxygen)*aeration+(production-respiration)/Math.max(.16,volume)),0,14);
+  a.oxygen=column?column.oxygenStep(dt,{light,wind,ice,production,respiration,aeration,saturation}):C(a.oxygen+dt*((saturation-a.oxygen)*aeration+(production-respiration)/Math.max(.16,volume)),0,14);
   a.turbidity=C(mix(a.turbidity,C(.06+35*silt/Math.max(.08,volume)+a.algae*65),dt*.23));
   a.pH=C(mix(a.pH,7.05+.48*photo-.73*C((5-a.oxygen)/5)+a.algae*9,dt*.09),5.6,9);
 }

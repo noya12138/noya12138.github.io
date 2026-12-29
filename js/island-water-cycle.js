@@ -1,0 +1,96 @@
+// Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
+// nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
+const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const sum=(xs,key)=>xs.reduce((s,x)=>s+x[key],0);
+function pairs(cells){const map=new Map(cells.map((c,i)=>[c,i])),out=[];for(let i=0;i<cells.length;i++)for(const n of cells[i].neighbors){const j=map.get(n);if(j!==undefined&&j>i)out.push([i,j]);}return out;}
+export function createGroundwater(cells,{area,soilCap,edgeDistance}){
+  const depth=.32,capacity=area*.24*depth,land=cells.filter(c=>!c.pondCell),edges=pairs(land);
+  const fields=["recharge","capillary","baseflow","leakage","discharge","leachedN"];
+  let totals=Object.fromEntries(fields.map(k=>[k,0]));
+  const head=c=>c.height-depth+c.groundV/(area*.24);
+  function reset(){for(const c of cells){c.groundV=0;c.groundN=0;c.waterTable=c.height-depth;}}
+  reset();
+  function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
+    for(const c of land){
+      const drain=Math.min(c.soilV,capacity-c.groundV,dt*.04*Math.max(0,c.soilV-soilCap*.64)*(1-.65*c.compaction));
+      if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(c.soilV,1e-12)*.18);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
+      const rise=Math.min(c.groundV,dt*.06*Math.max(0,soilCap*.51-c.soilV)*Math.sqrt(c.groundV/capacity));
+      if(rise>0){const n=c.groundN*rise/c.groundV;c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
+    }
+    const flows=[],out=new Float64Array(land.length);
+    for(const [i,j] of edges){const a=land[i],b=land[j],d=head(a)-head(b);if(Math.abs(d)<1e-8)continue;const from=d>0?i:j,to=d>0?j:i,q=dt*.009*Math.abs(d)*Math.min(1,land[from].groundV/(capacity*.3));if(q>0){out[from]+=q;flows.push([from,to,q]);}}
+    const dv=new Float64Array(land.length),dn=new Float64Array(land.length);
+    for(const [i,j,q] of flows){const c=land[i],v=q*Math.min(1,c.groundV/Math.max(out[i],1e-12)),n=c.groundN*v/Math.max(c.groundV,1e-12);dv[i]-=v;dv[j]+=v;dn[i]-=n;dn[j]+=n;}
+    for(let i=0;i<land.length;i++){const c=land[i];c.groundV=Math.max(0,c.groundV+dv[i]);c.groundN=Math.max(0,c.groundN+dn[i]);
+      if(c.groundV>capacity){const q=c.groundV-capacity,n=c.groundN*q/c.groundV;c.groundV-=q;c.groundN-=n;c.surfaceV+=q;c.nMass+=n;}
+      if(c.neighbors.some(n=>n.pondCell)){
+        const d=head(c)-pondLevel;
+        if(d>0&&c.groundV>1e-12){const q=Math.min(c.groundV,dt*.005*d),n=c.groundN*q/c.groundV;c.groundV-=q;c.groundN-=n;pondIn(q,n,c.soilTemp);totals.baseflow+=q;}
+        else if(d<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,dt*.00050*(-d));const {q,n}=pondOut(req);c.groundV+=q;c.groundN+=n;totals.leakage+=q;}
+      }
+      if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&c.groundV>1e-12){const q=Math.min(c.groundV,dt*.016*c.groundV),n=c.groundN*q/c.groundV;c.groundV-=q;c.groundN-=n;exportOut(q,n);totals.discharge+=q;}
+      c.waterTable=head(c);
+    }
+  }
+  function stats(){return {volume:sum(cells,"groundV"),nitrogen:sum(cells,"groundN"),capacity:capacity*land.length,meanDepth:land.reduce((s,c)=>s+c.height-c.waterTable,0)/Math.max(1,land.length),...totals};}
+  function restore(s){if(!s){totals=Object.fromEntries(fields.map(k=>[k,0]));return;}if(fields.some(k=>!Number.isFinite(s[k])||s[k]<0))throw Error("Invalid groundwater ledger");totals=Object.fromEntries(fields.map(k=>[k,s[k]]));}
+  function validate(){for(const c of cells)if(!Number.isFinite(c.groundV)||c.groundV<0||c.groundV>capacity+1e-9||!Number.isFinite(c.groundN)||c.groundN<0||!Number.isFinite(c.waterTable))throw Error("Invalid groundwater field");}
+  return {step,stats,save:()=>({...totals}),restore,reset,validate};
+}
+export function createVaporField(cells,airCap,initial){
+  const edges=pairs(cells),base=airCap/cells.length;
+  let dew=0,transported=0;
+  function reset(v){for(const c of cells){c.airWater=v/cells.length;c.airCapacity=base;c.airHumidity=C(c.airWater/base);}}
+  reset(initial);
+  function add(q,c){if(!q)return;if(c){c.airWater+=q;}else{const each=q/cells.length;for(const x of cells)x.airWater+=each;}}
+  function take(q,total,c){let left=Math.min(total,q);if(c){const a=Math.min(c.airWater,left);c.airWater-=a;left-=a;total-=a;}
+    if(left>0&&total>0){const f=Math.min(1,left/total);for(const x of cells)x.airWater*=1-f;}}
+  function step(dt,condense){
+    const flows=[],out=new Float64Array(cells.length);for(const [i,j] of edges){
+      const a=cells[i],b=cells[j],dx=b.p[0]-a.p[0],dz=b.p[1]-a.p[1],wind=((a.windX+b.windX)*dx+(a.windZ+b.windZ)*dz)/1.2;
+      const q=dt*(.14*(a.airWater-b.airWater)+.065*wind*(wind>=0?a.airWater:b.airWater));if(Math.abs(q)<1e-12)continue;const src=q>0?i:j,dst=q>0?j:i,v=Math.abs(q);flows.push([src,dst,v]);out[src]+=v;
+    }
+    const delta=new Float64Array(cells.length);for(const [i,j,q] of flows){const v=q*Math.min(1,cells[i].airWater/Math.max(out[i],1e-12));delta[i]-=v;delta[j]+=v;transported+=v;}
+    for(let i=0;i<cells.length;i++){const c=cells[i];c.airWater=Math.max(0,c.airWater+delta[i]);c.airCapacity=base*C(Math.exp(.025*(c.airTemp-13)),.65,1.6);
+      // Excess vapor deposits near the ground in cool, humid conditions.
+      const q=Math.min(c.airWater,Math.max(0,c.airWater-c.airCapacity)*Math.min(1,dt*.10));if(q>0){c.airWater-=q;dew+=q;condense(c,q);}
+      c.airHumidity=C(c.airWater/c.airCapacity);
+    }
+  }
+  function stats(v){return {volume:sum(cells,"airWater"),error:sum(cells,"airWater")-v,dew,transported,relativeHumidity:sum(cells,"airHumidity")/cells.length};}
+  function restore(s){if(!s){dew=transported=0;return;}if(!Number.isFinite(s.dew)||!Number.isFinite(s.transported)||s.dew<0||s.transported<0)throw Error("Invalid vapor ledger");({dew,transported}=s);}
+  function validate(v){if(cells.some(c=>!Number.isFinite(c.airWater)||c.airWater<0||!Number.isFinite(c.airCapacity)||c.airCapacity<=0||!Number.isFinite(c.airHumidity)||c.airHumidity<0||c.airHumidity>1)||Math.abs(sum(cells,"airWater")-v)>1e-8)throw Error("Invalid vapor field");}
+  return {add,take,step,stats,save:()=>({dew,transported}),restore,reset,validate};
+}
+const CP=4.186e6,F=.45;
+export function createPondColumn(volume,temp=13,oxygen=8.2){
+  // A fixed-fraction surface/deep box model with conservative entrainment,
+  // advected sensible heat and O₂; not a 3-D fluid solver.
+  let v=0,h1=0,h2=0,o1=0,o2=0,initialHeat=0,initialOxygen=0,heatNet=0,oxygenNet=0,mixed=0;
+  const t1=()=>v>1e-12?h1/(CP*v*F):0,t2=()=>v>1e-12?h2/(CP*v*(1-F)):0,d1=()=>v>1e-12?o1/(v*F):0,d2=()=>v>1e-12?o2/(v*(1-F)):0;
+  function reset(vol,t,o){v=vol;h1=CP*v*F*t;h2=CP*v*(1-F)*t;o1=v*F*o;o2=v*(1-F)*o;initialHeat=h1+h2;initialOxygen=o1+o2;heatNet=oxygenNet=mixed=0;}
+  reset(volume,temp,oxygen);
+  function add(q,t,o=8){if(!q)return;const h=CP*q*C(t,0,50),g=q*C(o,0,14);h1+=h;o1+=g;const transfer=q*(1-F),share=transfer/(v*F+q);const hd=h1*share,od=o1*share;h1-=hd;h2+=hd;o1-=od;o2+=od;v+=q;heatNet+=h;oxygenNet+=g;}
+  function remove(q){q=Math.min(v,q);if(!q)return;const fromUpper=Math.min(v*F,q),fromLower=q-fromUpper,hu=h1*(fromUpper/Math.max(v*F,1e-12)),ou=o1*(fromUpper/Math.max(v*F,1e-12)),hd=h2*fromLower/Math.max(v*(1-F),1e-12),od=o2*fromLower/Math.max(v*(1-F),1e-12);
+    h1-=hu;h2-=hd;o1-=ou;o2-=od;const next=v-q,transfer=Math.max(0,next*F-(v*F-fromUpper)),frac=transfer/Math.max(v*(1-F)-fromLower,1e-12),th=h2*frac,to=o2*frac;h1+=th;h2-=th;o1+=to;o2-=to;v=next;heatNet-=hu+hd;oxygenNet-=ou+od;
+    if(v<1e-12){heatNet-=h1+h2;oxygenNet-=o1+o2;h1=h2=o1=o2=0;}
+  }
+  function coolSurface(j){const used=Math.min(Math.max(0,h1),Math.max(0,j));h1-=used;heatNet-=used;return j-used;}
+  function mixLayers(dt,wind,ice){const density=t=>1-7e-6*(t-4)**2,overturn=density(t1())>density(t2())+.00002,rate=.018+.16*wind*(1-ice*.90)+(overturn?.16:0);return Math.min(v*F,v*(1-F))*(1-Math.exp(-dt*rate));}
+  function heat(dt,{airTemp,light,wind,ice,bedTemp}){if(v<1e-12)return;
+    const q1=(C(airTemp+2.2*light,0,45)-t1())*CP*v*F*(1-Math.exp(-dt*(.07+.025*wind)*(1-ice*.78)));
+    const q2=(C(bedTemp,0,35)-t2())*CP*v*(1-F)*(1-Math.exp(-dt*.009));h1+=q1;h2+=q2;heatNet+=q1+q2;
+    const q=mixLayers(dt,wind,ice),j=CP*q*(t1()-t2());h1-=j;h2+=j;mixed+=q;
+  }
+  function oxygenStep(dt,{light,wind,ice,production,respiration,aeration,saturation}){if(v<1e-12)return 0;
+    const before=o1+o2,top=v*F,deep=v*(1-F);const gas=(saturation-d1())*aeration*top*dt;
+    o1=C(o1+gas+dt*(production-respiration*.58),0,14*top);o2=C(o2-dt*(respiration*.42+.014*(1-light)*deep),0,14*deep);
+    oxygenNet+=o1+o2-before;
+    const q=mixLayers(dt,wind,ice),g=q*(d1()-d2());o1-=g;o2+=g;
+    return .65*d1()+.35*d2();
+  }
+  function stats(){return {volume:v,surfaceTemp:t1(),deepTemp:t2(),surfaceOxygen:d1(),deepOxygen:d2(),heat:h1+h2,heatError:h1+h2-initialHeat-heatNet,oxygenMass:o1+o2,oxygenError:o1+o2-initialOxygen-oxygenNet,mixed,heatNet,oxygenNet};}
+  function save(){return {v,h1,h2,o1,o2,initialHeat,initialOxygen,heatNet,oxygenNet,mixed};}
+  function restore(s,expected){if(!s||["v","h1","h2","o1","o2","initialHeat","initialOxygen","heatNet","oxygenNet","mixed"].some(k=>!Number.isFinite(s[k]))||Math.abs(s.v-expected)>1e-8||["v","h1","h2","o1","o2","initialHeat","initialOxygen","mixed"].some(k=>s[k]<-1e-8))throw Error("Invalid pond column");if(s.v>1e-12&&(s.h1/(CP*s.v*F)>60||s.h2/(CP*s.v*(1-F))>60||s.o1/(s.v*F)>14.00001||s.o2/(s.v*(1-F))>14.00001))throw Error("Invalid pond layer concentration");({v,h1,h2,o1,o2,initialHeat,initialOxygen,heatNet,oxygenNet,mixed}=s);}
+  return {add,remove,coolSurface,heat,oxygenStep,stats,save,restore,reset};
+}
