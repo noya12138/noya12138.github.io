@@ -30,15 +30,15 @@ test("rain, dry weather, snow, thaw, germination, reproduction and recycling obe
  console.log("Water / nutrient error:",maxW,maxN,"Births / germinated / decomposed:",end.births,end.germinations,end.decomposed);
 });
 test("full Rapier + terrain + ecosystem conserves matter through falling objects and seasonal ice",async()=>{
- const physics=await createIslandPhysics(),w=createIslandWorld({seed:2912,physics});let maxW=0,maxN=0;
+ const physics=await createIslandPhysics(),w=createIslandWorld({seed:2912,physics});let maxW=0,maxN=0,maxC=0;
  try{
   w.configure({season:"spring",weather:"rain",intensity:"strong",time:"day"});w.intervene("leaf",[7.2,.1],1);w.intervene("stone",[1.65,3.25],1);w.intervene("wind",[7.2,.1],1);
   for(let sec=0;sec<95;sec++){
    if(sec===32)w.configure({season:"winter",weather:"snow",intensity:"strong",time:"night"});
    if(sec===72)w.configure({season:"summer",weather:"clear",time:"day"});
    for(let j=0;j<30;j++)w.advance(1/30);
-   const e=w.snapshot().ecology;maxW=Math.max(maxW,Math.abs(e.waterError));maxN=Math.max(maxN,Math.abs(e.nError));
+   const e=w.snapshot().ecology;maxW=Math.max(maxW,Math.abs(e.waterError));maxN=Math.max(maxN,Math.abs(e.nError));maxC=Math.max(maxC,Math.abs(e.carbon.error));
   }
-  const s=w.snapshot();assert.equal(s.physics.steps,5700);assert.ok(s.physics.lost>0);assert.ok(maxW<1e-8&&maxN<1e-8);console.log("Coupled balance:",maxW,maxN,"fallen bodies:",s.physics.lost);
+  const s=w.snapshot();assert.equal(s.physics.steps,5700);assert.ok(s.physics.lost>0);assert.ok(maxW<1e-8&&maxN<1e-8&&maxC<1e-8&&s.ecology.carbon.output>0);console.log("Coupled balance:",maxW,maxN,maxC,"fallen bodies:",s.physics.lost);
  }finally{w.dispose();}
 });

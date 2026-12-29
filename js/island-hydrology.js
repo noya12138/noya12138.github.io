@@ -1,14 +1,14 @@
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-2";
-import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-2";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-2";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=precision-3";
+import {surfaceFluxPlan,FUSION,VAPORIZATION} from "./island-transport.js?v=precision-3";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=precision-3";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=.36,soilCap=area*.15,surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;
   let vapor=2.8,pondLiquid=terrain.capacity*.76,pondIce=0,pondN=.008,duckWater=duckCap*.82,externalIn=0,externalOut=0,rainTotal=0,evapTotal=0,runoffTotal=0,infiltrationTotal=0,nExport=0,lastRain=0,lastRunoff=0,lastEvap=0,pondSilt=0,pondSuspended=0,sedimentExport=0,sedimentIn=0;
   let aquatic=initAquatic(pondN);pondN-=aquaticN(aquatic);
-  const pondCapacity=()=>Math.max(terrain.capacity*.70,terrain.capacity-pondSilt),pondSurface=()=>terrain.pondLevel(pondLiquid+pondIce+pondSilt);
+  let cachedPondVolume=-1,cachedPondLevel=0;const pondCapacity=()=>Math.max(terrain.capacity*.70,terrain.capacity-pondSilt),pondSurface=()=>{const v=pondLiquid+pondIce+pondSilt;if(v!==cachedPondVolume){cachedPondVolume=v;cachedPondLevel=terrain.pondLevel(v);}return cachedPondLevel;};
   for(const c of cells){c.baseHeight=c.height=terrain.height(c.p);c.relief=0;c.meshRelief=0;c.sediment=0;c.erodible=erodibility(c.p);c.pondCell=pondFactor(c.p)<1.04;c.soilV=soilCap*c.moisture;c.surfaceV=surfaceCap*c.water;c.snowV=snowCap*c.snow;c.iceV=surfaceCap*c.ice;c.nMass=Ncap*c.nutrient;c.erosion=0;c.runoff=0;}
   const groundwater=createGroundwater(cells,{area,soilCap,edgeDistance:p=>terrain.edgeDistance(p)}),air=createVaporField(cells,airCap,vapor),column=createPondColumn(pondLiquid,aquatic.waterTemp,aquatic.oxygen);
   const pondCells=cells.filter(c=>c.pondCell),pondAir=pondCells[0]||cells[0];
@@ -98,5 +98,5 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     pondSilt=s.pondSilt??0;pondSuspended=s.pondSuspended??0;sedimentExport=s.sedimentExport??0;sedimentIn=s.sedimentIn??0;groundwater.restore(s.groundwater);air.restore(s.airField);if(s.column)column.restore(s.column,pondLiquid);else column.reset(pondLiquid,aquatic.waterTemp,aquatic.oxygen);
   }
   function restoreFields(version){if(version<4){groundwater.reset();air.reset(vapor);}else{groundwater.validate();air.validate(vapor);}}
-  return Object.freeze({restoreFields,step,view,stats:subsurfaceStats,depositN,depositSediment,absorbItem,releaseItemWater,takeN,transpire,drink,metabolize,normalize,saveState,restoreState});
+  return Object.freeze({restoreFields,step,view,humidity:()=>C(vapor/airCap),hydration:()=>C(duckWater/duckCap),pondLiquid:()=>pondLiquid,pondLevel:pondSurface,iceCover:()=>pondLiquid+pondIce>.001?C(pondIce/(pondLiquid+pondIce)):0,stats:subsurfaceStats,depositN,depositSediment,absorbItem,releaseItemWater,takeN,transpire,drink,metabolize,normalize,saveState,restoreState});
 }
