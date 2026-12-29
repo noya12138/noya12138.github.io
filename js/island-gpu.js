@@ -1,3 +1,4 @@
+import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=tree-sway-1";
 import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=precision-5";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
@@ -126,7 +127,8 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     // cumulative damage budget determines the count, not a looping animation.
     const crackPoints=[];for(let r=0;r<grid.length;r++)for(let c=0;c<5;c++){if(!occupied(r,c)||random01(index*217+r*17+c*7)>.58)continue;const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09,seed=index*117+r*17+c,xx=x+(random01(seed+111)-.5)*bw*.42,zz=z+.524;const points=[[xx,y+bh*.41,zz],[xx+bw*.13,y+bh*.12,zz],[xx-bw*.12,y-bh*.05,zz],[xx+bw*.05,y-bh*.40,zz]];for(let k=0;k<points.length-1;k++)crackPoints.push(...points[k],...points[k+1]);}
     const crackGeo=new THREE.BufferGeometry();crackGeo.setAttribute("position",new THREE.Float32BufferAttribute(crackPoints,3));crackGeo.setDrawRange(0,0);const cracks=new THREE.LineSegments(crackGeo,new THREE.LineBasicMaterial({color:0x5e5147,transparent:true,opacity:.72,depthWrite:false}));cracks.visible=false;group.add(cracks);
-    buildings.push({group,cx,z,wall,roof,glass,metal,metalBase:metal.color.clone(),crackGeo,cracks,segments:crackPoints.length/6,wallBase:wall.color.clone(),transformKey:null});
+    const eaves=[];for(let c=0;c<5;c++){const r=grid.findIndex(row=>row[c]==="1");if(r>=0)eaves.push({x:startX+index*(5*bw+gap)+(c+.5)*bw,y:(grid.length-r)*bh+.12,z:z+.615});}
+    buildings.push({group,cx,z,eaves,drips:createRoofDrips(),wall,roof,glass,metal,metalBase:metal.color.clone(),crackGeo,cracks,segments:crackPoints.length/6,wallBase:wall.color.clone(),transformKey:null});
   }
   // Multiple branch orders and individually oriented instanced needles/leaves:
   // the two species retain distinct silhouettes even after seasonal transitions.
@@ -317,7 +319,19 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     function drop(x,z,y,wind){if(count>=rainN)return;const j=count*6;rainArr[j]=x;rainArr[j+1]=y;rainArr[j+2]=z;const c=cellAt(x,z);rainArr[j+3]=x+.025*(c?.windX??wind*5);rainArr[j+4]=y-.25;rainArr[j+5]=z+.025*(c?.windZ??wind*1.5);count++;}
     for(let i=0;i<Math.floor(580*w.rain);i++){const x=-8.8+17.6*random01(i+810)+w.wind*((t*.42+i*.17)%1),z=-5.3+10.6*random01(i+910),y=6.4-((t*(2.8+w.rain)+random01(i+250)*6.4)%6.4);if(y>0)drop(x,z,y,w.wind);}
     for(const f of local){const power=f.strength*Math.exp(-f.age/f.decay);for(let i=0;i<Math.floor(power*65);i++){const ang=random01(i+117)*Math.PI*2,r=f.radius*Math.sqrt(random01(i+817)),x=f.p[0]+Math.cos(ang)*r,z=f.p[1]+Math.sin(ang)*r;if(f.kind==="rain")drop(x,z,3.4-((t*2.8+random01(i+284)*3.4)%3.4),.5);else drop(x+Math.sin(t*4+i)*.3,z,.35+random01(i+117)*1.9,3.1);}}
-    for(let k=0;k<v.buildingState.length;k++){const b=buildingZones[k],q=v.buildingState[k];for(let i=0;i<Math.min(22,Math.ceil((q.roofFlow||0)*2200));i++){const x=b.x1+(b.x2-b.x1)*random01(i+k*31+448),z=b.z2+.035,y=.15+3.6*(1-((t*1.7+random01(i+928))%1));drop(x,z,y,.2);}}
+    const roofStart=count;
+    for(let k=0;k<v.buildingState.length;k++){
+      const b=buildings[k],q=v.buildingState[k],active=b.drips.sample(t,q.roofFlow||0,reducedMotion());
+      for(const d of active){
+        if(count>=rainN)break;
+        const seed=d.id+k*917,e=b.eaves[Math.min(b.eaves.length-1,Math.floor(random01(seed+448)*b.eaves.length))];
+        const origin=new THREE.Vector3(e.x+(random01(seed+928)-.5)*bw*.84,e.y,e.z).applyQuaternion(b.group.quaternion).add(b.group.position);
+        const age=Math.max(0,t-d.born),fall=4.9*age*age+.4*age,x=origin.x,z=origin.z,y=origin.y-fall,ground=terrainHeight([x,z])+.025;
+        if(y<=ground)continue;
+        const j=count*6;rainArr[j]=x;rainArr[j+1]=y;rainArr[j+2]=z;rainArr[j+3]=x;rainArr[j+4]=Math.min(origin.y,y+.11);rainArr[j+5]=z;count++;
+      }
+    }
+    canvas.dataset.roofDrips=String(count-roofStart);canvas.dataset.roofFlow=v.buildingState.map(b=>b.roofFlow||0).join(",");
     rainG.setDrawRange(0,count*2);rainG.attributes.position.needsUpdate=true;rain.visible=count>0&&!reducedMotion();
     const sn=Math.floor(snowN*w.snow);for(let i=0;i<sn;i++){const j=i*3;snowArr[j]=-8.5+17*random01(i+266)+Math.sin(t*.6+i)*w.wind*.55;snowArr[j+1]=5.3-((t*.55+random01(i+379)*5.3)%5.3);snowArr[j+2]=-5+10*random01(i+439);}
     snowG.setDrawRange(0,sn);snowG.attributes.position.needsUpdate=true;snow.visible=sn>0&&!reducedMotion();
