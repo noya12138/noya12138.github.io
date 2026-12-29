@@ -3,7 +3,7 @@
 const F=.45,C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const CN=Object.freeze({algae:6,plants:11,grazers:5,fish:5,eggs:5});
 export const aquaticBiomassC=a=>Object.keys(CN).reduce((s,k)=>s+(a[k]||0)*CN[k],0);
-const keys=["dic","doc","poc","ch4","don","pon","alk","ca","mic","micN"],dissolved=["dic","doc","ch4","don","alk","ca"];const MIC_CN=6;
+const keys=["dic","doc","poc","ch4","don","pon","alk","ca","mic","micN","dip","pop"],dissolved=["dic","doc","ch4","don","alk","ca","dip"];const P_RATIO=.13;const MIC_CN=6;
 const empty=()=>Object.fromEntries(keys.map(k=>[k,0]));
 const cMass=b=>b.dic+b.doc+b.poc+b.ch4+b.mic,nMass=b=>b.don+b.pon+b.micN;
 const sumBoxes=(boxes,fn)=>boxes.reduce((s,b)=>s+fn(b),0);
@@ -20,11 +20,11 @@ function speciate(dic,alk,volume,temp){
 }
 export {speciate as carbonateEquilibrium};
 export function createPondBiogeochemistry(){
- let top=empty(),deep=empty(),bed=empty(),buried=empty(),ice=empty(),residue=empty(),initialized=false,initial=0,lastMethane=0,lastCO2=0,cached=null;
+ let top=empty(),deep=empty(),bed=empty(),buried=empty(),ice=empty(),residue=empty(),initialized=false,initial=0,lastMethane=0,lastCO2=0,cached=null,pActive=false,pLiving=0,pRelease=0,pBurial=0,pUptake=0;
  const counterNames=["input","output","fixed","respired","gasIn","gasOut","methaneOut","methaneOxidized","burial","resuspended","runoff","baseflow","seepage","overflow","litter","sedimentExport","calcitePrecipitation","calciteDissolution","microbialGrowth","microbialGrazing"];
  let budget=Object.fromEntries(counterNames.map(k=>[k,0]));
  const boxes=()=>[top,deep,bed,buried,ice,residue],total=a=>sumBoxes(boxes(),cMass)+aquaticBiomassC(a),organicN=()=>sumBoxes(boxes(),nMass);
- function reset(){cached=null;top=empty();deep=empty();bed=empty();buried=empty();ice=empty();residue=empty();initialized=false;initial=0;lastMethane=lastCO2=0;budget=Object.fromEntries(counterNames.map(k=>[k,0]));}
+ function reset(){cached=null;pActive=false;pLiving=pRelease=pBurial=pUptake=0;top=empty();deep=empty();bed=empty();buried=empty();ice=empty();residue=empty();initialized=false;initial=0;lastMethane=lastCO2=0;budget=Object.fromEntries(counterNames.map(k=>[k,0]));}
  function seed(a,volume,carbon,cells,takeN){
   if(initialized)return;cached=null;
   // Move initial stocks from existing atmospheric/soil carbon and mineral N;
@@ -35,6 +35,12 @@ export function createPondBiogeochemistry(){
   const n=takeN(Math.min(.00035,(doc+poc+sed)/14));top.don=n*.15;deep.don=n*.15;top.pon=n*.10;deep.pon=n*.10;bed.pon=n*.50;
   initialized=true;initial=total(a);
  }
+ function enablePhosphorus(a,v){if(pActive)return;pActive=true;pLiving=Object.keys(CN).reduce((s,k)=>s+(a[k]||0)*P_RATIO,0);top.dip=v*.00022*F;deep.dip=v*.00022*(1-F);bed.dip=.004;bed.pop=.0012;top.pop=.00018;deep.pop=.0002;cached=null;}
+ function phosphorus(){return {total:boxes().reduce((s,b)=>s+b.dip+b.pop,0)+pLiving,top:top.dip,deep:deep.dip,organic:top.pop+deep.pop,bed:bed.dip+bed.pop,buried:buried.dip+buried.pop,ice:ice.dip+ice.pop,residue:residue.dip+residue.pop,biomass:pLiving,uptake:pUptake,release:pRelease,burial:pBurial};}
+ function addPhosphate(q){if(q>0){top.dip+=q;cached=null;}}
+ function pCap(layer,n){return pActive?Math.min(n,layer.dip/P_RATIO):n;}
+ function pTake(layer,n){if(pActive){const q=Math.min(layer.dip,n*P_RATIO);layer.dip-=q;pLiving+=q;pUptake+=q;}}
+ function pReturn(layer,n,f){if(pActive){const q=Math.min(pLiving,Math.max(0,n)*P_RATIO);pLiving-=q;layer.dip+=q*f;layer.pop+=q*(1-f);}}
  function rebalance(u,l){
   const v=u+l;if(v<1e-12){move(top,residue,1);move(deep,residue,1);return;}
   if(u<1e-12){move(top,deep,1);}if(l<1e-12){move(deep,top,1);}
@@ -56,7 +62,7 @@ export function createPondBiogeochemistry(){
  function thaw(q,oldIce){cached=null;const out=empty();move(ice,out,q/Math.max(oldIce,1e-12));return out;}
  function iceExport(q,oldIce){const out=thaw(q,oldIce);send(out,"overflow");return out;}
  function meltIn(q,v,load){if(!initialized||q<=0)return;cached=null;add(top,load);rebalance(v*F+q,v*(1-F));}
- function sedimentExport(f){cached=null;const out=empty();move(bed,out,f,["poc","pon","dic","ca","mic","micN"]);send(out,"sedimentExport");return out;}
+ function sedimentExport(f){cached=null;const out=empty();move(bed,out,f,["poc","pon","dic","ca","mic","micN","dip","pop"]);send(out,"sedimentExport");return out;}
  function depositOrganic(q,n=0){if(!initialized)return;cached=null;const l={...empty(),doc:q*.24,poc:q*.76,don:n*.24,pon:n*.76};add(top,l);receive(l,"litter");}
  function step(a,dt,{volume,airTemp,light,wind,iceCover,silt,column,takeN,releaseN,carbon}){
   if(!initialized)return;cached=null;lastMethane=lastCO2=0;
@@ -70,7 +76,7 @@ export function createPondBiogeochemistry(){
   const produce=(idx,mass)=>{const g=mass*2666.6666666667;o[idx]+=g;prod[idx]+=g;};
   const resource=()=>C((a.oxygen+1)/6),nFit=C((a.algae+a.plants)/(.010+volume*.016),0,1);
   function grow(k,layer,idx,want){
-   const n=takeN(Math.min(want,layer.dic/CN[k])),q=n*CN[k];layer.dic-=q;a[k]+=n;budget.fixed+=q;produce(idx,q);
+   const n=takeN(pCap(layer,Math.min(want,layer.dic/CN[k]))),q=n*CN[k];pTake(layer,n);layer.dic-=q;a[k]+=n;budget.fixed+=q;produce(idx,q);
   }
   const chemical=speciate(top.dic,top.alk,u,st.surfaceTemp),deepChem=speciate(deep.dic,deep.alk,l,st.deepTemp),fit=(q,v)=>C((9.0-q.pH)/.9)*C((q.pH-5.5)/1.1)*C((q.co2+q.hco3*.035)/Math.max(v*.00022,1e-12));
   grow("algae",top,0,dt*.00014*.62*photo*warm*(1-nFit)*fit(chemical,u));
@@ -78,7 +84,7 @@ export function createPondBiogeochemistry(){
   function detritus(layer,c,n,f=.28){layer.doc+=c*f;layer.poc+=c*(1-f);layer.don+=n*f;layer.pon+=n*(1-f);}
   function feed(prey,pred,want,assim,layer,idx){
    const loss=Math.min(a[prey],want),carbonLost=loss*CN[prey],gain=Math.min(loss*assim,carbonLost/CN[pred]);a[prey]-=loss;a[pred]+=gain;
-   const remainC=carbonLost-gain*CN[pred],remainN=loss-gain,resp=consume(idx,remainC*.38);layer.dic+=resp;budget.respired+=resp;detritus(layer,remainC-resp,remainN,.36);
+   const remainC=carbonLost-gain*CN[pred],remainN=loss-gain,resp=consume(idx,remainC*.38);layer.dic+=resp;budget.respired+=resp;detritus(layer,remainC-resp,remainN,.36);pReturn(layer,remainN,0);
   }
   feed("algae","grazers",dt*a.grazers*.36*resource()*warm*dry,.56,top,0);
   feed("grazers","fish",dt*a.fish*.29*resource()*warm*dry,.60,deep,1);
@@ -87,8 +93,8 @@ export function createPondBiogeochemistry(){
   const mortality=C((1-dry)*.20+Math.max(0,3-a.oxygen)*.023+Math.max(0,Math.abs(a.waterTemp-18)-17)*.002);
   for(const k of ["algae","plants","grazers","fish","eggs"]){
    const layer=k==="algae"||k==="grazers"?top:deep,idx=layer===top?0:1;
-   const demand=a[k]*CN[k]*dt*(.0014+.0018*(1-photo))*warm,resp=consume(idx,Math.min(a[k]*CN[k],demand));a[k]-=resp/CN[k];releaseN(resp/CN[k]);layer.dic+=resp;budget.respired+=resp;
-   const loss=Math.min(a[k],dt*a[k]*(k==="eggs"?.002+(1-dry)*.07:.006+mortality*(k==="fish"?1.7:1)));a[k]-=loss;detritus(layer,loss*CN[k],loss,k==="fish"?.20:.35);if(k==="fish")a.deaths+=loss;
+   const demand=a[k]*CN[k]*dt*(.0014+.0018*(1-photo))*warm,resp=consume(idx,Math.min(a[k]*CN[k],demand));a[k]-=resp/CN[k];releaseN(resp/CN[k]);pReturn(layer,resp/CN[k],1);layer.dic+=resp;budget.respired+=resp;
+   const loss=Math.min(a[k],dt*a[k]*(k==="eggs"?.002+(1-dry)*.07:.006+mortality*(k==="fish"?1.7:1)));a[k]-=loss;detritus(layer,loss*CN[k],loss,k==="fish"?.20:.35);pReturn(layer,loss,0);if(k==="fish")a.deaths+=loss;
   }
   const laying=Math.min(a.fish,dt*.008*a.fish*warm*resource()*dry),hatch=Math.min(a.eggs,dt*.025*a.eggs*warm*resource()*dry);a.fish+=hatch-laying;a.eggs+=laying-hatch;a.births+=hatch;
   // Hydrolysis and donor-limited oxidation/mineralization. Anaerobic pathways
@@ -97,19 +103,21 @@ export function createPondBiogeochemistry(){
   function mineralize(b,target,idx,rate,anaerobic){
    const before=b.doc,wanted=before*(1-Math.exp(-dt*rate*warm))*dry,oxic=consume(idx,wanted),anoxic=Math.min(Math.max(0,before-oxic),(wanted-oxic)*anaerobic),q=oxic+anoxic;
    if(q<=0)return;const n=before>0?b.don*q/before:0;b.doc-=q;b.don-=n;
-   const need=(oxic*.24+anoxic*.08)/MIC_CN,fromDon=Math.min(n,need),extra=takeN(need-fromDon),microN=fromDon+extra,microC=microN*MIC_CN;
+   const need=(oxic*.24+anoxic*.08)/MIC_CN,fromDon=Math.min(n,need),extra=takeN(pCap(b,need-fromDon)),microN=fromDon+extra,microC=microN*MIC_CN;pTake(b,extra);
    b.mic+=microC;b.micN+=microN;releaseN(n-fromDon);budget.microbialGrowth+=microC;
    const aerobicC=Math.min(oxic,microC),anaerobicC=microC-aerobicC,oxidized=oxic-aerobicC,reduced=anoxic-anaerobicC,oxygenRefund=aerobicC*2666.6666666667;o[idx]+=oxygenRefund;used[idx]-=oxygenRefund;
    target.dic+=oxidized+.52*reduced;target.ch4+=.48*reduced;budget.respired+=oxidized+reduced;
   }
-  for(const [b,target,idx] of [[top,top,0],[deep,deep,1],[bed,deep,1]]){const before=b.mic,resp=consume(idx,Math.min(before,dt*.002*before*warm)),death=Math.min(before-resp,dt*.008*(before-resp)),n=before>0?b.micN*(resp+death)/before:0;const respN=resp+death>0?n*resp/(resp+death):0;b.mic-=resp+death;b.micN-=n;target.dic+=resp;releaseN(respN);detritus(b,death,n-respN,.55);budget.respired+=resp;}
+  for(const [b,target,idx] of [[top,top,0],[deep,deep,1],[bed,deep,1]]){const before=b.mic,resp=consume(idx,Math.min(before,dt*.002*before*warm)),death=Math.min(before-resp,dt*.008*(before-resp)),n=before>0?b.micN*(resp+death)/before:0;const respN=resp+death>0?n*resp/(resp+death):0;b.mic-=resp+death;b.micN-=n;target.dic+=resp;releaseN(respN);pReturn(target,respN,1);detritus(b,death,n-respN,.55);pReturn(b,n-respN,0);budget.respired+=resp;}
   hydrolyze(top,.055);hydrolyze(deep,.045);hydrolyze(bed,.019);
   mineralize(top,top,0,.14,.10);mineralize(deep,deep,1,.10,.45);mineralize(bed,deep,1,.065,.80);
-  const settling=1-Math.exp(-dt*.14*(1-.70*wind));move(top,deep,settling,["poc","pon"]);move(deep,bed,settling,["poc","pon"]);move(deep,bed,settling*.07,["mic","micN"]);
-  const lift=dt*.045*wind*wind*(1-iceCover)*dry,pre=bed.poc;move(bed,deep,lift,["poc","pon","mic","micN"]);budget.resuspended+=pre-bed.poc;
+  const settling=1-Math.exp(-dt*.14*(1-.70*wind));move(top,deep,settling,["poc","pon","pop"]);move(deep,bed,settling,["poc","pon","pop"]);move(deep,bed,settling*.07,["mic","micN"]);
+  const lift=dt*.045*wind*wind*(1-iceCover)*dry,pre=bed.poc;move(bed,deep,lift,["poc","pon","mic","micN","pop"]);budget.resuspended+=pre-bed.poc;
   // Carbonate precipitation/dissolution: CaCO3 carries one C and one Ca,
   // precipitation consumes two alkalinity equivalents; dissolution reverses it.
   for(const [b,v,t] of [[top,u,st.surfaceTemp],[deep,l,st.deepTemp]])if(v>1e-10){const q=speciate(b.dic,b.alk,v,t),omega=(q.co3/.012/v/1000)*(b.ca/v/1000)/3.3e-9;if(omega>1.1){const precip=Math.min(b.dic,b.alk*.006,b.ca*.012,dt*.00016*v*C((omega-1.1)/3));b.dic-=precip;b.alk-=precip/.006;b.ca-=precip/.012;bed.dic+=precip;bed.ca+=precip/.012;budget.calcitePrecipitation+=precip;}else if(omega<.85){const dissolve=Math.min(bed.dic,bed.ca*.012,dt*.00009*v*C(1-omega));bed.dic-=dissolve;bed.ca-=dissolve/.012;b.dic+=dissolve;b.alk+=dissolve/.006;b.ca+=dissolve/.012;budget.calciteDissolution+=dissolve;}}
+  // Phosphate binds to oxic sediment, releases during hypoxia, and organic P mineralizes with temperature.
+  if(pActive){for(const b of [top,deep,bed]){const q=Math.min(b.pop,b.pop*(1-Math.exp(-dt*.035*warm)));b.pop-=q;b.dip+=q;}const ox=C(st.deepOxygen/5),bind=Math.min(deep.dip,dt*.10*deep.dip*ox),release=Math.min(bed.dip,dt*.012*bed.dip*(1-ox)**2);deep.dip+=release-bind;bed.dip+=bind-release;pRelease+=release;const burial=dt*.0007*(bed.dip+bed.pop),f=C(dt*.0007);move(bed,buried,f,["dip","pop"]);pBurial+=burial;}
   const oldBed=bed.poc+bed.dic;move(bed,buried,dt*.0012,["poc","pon","dic","ca"]);budget.burial+=oldBed-bed.poc-bed.dic;
   for(const [b,idx] of [[top,0],[deep,1]]){
    const q=consume(idx,b.ch4*(1-Math.exp(-dt*.13*warm)),5333.333333333);b.ch4-=q;b.dic+=q;budget.methaneOxidized+=q;
@@ -127,9 +135,9 @@ export function createPondBiogeochemistry(){
   a.turbidity=C(a.turbidity+(C(.06+35*silt/Math.max(.08,volume)+a.algae*65+(top.poc+deep.poc)/Math.max(.08,volume)*12)-a.turbidity)*Math.min(1,dt*.23));
  }
  function stats(a,volume,temp=13){if(cached&&cached.volume===volume&&cached.temp===temp)return cached.value;const U=speciate(top.dic,top.alk,volume*F,temp),D=speciate(deep.dic,deep.alk,volume*(1-F),temp),t=total(a);const value=Object.freeze({total:t,initial,error:t-initial-budget.input+budget.output,...budget,methaneFlux:lastMethane,co2Flux:lastCO2,biomass:aquaticBiomassC(a),dic:top.dic+deep.dic,doc:top.doc+deep.doc,poc:top.poc+deep.poc,methane:top.ch4+deep.ch4,sediment:cMass(bed),buried:cMass(buried),microbes:top.mic+deep.mic+bed.mic,mineralCarbon:bed.dic+buried.dic,alkalinity:top.alk+deep.alk,ice:cMass(ice),residue:cMass(residue),organicN:organicN(),surfaceDIC:top.dic/Math.max(1e-12,volume*F)*1000,deepDIC:deep.dic/Math.max(1e-12,volume*(1-F))*1000,surfacePH:U.pH,deepPH:D.pH,co2:U.co2+D.co2,bicarbonate:U.hco3+D.hco3,carbonate:U.co3+D.co3});cached={volume,temp,value};return value;}
- function save(){return {top:{...top},deep:{...deep},bed:{...bed},buried:{...buried},ice:{...ice},residue:{...residue},initialized,initial,lastMethane,lastCO2,budget:{...budget}};}
- function restore(s){reset();if(!s)return;if(s.initialized!==true||!Number.isFinite(s.initial)||s.initial<0||counterNames.some(k=>!Number.isFinite(s.budget?.[k])||s.budget[k]<0)||["top","deep","bed","buried","ice","residue"].some(k=>keys.some(j=>!Number.isFinite(s[k]?.[j])||s[k][j]<-1e-12)))throw Error("Invalid aquatic carbon state");if(!Number.isFinite(s.lastMethane??0)||(s.lastMethane??0)<0||!Number.isFinite(s.lastCO2??0))throw Error("Invalid pond gas flux");({top,deep,bed,buried,ice,residue,initial,budget,initialized}=structuredClone(s));lastMethane=s.lastMethane??0;lastCO2=s.lastCO2??0;}
- return {seed,reset,waterIn,waterOut,thaw,iceExport,meltIn,depositOrganic,sedimentExport,step,total,organicN,stats,save,restore,initialized:()=>initialized};
+ function save(){return {top:{...top},deep:{...deep},bed:{...bed},buried:{...buried},ice:{...ice},residue:{...residue},initialized,initial,lastMethane,lastCO2,budget:{...budget},pActive,pLiving,pRelease,pBurial,pUptake};}
+ function restore(s){reset();if(!s)return;const legacy=!s.pActive;s=structuredClone(s);if(legacy)for(const k of ["top","deep","bed","buried","ice","residue"]){if(s[k]){s[k].dip??=0;s[k].pop??=0;}}if(s.initialized!==true||!Number.isFinite(s.initial)||s.initial<0||counterNames.some(k=>!Number.isFinite(s.budget?.[k])||s.budget[k]<0)||["top","deep","bed","buried","ice","residue"].some(k=>keys.some(j=>!Number.isFinite(s[k]?.[j])||s[k][j]<-1e-12)))throw Error("Invalid aquatic carbon state");if(!Number.isFinite(s.lastMethane??0)||(s.lastMethane??0)<0||!Number.isFinite(s.lastCO2??0))throw Error("Invalid pond gas flux");({top,deep,bed,buried,ice,residue,initial,budget,initialized}=structuredClone(s));lastMethane=s.lastMethane??0;lastCO2=s.lastCO2??0;if(s.pActive){if([s.pLiving,s.pRelease,s.pBurial,s.pUptake].some(x=>!Number.isFinite(x)||x<0))throw Error("Invalid aquatic phosphorus");({pActive,pLiving,pRelease,pBurial,pUptake}=s);}}
+ return {seed,reset,enablePhosphorus,phosphorus,addPhosphate,phosphorusEnabled:()=>pActive,waterIn,waterOut,thaw,iceExport,meltIn,depositOrganic,sedimentExport,step,total,organicN,stats,save,restore,initialized:()=>initialized};
 }
 export const LAND_C=["soilDOC","soilDIC","surfaceDOC","surfaceDIC","surfacePOC","groundDOC","groundDIC","groundDON","groundCH4","groundAlk","soilDON","soilCH4","soilAlk","surfaceDON","surfacePON","surfaceCH4","surfaceAlk","soilCa","surfaceCa","groundCa"];
 export const landCarbon=c=>(c.soilDOC||0)+(c.soilDIC||0)+(c.surfaceDOC||0)+(c.surfaceDIC||0)+(c.surfacePOC||0)+(c.groundDOC||0)+(c.groundDIC||0)+(c.groundCH4||0)+(c.soilCH4||0)+(c.surfaceCH4||0);
@@ -138,12 +146,12 @@ export function initLandCarbon(c){
  for(const k of LAND_C)c[k]=0;
  if(!c.pondCell){const q=Math.min(c.soilCarbon||0,.0014);c.soilCarbon-=q;c.soilDOC=q*.58;c.soilDIC=q*.42;c.soilAlk=.06;c.soilCa=.035;c.groundAlk=0;}
 }
-const map={dic:"DIC",doc:"DOC",ch4:"CH4",don:"DON",alk:"Alk",ca:"Ca",poc:"POC",pon:"PON"};
+const map={dic:"DIC",doc:"DOC",ch4:"CH4",don:"DON",alk:"Alk",ca:"Ca",poc:"POC",pon:"PON",dip:"P",pop:"POP"};
 export function landWater(c,from,q,volume,particulate=false){
  const load=empty(),f=C(q/Math.max(volume,1e-12));
  for(const k of particulate?keys:dissolved){const name=from+map[k];if(!Number.isFinite(c[name]))continue;load[k]=c[name]*f;c[name]-=load[k];}return load;
 }
-export function addLandWater(c,to,load){for(const k of keys){const name=to+map[k],q=load[k]||0;if(!q)continue;if(Number.isFinite(c[name]))c[name]+=q;else if(k==="poc")c.soilCarbon+=q;else if(k==="pon")c.nMass+=q;}}
+export function addLandWater(c,to,load){for(const k of keys){const name=to+map[k],q=load[k]||0;if(!q)continue;if(Number.isFinite(c[name]))c[name]+=q;else if(k==="poc")c.soilCarbon+=q;else if(k==="pon")c.nMass+=q;else if(k==="pop"&&Number.isFinite(c.pOrganic))c.pOrganic+=q;else if(k==="dip"&&Number.isFinite(c.soilP))c.soilP+=q;}}
 export const carbonLoad=cMass,organicNitrogenLoad=nMass;
 export function scaleLoad(load,f){return Object.fromEntries(keys.map(k=>[k,(load[k]||0)*f]));}
 export function soilCarbonTransform(c,dt,carbon){

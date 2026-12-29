@@ -27,14 +27,14 @@ export function advanceSoilLife(c,dt,daylight,hydro,carbon){
  const activity=soilMicrobialActivity(c),substrate=Math.min(c.soilCarbon,dt*.0034*c.soilCarbon*activity);
  // Carbon use efficiency depends on oxygen and mineral N. Growth immobilizes N;
  // respiration, turnover and necromass remain in the existing system ledger.
- const growth=Math.min(substrate*.40,c.nMass*CN,Math.max(0,.014-c.microbeC)),n=hydro.takeN(c.p,growth/CN);
+ const growth=Math.min(substrate*.40,(hydro.availableN?.(c.p)??c.nMass)*CN,Math.max(0,.014-c.microbeC)),n=hydro.takeN(c.p,growth/CN);
  c.soilCarbon-=substrate;c.microbeC+=growth;c.microbeN+=n;carbon.respire(substrate-growth,"soilRespiration");
  const mortality=Math.min(c.microbeC,dt*c.microbeC*(.008+.009*(1-C(activity))));
  const release=c.microbeC>0?c.microbeN*mortality/c.microbeC:0;c.microbeC-=mortality;c.microbeN-=release;carbon.deposit(c,mortality*.84);carbon.respire(mortality*.16,"soilRespiration");hydro.depositN(c.p,release);
  if(c.grassHabitat<=0)return;
  const shade=C(1-c.sun),warm=C((c.soilTemp+3)/18)*C((35-c.soilTemp)/10),wet=C((c.moisture-.25)/.28)*C((1.02-c.moisture)/.25+.15),competition=C(1-(c.grassShoot||0)/.014,.12,1),light=C(daylight*2)*(.42+.58*shade)*(1-.85*c.snow);
  const capacity=.0048*(.15+.85*shade)*c.grassHabitat;
- const q=carbon.fix(Math.min(Math.max(0,capacity-c.mossC),dt*.115*c.mossC*warm*wet*competition*light*(1-.85*c.compaction),c.nMass*MOSS_CN));
+ const q=carbon.fix(Math.min(Math.max(0,capacity-c.mossC),dt*.115*c.mossC*warm*wet*competition*light*(1-.85*c.compaction),(hydro.availableN?.(c.p)??c.nMass)*MOSS_CN));
  c.mossC+=q;c.mossN+=hydro.takeN(c.p,q/MOSS_CN);
  const loss=Math.min(c.mossC,dt*c.mossC*(.003+.025*(1-wet)+.017*c.compaction+.014*(1-warm)+.005*(1-shade)*(1-wet)+.015*c.water));
  const lostN=c.mossC>0?c.mossN*loss/c.mossC:0;c.mossC-=loss;c.mossN-=lostN;carbon.deposit(c,loss);hydro.depositN(c.p,lostN);
