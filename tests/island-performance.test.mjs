@@ -34,3 +34,10 @@ test("numeric relief offset agrees exactly with original interpolation, includin
  const w=createIslandWorld({seed:81});w.configure({weather:"rain",intensity:"strong"},{immediate:true});for(let i=0;i<600;i++)w.advance(1/30);const cells=w.snapshot().fieldCells,map=new Map(cells.map(c=>[c.i+","+c.j,c])),optimized=reliefSampler(cells,terrainHeight);
  for(let n=0;n<5000;n++){const p=[(random01(n+12)-.5)*19,(random01(n+600)-.5)*12],i=(p[0]+8.1)/.60,j=(p[1]+5.1)/.60,x=Math.floor(i),z=Math.floor(j),u=i-x,v=j-z;let d=0;for(let a=0;a<2;a++)for(let b=0;b<2;b++)d+=(map.get((x+a)+","+(z+b))?.meshRelief||0)*(a?u:1-u)*(b?v:1-v);assert.equal(optimized.offset(p),d);assert.equal(optimized(p),terrainHeight(p)+d);}
 });
+test("vegetation painting exposes soil after actual grass biomass loss without changing texture resolution",()=>{
+ const TX=240,TZ=144,noise=new Float32Array(TX*TZ).fill(.4),r=createSoilRaster(TX,TZ,noise,trailZ,random01),w=createIslandWorld({seed:8}),v=w.snapshot(),a=new Uint8Array(TX*TZ*4),b=new Uint8Array(TX*TZ*4),roughA=new Uint8Array(a.length),roughB=new Uint8Array(a.length);
+ r.paint(buildFieldGrid(v.fieldCells),v.renderPalette,a,roughA,{vegetation:true});
+ const dead=v.fieldCells.map(c=>({...c,grassShoot:0}));r.paint(buildFieldGrid(dead),v.renderPalette,b,roughB,{vegetation:true});
+ let changed=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])changed++;
+ assert(changed>TX*TZ*.35);assert.deepEqual(roughA,roughB);console.log("Bare turf pixels",changed);
+});

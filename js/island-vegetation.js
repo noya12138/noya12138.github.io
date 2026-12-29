@@ -1,0 +1,39 @@
+// Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
+// are transferred through the existing ledgers (kg C, kg N), not created.
+const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+export const TURF_CN=18;
+export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
+export function initTurf(c,hydro){
+ const amount=Math.min(.009*c.grassHabitat,c.soilCarbon||0,c.nMass*TURF_CN);
+ const n=hydro.takeN(c.p,amount/TURF_CN),mass=n*TURF_CN;c.soilCarbon-=mass;
+ c.grassShoot=mass*.62;c.grassRoot=mass*.38;c.grassN=n;
+}
+export function checkTurf(c){return [c.grassShoot,c.grassRoot,c.grassN].every(x=>Number.isFinite(x)&&x>=0)&&turfCarbon(c)<=.040&&c.grassN<=.004;}
+export function advanceTurf(c,dt,daylight,hydro,carbon){
+ if(!c.grassHabitat)return;
+ const total=turfCarbon(c),warm=C((c.soilTemp+2)/14)*C((38-c.soilTemp)/12),water=C((c.moisture-.13)/.30)*C((.98-c.moisture)/.27+.20),oxygen=C(c.rootOxygen),trample=C(c.compaction),flood=C(c.water),snow=C(c.snow);
+ const stress=C((1-water)*.55+(1-oxygen)*.45+flood*.65+trample*.80);
+ const light=C(c.sun)*C(daylight*2)*(1-.92*snow),capacity=.020*c.grassHabitat;
+ const demand=Math.min(Math.max(0,capacity-total),dt*.145*(c.grassShoot+.32*c.grassRoot)*light*warm*water*oxygen*(1-.75*trample),c.nMass*TURF_CN);
+ const fixed=carbon.fix(demand),n=hydro.takeN(c.p,fixed/TURF_CN);c.grassN+=n;
+ const rootShare=.30+.26*(1-water)+.12*trample;
+ c.grassShoot+=fixed*(1-rootShare);c.grassRoot+=fixed*rootShare;
+ // Shoots senesce faster in cold/drought/traffic. Surviving roots support
+ // regrowth; litter carbon and nitrogen return to soil, respiration to air.
+ const shootLoss=Math.min(c.grassShoot,dt*c.grassShoot*(.002+.037*stress+.020*(1-warm)+.012*snow));
+ const rootLoss=Math.min(c.grassRoot,dt*c.grassRoot*(.0008+.006*stress));
+ const pre=turfCarbon(c),loss=shootLoss+rootLoss,returned=pre>0?c.grassN*loss/pre:0;
+ c.grassShoot-=shootLoss;c.grassRoot-=rootLoss;c.grassN-=returned;
+ hydro.depositN(c.p,returned);carbon.deposit(c,loss*.86);carbon.respire(loss*.14);
+ hydro.transpire(c.p,dt*.000012*C(c.grassShoot/.010)*light*water);
+}
+export function turfAppearance(c){
+ const shoot=Math.max(0,c?.grassShoot??.0056),mass=C(shoot/.0085,0,1.45),snow=C(c?.snow||0),cold=C((10-(c?.soilTemp??13))/14),arid=C((.36-(c?.moisture??.45))/.30);
+ return {density:C(mass*1.30,0,1),height:C(.24+1.05*Math.sqrt(mass),.24,1.55)*(1-.94*snow),dry:C(arid*.65+cold*.50+(1-C(mass))*.32),snow};
+}
+export function crownAppearance(b,season,vital,stress,needle){
+ const wood=C((b?.stem??.34125)/.34125,.18,2.3),leaf=C((b?.leaf??.585)/.585,0,1.6),width=C(Math.sqrt(wood),.70,1.25),height=C(Math.cbrt(wood),.72,1.22);
+ const phenology=needle?1-.12*season.winter: C(1-.97*season.winter-.12*season.autumn-.40*season.leafFall,.01,1);
+ const fill=C(leaf*phenology*(.50+.50*vital)*(1-.25*stress),0,1),leafSize=C(.68+.32*Math.sqrt(leaf),.68,1.08);
+ return {width,height,fill,leafSize};
+}

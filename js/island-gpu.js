@@ -1,14 +1,15 @@
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=growth-1";
 import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
-import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=tree-sway-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=precision-5";
+import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=growth-1";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=precision-5";
 import {reliefSampler,PLANTS} from "./island-systems.js?v=precision-5";
-import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=visual-motion-1";
+import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh} from "./island-world.js?v=precision-5";
+import {clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh} from "./island-world.js?v=growth-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -186,7 +187,8 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     }
     // Collapse hundreds of individual branch solids into two bark batches.
     mergeStatic(root,m=>m.material===bark);mergeStatic(canopy,m=>m.material===bark);
-    const foliage=instanceSet(canopy,i===0?sprigGeo:leafGeo,leafMat,leafSpecs,{shadow:true}),depthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}),flutter=leafFlutter(leafMat,depthMat,i===0);foliage.customDepthMaterial=depthMat;
+    if(i===0)leafSpecs.sort((a,b)=>random01(a.p[0]*97+a.p[1]*53+a.p[2]*13)-random01(b.p[0]*97+b.p[1]*53+b.p[2]*13));
+    const foliage=instanceSet(canopy,i===0?sprigGeo:leafGeo,leafMat,leafSpecs,{shadow:true}),depthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}),flutter=leafFlutter(leafMat,depthMat,i===0);foliage.customDepthMaterial=depthMat;flutter.total.value=leafSpecs.length;
     const blossoms=flowerSpecs.length?instanceSet(canopy,smallSphere,blossomMat,flowerSpecs,{shadow:false}):null;
     trees.push({root,canopy,pivot:trunk[2],motion:createCanopyMotion(i),bend:{x:0,z:0},flutter,flutterWind:0,flutterTarget:0,leafMat,foliage,leafCount:leafSpecs.length,snowcaps,blossoms,flowerCount:flowerSpecs.length});
   }
@@ -296,7 +298,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function syncItems(v){
     const ids=new Set(v.worldItems.map(o=>o.id));
     for(const [id,obj] of itemMeshes)if(!ids.has(id)){disposeItem(obj);itemMeshes.delete(id);}
-    for(const o of v.worldItems){let obj=itemMeshes.get(o.id);if(obj&&obj.userData.signature!==o.kind+":"+o.stage){disposeItem(obj);itemMeshes.delete(o.id);obj=null;}if(!obj){obj=itemModel(o);itemsRoot.add(obj);itemMeshes.set(o.id,obj);}if(o.physics){if(!obj.userData.physAnchor){for(const child of obj.children)child.position.y-=o.physics.center;obj.userData.physAnchor=true;}obj.position.set(o.p[0],o.physics.y,o.p[1]);obj.quaternion.fromArray(o.physics.quaternion);}else{obj.position.set(o.p[0],terrainHeight(o.p)+.018,o.p[1]);obj.quaternion.identity();}if(o.stage==="loose")obj.scale.set(...(o.physics?.shapeScale||materialResponse(o).scale));else obj.scale.setScalar(1);obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0x655d45),clamp((1-o.quality)*.55+o.moisture*.18,0,1));if(obj.userData.plant){obj.userData.plant.scale.setScalar(.35+.65*o.growth);if(obj.userData.bloom){obj.userData.bloom.visible=o.growth>.62&&o.phase!=="fruiting";obj.userData.bloom.scale.setScalar(.35+.65*clamp((o.growth-.62)/.38,0,1));}obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0xa98b53),o.phase==="senescent"?.65:0);if(obj.userData.fruit){obj.userData.fruit.visible=o.phase==="fruiting"&&(o.fruitN||0)>.0002;obj.userData.fruit.scale.setScalar(.45+.55*(o.fruitRipeness||0));}}if(o.material&&o.stage==="loose"){obj.userData.mat.color.lerp(scratch.set(0x826d57),o.material.damage*.34);obj.userData.mat.roughness=clamp(.65+o.material.damage*.30-(o.material.frozenWater>0?.15:0),.35,1);}if(o.kind==="stone"){obj.userData.mat.roughness=.8+.15*(o.wear||0);obj.userData.mat.color.lerp(scratch.set(0x867f65),(o.wear||0)*.55);}}
+    for(const o of v.worldItems){let obj=itemMeshes.get(o.id);if(obj&&obj.userData.signature!==o.kind+":"+o.stage){disposeItem(obj);itemMeshes.delete(o.id);obj=null;}if(!obj){obj=itemModel(o);itemsRoot.add(obj);itemMeshes.set(o.id,obj);}if(o.physics){if(!obj.userData.physAnchor){for(const child of obj.children)child.position.y-=o.physics.center;obj.userData.physAnchor=true;}obj.position.set(o.p[0],o.physics.y,o.p[1]);obj.quaternion.fromArray(o.physics.quaternion);}else{obj.position.set(o.p[0],terrainHeight(o.p)+.018,o.p[1]);obj.quaternion.identity();}if(o.stage==="loose")obj.scale.set(...(o.physics?.shapeScale||materialResponse(o).scale));else obj.scale.setScalar(1);obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0x655d45),clamp((1-o.quality)*.55+o.moisture*.18,0,1));if(obj.userData.plant){const biomass=(o.biomass?.leaf||0)+(o.biomass?.stem||0),massFit=clamp(Math.sqrt(biomass/.085),.15,1.35);obj.userData.plant.scale.setScalar(clamp((.18+.82*o.growth)*massFit,.07,1.35));if(obj.userData.bloom){obj.userData.bloom.visible=o.growth>.62&&o.phase!=="fruiting";obj.userData.bloom.scale.setScalar(.35+.65*clamp((o.growth-.62)/.38,0,1));}obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0xa98b53),o.phase==="senescent"?.65:0);if(obj.userData.fruit){obj.userData.fruit.visible=o.phase==="fruiting"&&(o.fruitN||0)>.0002;obj.userData.fruit.scale.setScalar(.45+.55*(o.fruitRipeness||0));}}if(o.material&&o.stage==="loose"){obj.userData.mat.color.lerp(scratch.set(0x826d57),o.material.damage*.34);obj.userData.mat.roughness=clamp(.65+o.material.damage*.30-(o.material.frozenWater>0?.15:0),.35,1);}if(o.kind==="stone"){obj.userData.mat.roughness=.8+.15*(o.wear||0);obj.userData.mat.color.lerp(scratch.set(0x867f65),(o.wear||0)*.55);}}
     const c=v.carried&&v.seconds<=v.carryUntil?v.carried:null;
     if(c&&(!carry||carry.userData.signature!==c.kind+":"+c.stage)){if(carry)disposeItem(carry);carry=itemModel(c,false);head.add(carry);carry.position.set(.43,-.02,0);carry.scale.setScalar(.75);}
     if(!c&&carry){disposeItem(carry);carry=null;}
@@ -317,15 +319,17 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   let detailScale=1,fieldGrid=[],lastField=-100,lastTex=-100,lastGrass=-100,lastFieldCells=null;
   const cellAt=(x,z)=>gridAt(fieldGrid,Math.round((x+8.1)/.6),Math.round((z+5.1)/.6));
   function staticHeight(p,base){return terrainHeight.offset?base+terrainHeight.offset(p):base;}
-  function updateSoil(v){soilRaster.paint(fieldGrid,v.renderPalette,texData,roughData);tex.needsUpdate=roughTex.needsUpdate=true;}
+  function updateSoil(v){soilRaster.paint(fieldGrid,v.renderPalette,texData,roughData,{vegetation:true});tex.needsUpdate=roughTex.needsUpdate=true;}
   function updateGrass(v){
     const leaf=new THREE.Color(v.renderPalette.leaf),grass2=new THREE.Color(v.renderPalette.grass2),dryColor=new THREE.Color(0xb6a06b),snowColor=new THREE.Color(0xe2eae2);
-    for(const {mesh:m,entries} of grasses){
-      m.count=Math.round(entries.length*detailScale);for(let i=0;i<m.count;i++){const p=entries[i],c=cellAt(p.x,p.z),snow=c?.snow||0,health=clamp((.65+.55*(c?.nutrient||0))*(1-(c?.compaction||0)*.68-(c?.water||0)*.40-snow*.92),.05,1.15);
-        tmp.position.set(p.x,staticHeight([p.x,p.z],p.base)+.008,p.z);tmp.rotation.set(0,p.rot,.07);tmp.scale.set(p.scale,health*p.scale,p.scale);tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix);
-        color.copy(leaf).lerp(grass2,p.tone*.57).lerp(dryColor,clamp((.28-(c?.moisture||.4))*2.2,0,.45)).lerp(snowColor,snow*.8);m.setColorAt(i,color);}
-      m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
-    }
+    let visible=0,heightSum=0;
+    for(const {mesh:m,entries} of grasses){let count=0;const limit=Math.round(entries.length*detailScale);
+      for(let i=0;i<limit;i++){const p=entries[i],c=cellAt(p.x,p.z),grown=turfAppearance(c),rank=random01(p.x*81+p.z*119+228),emerge=smooth((grown.density-rank+.08)/.16);
+        if(emerge<.012)continue;
+        tmp.position.set(p.x,staticHeight([p.x,p.z],p.base)+.008,p.z);tmp.rotation.set(0,p.rot,.07);tmp.scale.set(p.scale*Math.sqrt(emerge),grown.height*p.scale*emerge,p.scale*Math.sqrt(emerge));tmp.updateMatrix();m.setMatrixAt(count,tmp.matrix);
+        color.copy(leaf).lerp(grass2,p.tone*.57).lerp(dryColor,grown.dry*.8).lerp(snowColor,grown.snow*.8);m.setColorAt(count,color);count++;heightSum+=grown.height*emerge;}
+      m.count=count;visible+=count;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    }canvas.dataset.grassGrowth=visible+","+heightSum;
   }
   function weather(v){
     const t=v.seconds,w=v.weatherNow,local=v.disturbances.filter(f=>f.kind==="rain"||f.kind==="wind");let count=0;
@@ -379,12 +383,18 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);lastGrass=t;}
     turfSide.color.set(p.rim);
     for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*1.6));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);b.glass.emissiveIntensity=s.light*(.35+night*1.6);}
-    for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),wind=clamp(w.wind+local.wind,0,1),stress=v.shakeStress[i],vital=v.treeVital[i];
-      const airCell=cellAt(x,z),wx=airCell?.windX??at.windX??0,wz=airCell?.windZ??at.windZ??0,strength=clamp(.72*wind+.28*Math.hypot(wx,wz)/5.8,0,1);tree.flutterTarget=strength;tree.bend=tree.motion.sample(t,{windX:wx,windZ:wz,strength,shake:v.treeShake[i],reduced:reducedMotion()});const hinge=canopyHinge(tree.pivot,tree.bend.x,tree.bend.z);tree.canopy.quaternion.fromArray(hinge.q);tree.canopy.position.fromArray(hinge.offset);
+    for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),stress=v.shakeStress[i],vital=v.treeVital[i],grown=crownAppearance(v.treeBiomass?.[i],p,vital,stress,i===0);
+      const airCell=cellAt(x,z),wx=airCell?.windX??at.windX??0,wz=airCell?.windZ??at.windZ??0,strength=clamp(.48*w.wind*(1-(airCell?.shelter??0)*.45)+.52*(airCell?.wind??Math.hypot(wx,wz)/5.8)+.30*local.wind,0,1);
+      const flex=clamp((.76+.24*grown.fill)*grown.width,.70,1.15),scale=[grown.width,grown.height,grown.width];
+      tree.flutterTarget=strength*(.75+.25*grown.fill);tree.bend=tree.motion.sample(t,{windX:wx,windZ:wz,strength,shake:v.treeShake[i],flexibility:flex,reduced:reducedMotion()});
+      const hinge=canopyHinge(tree.pivot,tree.bend.x,tree.bend.z,scale);tree.canopy.scale.fromArray(scale);tree.canopy.quaternion.fromArray(hinge.q);tree.canopy.position.fromArray(hinge.offset);
       tree.leafMat.color.set(i===0?"#3d7046":p.leaf).lerp(scratch.set(0x9c8253),(1-vital)*.62);
-      if(i===1){const foliage=clamp(1-p.winter*.97-p.autumn*.12-p.leafFall*.40-stress*.18-(1-vital)*.53,.022,1);tree.foliage.count=Math.round(tree.leafCount*foliage*(.7+.3*detailScale));if(tree.blossoms)tree.blossoms.count=Math.round(tree.flowerCount*clamp(p.flower*(.65+.35*vital)*(1-stress)*1.1,0,1));}
-      else{tree.foliage.count=Math.round(tree.leafCount*(.7+.3*detailScale)*clamp(.82+vital*.18-stress*.23,.45,1));tree.snowcaps.forEach(c=>{c.visible=p.snowCover>.22;c.scale.copy(c.userData.baseScale).multiplyScalar(.48+p.snowCover*.55);});}
+      const fill=grown.fill*(.7+.3*detailScale);tree.flutter.fill.value=fill;tree.flutter.size.value=grown.leafSize;tree.foliage.count=Math.min(tree.leafCount,Math.ceil(tree.leafCount*fill/.96));
+      if(i===1){if(tree.blossoms)tree.blossoms.count=Math.round(tree.flowerCount*clamp(p.flower*(.65+.35*vital)*(1-stress)*grown.fill*1.1,0,1));}
+      else tree.snowcaps.forEach(c=>{c.visible=p.snowCover>.22;c.scale.copy(c.userData.baseScale).multiplyScalar(.48+p.snowCover*.55);});
+      tree.growth=grown;
     }
+    canvas.dataset.treeGrowth=trees.map(tree=>[tree.growth.width,tree.growth.height,tree.growth.fill].join(",")).join("|");
     canvas.dataset.treeBends=trees.map(tree=>tree.bend.x+","+tree.bend.z).join("|");canvas.dataset.treeMotionTime=String(t);
     grassWindUniforms.time.value=t;grassWindUniforms.wind.value=reducedMotion()?0:w.wind;
     scene.environmentIntensity=.18+day*.42;waterMat.envMapIntensity=.55;const eco=v.ecology,level=eco.pondLevel,extent=eco.pondExtent;pool.visible=eco.pondVolume>.002;pool.position.y=level;pool.scale.set(pond.rx*extent,pond.rz*extent,1);const aq=eco.waterQuality||{};waterMat.color.set(0x438a96).lerp(scratch.set(0x68845c),clamp(eco.pondN/Math.max(.02,eco.pondLiquid)*2.5+(aq.algae||0)*30,0,.65)).lerp(scratch.set(0xa49b64),(aq.turbidity||0)*.60).lerp(scratch.set(0xd7e9e7),v.iceCover);waterMat.roughness=.13+v.iceCover*.38;waterMat.opacity=clamp(.63+(aq.turbidity||0)*.25+v.iceCover*.34,.63,1);waterMat.depthWrite=v.iceCover>.58;waterMat.normalScale.setScalar((1-v.iceCover)*(.15+w.wind*.22));waveTex.offset.set(t*.026,t*.017);for(let i=0;i<fishGroups.length;i++){const f=fishGroups[i],a=t*(.65+.025*i)*(aq.oxygen<3?.40:1)+i*2.4,r=(.32+.32*random01(i+411))*extent,x=pond.x+Math.cos(a)*pond.rx*r,z=pond.z+Math.sin(a)*pond.rz*r;f.visible=i<(aq.fishCount||0)&&eco.pondLiquid>.04&&v.iceCover<.65;f.position.set(x,Math.max(terrainHeight([x,z])+.045,level-.09-.025*random01(i+421)),z);f.rotation.y=-Math.atan2(Math.cos(a)*pond.rz,-Math.sin(a)*pond.rx);f.userData.fin.rotation.y=reducedMotion()?0:Math.sin(t*8+i)*.5;}
