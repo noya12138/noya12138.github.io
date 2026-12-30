@@ -1,5 +1,5 @@
-import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE} from "./island-core.js?v=enthalpy-11b";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=enthalpy-11b";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=pore-12";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=pore-12";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
@@ -11,7 +11,7 @@ export const FUSION=334e6, VAPORIZATION=2.45e9; // J / m3 water equivalent
 // is a distinct task). The saturation reservoir shares the root thermal node.
 const cellM2=WORLD.fieldArea*WORLD.lengthMeters**2, conversion=CALENDAR_RATE/WORLD.thermalJ;
 export const WATER_CP=4.186e6,ICE_CP=1.93e6;
-export const SOIL_THERMAL=Object.freeze({surfaceDepthM:.15,rootDepthM:.60,volumetricHeatCapacity:1.2e6,snowConductivity:.25,poreFreezingC:-.5,boundLiquidFraction:.05});
+export const SOIL_THERMAL=Object.freeze({surfaceDepthM:.15,rootDepthM:SOIL_PROFILE.rootDepthM,volumetricHeatCapacity:1.2e6,snowConductivity:.25,poreFreezingC:-.5,boundLiquidFraction:.05});
 const {surfaceDepthM:zs,rootDepthM:zd,volumetricHeatCapacity:cv}=SOIL_THERMAL;
 const Cs=cellM2*zs*cv/WORLD.thermalJ,Cd=cellM2*zd*cv/WORLD.thermalJ;
 export const landHeatCapacity=Object.freeze({surface:Cs,root:Cd});

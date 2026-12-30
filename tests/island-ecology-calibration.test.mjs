@@ -86,7 +86,7 @@ test("frozen pond and local snow trigger conserved autonomous winter hydration",
  // into snow and setting the skin temperature changes initial enthalpy;
  // book the initialization difference instead of fabricating a live heat flux.
  const initialH=landEnthalpy(c);
- cp.state.iceCover=.95;const delta=water.duckWater-.00005;water.duckWater-=delta;c.snowV+=delta+.006;c.soilV-=.006;c.surfaceTemp=-5;c.snow=Math.min(1,c.snowV/(WORLD.fieldArea*.085));c.moisture=c.soilV/(WORLD.fieldArea*.15);c.soilSaturation=c.moisture;
+ cp.state.iceCover=.95;const delta=water.duckWater-.00005;water.duckWater-=delta;c.snowV+=delta+.006;c.soilV-=.006;c.surfaceTemp=-5;c.snow=Math.min(1,c.snowV/(WORLD.fieldArea*.085));c.moisture=c.soilV/(WORLD.fieldArea*.60*.45/WORLD.lengthMeters);c.soilSaturation=c.moisture;
  cp.thermal.initial+=landEnthalpy(c)-initialH;
  cp.state.duckPos=c.p.slice();cp.state.pause=0;cp.state.route=[];cp.state.routeAt=0;cp.state.destination=null;
  const w=createIslandWorld({seed:17,checkpoint:cp});w.configure({season:"winter",weather:"snow",intensity:"strong",time:"day"},{immediate:true});

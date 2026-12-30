@@ -3,7 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createIslandWorld,free} from '../js/island-world.js';
 import {createIslandPhysics} from '../js/island-physics.js';
-import {ACCOUNT_NAMES,CADENCE,WORLD} from '../js/island-core.js';
+import {ACCOUNT_NAMES,CADENCE,WORLD,rootWaterVolume} from '../js/island-core.js';
 import {precipitationDepthMm} from '../js/island-cloud-cycle.js';
 
 const args=process.argv.slice(2);
@@ -40,6 +40,7 @@ function validate(v){
   for(const k of massFields)assert(Number.isFinite(c[k])&&c[k]>=-1e-9,'Negative or nonfinite stock '+k+'='+c[k]+' at '+c.i+','+c.j);
   for(const k of boundedFields)assert(c[k]>=-1e-9&&c[k]<=1+1e-9,'Out of range '+k+'='+c[k]);
   assert(c.soilPH>=3&&c.soilPH<=10);
+  assert(c.soilV<=rootWaterVolume()+1e-10,"Root pore capacity exceeded");
   assert(c.soilIceV<=c.soilV+1e-12&&c.groundIceV<=c.groundV+1e-12,"Pore ice exceeds total water");
   // Broad hard physical sanity envelope, not a temperature clamp or
   // calibration target: reject impossible natural land temperatures.

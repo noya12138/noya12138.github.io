@@ -7,7 +7,9 @@ const step=(world,n)=>{for(let i=0;i<n;i++)world.advance(1/30);};
 test("coupled climate, relief, roof, plants, aquatic life, animal memory and matter balance",()=>{
   const w=createIslandWorld({seed:20261228});let sawFruit=false,peakRoof=0,peakRunoff=0,peakFruit=0,rootLow=1,maxWater=0,maxN=0,maxSed=0,species=new Set(),temps=[],press=[],oxygen=[],drift=0;
   const first=w.snapshot();w.configure({season:"spring",weather:"rain",intensity:"moderate",time:"day"},{immediate:true});w.intervene("nutrient",[-2,2],1);w.intervene("seed",[-2,2],1);w.intervene("nutrient",[pond.x,pond.z],.8);w.intervene("stone",[-2,2],1);
-  for(let sec=0;sec<150;sec++){
+  // The smaller physically plausible pore store changes waterlogging and reproductive timing.
+  // Keep the same fruit mass, detachment and conservation requirements after two more spring days.
+  for(let sec=0;sec<210;sec++){
     if(sec===25)w.configure({weather:"clear",intensity:"moderate"},{immediate:true});
     if(sec===45){w.configure({weather:"rain",intensity:"light"},{immediate:true});w.intervene("nutrient",[-2,2],1);}
     if(sec===75)w.configure({weather:"clear"},{immediate:true});

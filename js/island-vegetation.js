@@ -11,7 +11,7 @@ export function initTurf(c,hydro){
 export function checkTurf(c){return [c.grassShoot,c.grassRoot,c.grassN].every(x=>Number.isFinite(x)&&x>=0)&&turfCarbon(c)<=.040&&c.grassN<=.004;}
 export function advanceTurf(c,dt,daylight,hydro,carbon){
  if(!c.grassHabitat)return;
- const total=turfCarbon(c),warm=C((c.soilTemp+2)/14)*C((38-c.soilTemp)/12),water=C((c.moisture-.13)/.30)*C((.98-c.moisture)/.27+.20),oxygen=C(c.rootOxygen),trample=C(c.compaction),flood=C(c.water),snow=C(c.snow);
+ const total=turfCarbon(c),warm=C((c.soilTemp+2)/14)*C((38-c.soilTemp)/12),water=(c.plantAvailableWater??C((c.moisture-.13)/.30))*C((.98-c.moisture)/.27+.20),oxygen=C(c.rootOxygen),trample=C(c.compaction),flood=C(c.water),snow=C(c.snow);
  const stress=C((1-water)*.55+(1-oxygen)*.45+flood*.65+trample*.80);
  const light=C(c.sun)*C(daylight*2)*(1-.92*snow),capacity=.020*c.grassHabitat;
  const demand=Math.min(Math.max(0,capacity-total),dt*.022*(c.grassShoot+.32*c.grassRoot)*light*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006)),(hydro.availableN?.(c.p)??c.nMass)*TURF_CN);

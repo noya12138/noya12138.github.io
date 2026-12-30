@@ -15,6 +15,11 @@ export const WORLD=Object.freeze({
  verticalDatum:"local-ground",boundaryType:"open terrestrial cutaway",
  exportDepth:-2.1,exportLimit:30
 });
+// Representative loam and unconfined aquifer, explicitly separate vertical layers.
+// Water stocks are liquid-equivalent; frost heave/ice volume expansion is not resolved.
+export const SOIL_PROFILE=Object.freeze({rootDepthM:.60,rootPorosity:.45,fieldCapacity:.28,wiltingPoint:.12,residualWater:.05,aquiferDepthM:1.60,specificYield:.24,groundConductivityMS:5e-5});
+export const rootWaterVolume=(area=WORLD.fieldArea,theta=SOIL_PROFILE.rootPorosity)=>area*theta*SOIL_PROFILE.rootDepthM/WORLD.lengthMeters;
+export const aquiferWaterVolume=(area=WORLD.fieldArea)=>area*SOIL_PROFILE.specificYield*SOIL_PROFILE.aquiferDepthM/WORLD.lengthMeters;
 export const CADENCE=Object.freeze({masterHz:30,mechanicalHz:60,fieldHz:5,transportHz:10,auditHz:1,meshHz:1,maxFrameSeconds:.25,maxMasterSteps:8});
 export const MASTER_DT=1/CADENCE.masterHz,FIELD_DT=1/CADENCE.fieldHz,MECHANICAL_DT=1/CADENCE.mechanicalHz,TRANSPORT_DT=1/CADENCE.transportHz;
 export const MECHANICAL_SUBSTEPS=CADENCE.mechanicalHz/CADENCE.masterHz;
