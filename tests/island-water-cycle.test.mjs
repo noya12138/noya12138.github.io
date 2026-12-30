@@ -44,5 +44,12 @@ test("seasonal water cycle conserves linked water, nitrogen, sediment, vapor and
 test("storm recharge sustains capillary rise and boundary discharge without demanding uphill pond baseflow",()=>{
  const w=createIslandWorld({seed:100});let wetVolume=0,peak=0;
  for(let t=0;t<240;t++){if(t===0)w.configure({season:"summer",weather:"storm",intensity:"strong",time:"day"},{immediate:true});if(t===75)w.configure({weather:"clear",intensity:"strong"},{immediate:true});if(t>75&&t%10===0)w.intervene("heat",[pond.x,pond.z],1);for(let i=0;i<30;i++)w.advance(1/30);const e=w.snapshot().ecology;peak=Math.max(peak,e.groundwater.volume);if(t===74)wetVolume=e.groundwater.volume;}
- const e=w.snapshot().ecology;assert(wetVolume>1&&peak>e.groundwater.volume&&e.groundwater.discharge>.01&&e.groundwater.capillary>.01&&e.groundwater.leakage>0);assert(e.waterQuality.carbon.baseflow===0||e.groundwater.baseflow>0);assert(e.landWaterCarbon>0&&Math.abs(e.waterQuality.carbon.error)<1e-8&&Math.abs(e.carbon.error)<1e-8);console.log("Baseflow carbon",e.waterQuality.carbon.baseflow);assert(Math.abs(e.waterError)<1e-8&&Math.abs(e.nError)<1e-8);const broken=w.saveState();delete broken.hydrology.column;assert.throws(()=>createIslandWorld({seed:broken.seed,checkpoint:broken}),/water cycle ledgers/);
+ const e=w.snapshot().ecology;const g=e.groundwater;
+ // A formerly imposed minimum capillary volume was tied to the removed
+ // empirical drain/rise rule. The dedicated finite-store and dry-root
+ // fixtures now verify positive capillary flux at a known head gradient.
+ // The storm branch still requires recharge, subsequent drainage, real
+ // capillary movement and positive leakage without demanding its old rate.
+ console.log("Storm aquifer",{wetVolume,peak,final:g.volume,recharge:g.recharge,capillary:g.capillary,discharge:g.discharge,leakage:g.leakage});
+ assert(wetVolume>1&&peak>g.volume&&g.discharge>.01&&g.capillary>0&&g.leakage>0);assert(Math.abs(g.budget.error)<1e-8);assert(e.waterQuality.carbon.baseflow===0||e.groundwater.baseflow>0);assert(e.landWaterCarbon>0&&Math.abs(e.waterQuality.carbon.error)<1e-8&&Math.abs(e.carbon.error)<1e-8);console.log("Baseflow carbon",e.waterQuality.carbon.baseflow);assert(Math.abs(e.waterError)<1e-8&&Math.abs(e.nError)<1e-8);const broken=w.saveState();delete broken.hydrology.column;assert.throws(()=>createIslandWorld({seed:broken.seed,checkpoint:broken}),/water cycle ledgers/);
 });

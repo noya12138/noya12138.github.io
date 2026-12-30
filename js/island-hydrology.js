@@ -1,14 +1,14 @@
-import {createSoilChemistry} from "./island-chemistry.js?v=pond-flux-18";
-import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=pond-flux-18";
-import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=pond-flux-18";
-import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=pond-flux-18";
+import {createSoilChemistry} from "./island-chemistry.js?v=root-flow-19";
+import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=root-flow-19";
+import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=root-flow-19";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=root-flow-19";
 import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=ecology-8";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=pond-flux-18";
-import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=pond-flux-18";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=pond-flux-18";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=root-flow-19";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=root-flow-19";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=root-flow-19";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0,refugeWater=()=>0,refugeRoofAt=()=>false,refugeIntercept=()=>{}}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=rootWaterVolume(area),wilting=rootWaterVolume(area,SOIL_PROFILE.wiltingPoint),residual=rootWaterVolume(area,SOIL_PROFILE.residualWater),fieldCapacity=rootWaterVolume(area,SOIL_PROFILE.fieldCapacity),surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;
@@ -221,11 +221,11 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     for(const k of ["pondSilt","pondSuspended","sedimentExport","sedimentIn"])if(s[k]!==undefined&&(!Number.isFinite(s[k])||s[k]<0))throw new Error("Invalid sediment state");
     pondSilt=s.pondSilt??0;pondSuspended=s.pondSuspended??0;sedimentExport=s.sedimentExport??0;sedimentIn=s.sedimentIn??0;groundwater.restore(s.groundwater);air.restore(s.airField);clouds.restore(s.cloudCycle,version);if(s.column)column.restore(s.column,pondLiquid);else column.reset(pondLiquid,aquatic.waterTemp,aquatic.oxygen);if(version>=9&&!s.pondBiogeochemistry)throw Error("Missing pond carbon state");bio.restore(s.pondBiogeochemistry);
   }
-  function restoreFields(version){for(const c of cells){c.transpirationBudget??=0;if(!Number.isFinite(c.transpirationBudget)||c.transpirationBudget<0)throw Error("Invalid transpiration budget");if(version<17){c.infiltrationDepthM=c.infiltrationRateMmHr=c.flowVelocity=c.shearStressPa=0;c.criticalShearPa=criticalShear(c);}else if(![c.infiltrationDepthM,c.infiltrationRateMmHr,c.flowVelocity,c.shearStressPa,c.criticalShearPa].every(n=>Number.isFinite(n)&&n>=0))throw Error("Invalid hydraulic state");}vapor+=clouds.validate(version);if(version<4){groundwater.reset();air.reset(vapor);}else{groundwater.validate();air.validate(vapor);}}
+  function restoreFields(version){for(const c of cells){c.transpirationBudget??=0;if(!Number.isFinite(c.transpirationBudget)||c.transpirationBudget<0)throw Error("Invalid transpiration budget");if(version<17){c.infiltrationDepthM=c.infiltrationRateMmHr=c.flowVelocity=c.shearStressPa=0;c.criticalShearPa=criticalShear(c);}else if(![c.infiltrationDepthM,c.infiltrationRateMmHr,c.flowVelocity,c.shearStressPa,c.criticalShearPa].every(n=>Number.isFinite(n)&&n>=0))throw Error("Invalid hydraulic state");}vapor+=clouds.validate(version);if(version<4){groundwater.reset();air.reset(vapor);}else{groundwater.validate();groundwater.finalizeRestore();air.validate(vapor);}}
   // Redistribute physically impossible legacy root stores, rather than discarding water.
   // Move liquid solutes with water; carry donor heat when moving to skin.
   function migratePores(){if(!legacyGeometry)return;for(const c of cells){const excess=Math.max(0,c.soilV-soilCap);if(excess>0){const liquid=Math.min(excess,soilLiquid(c)),solid=excess-liquid,room=c.pondCell?0:Math.max(0,aquiferWaterVolume(area)-c.groundV),toGround=Math.min(liquid,room),toSurface=liquid-toGround,t=c.soilTemp;
-    if(toGround>0){const load=landWater(c,"soil",toGround,soilLiquid(c));c.soilV-=toGround;c.groundV+=toGround;addLandWater(c,"ground",load);}
+    if(toGround>0){const load=landWater(c,"soil",toGround,soilLiquid(c));c.soilV-=toGround;c.groundV+=toGround;addLandWater(c,"ground",load);groundwater.recordMigration(toGround);}
     if(toSurface>0){const load=landWater(c,"soil",toSurface,soilLiquid(c));changeLandWater(c,"soilV",-toSurface);changeLandWater(c,"surfaceV",toSurface,t);addLandWater(c,"surface",load);}
     if(solid>0){c.soilV-=solid;c.soilIceV-=solid;changeLandWater(c,"iceV",solid,t);if(!c.pondCell)c.advectivePending-=(ICE_CP*t-FUSION)*solid;}
    }normalize(c);}groundwater.updateHeads();legacyGeometry=false;}
