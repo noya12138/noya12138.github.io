@@ -5,7 +5,7 @@ import {createCanopyMotion,canopyHinge} from "../js/island-motion.js";
 import {rotatePoint} from "../js/island-materials.js";
 const fixture=()=>({p:[0,0],grassHabitat:1,grassShoot:0,grassRoot:0,grassN:0,nMass:.05,soilCarbon:.08,soilTemp:22,moisture:.5,rootOxygen:.95,compaction:0,water:0,snow:0,sun:.9});
 test("turf fixes carbon, consumes nitrogen and returns litter; roots survive cold, regrowth follows spring",()=>{
- const c=fixture(),air={c:1},hydro={takeN:(p,q)=>{const n=Math.min(c.nMass,q);c.nMass-=n;return n;},depositN:(p,q)=>{c.nMass+=q;},transpire:()=>{}},carbon={fix:q=>{const n=Math.min(air.c,q);air.c-=n;return n;},deposit:(p,q)=>p.soilCarbon+=q,respire:q=>air.c+=q};
+ const c=fixture(),air={c:1},hydro={takeN:(p,q)=>{const n=Math.min(c.nMass,q);c.nMass-=n;return n;},depositN:(p,q)=>{c.nMass+=q;},transpire:(_p,q)=>q},carbon={fix:q=>{const n=Math.min(air.c,q);air.c-=n;return n;},deposit:(p,q)=>p.soilCarbon+=q,respire:q=>air.c+=q};
  const beforeC=air.c+c.soilCarbon,beforeN=c.nMass;initTurf(c,hydro);const initial=c.grassShoot,step=(sec,light)=>{for(let i=0;i<sec*5;i++)advanceTurf(c,.2,light,hydro,carbon);};
  // Calibrated growth and turnover occur across calendar weeks, not two days.
  step(270,1);const lush=c.grassShoot;assert(lush>initial*1.25);const lushVisual=turfAppearance(c);

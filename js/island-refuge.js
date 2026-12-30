@@ -1,5 +1,5 @@
-import {CALENDAR_RATE} from "./island-core.js?v=latent-14";
-import {FUSION,VAPORIZATION} from "./island-transport.js?v=latent-14";
+import {CALENDAR_RATE} from "./island-core.js?v=eco-15";
+import {FUSION,VAPORIZATION} from "./island-transport.js?v=eco-15";
 
 // One insulated dwelling beside the settlement: a bounded drinking bowl,
 // dry grain tray and thermostatic electric heat. Units are reference-equivalent.
@@ -18,8 +18,8 @@ export function refugeView(r){const p=refugePhase(r);return {...r,...p,heatError
 export function validRefuge(r){if(!r||!Object.keys(initRefuge()).every(k=>Number.isFinite(r[k])))return false;const p=refugeView(r);return r.roofWater>=0&&r.roofSnow>=0&&r.water>=0&&r.water<=REFUGE.waterCapacity+1e-12&&r.foodC>=0&&r.foodC<=REFUGE.foodCapacity+1e-12&&r.foodN>=0&&r.services>=0&&Number.isInteger(r.serviceDay)&&Number.isInteger(r.lastReturns)&&r.lastReturns>=0&&p.temperature>=-60&&p.temperature<=80&&["waterError","foodCError","foodNError","roofError"].every(k=>Math.abs(p[k])<1e-8)&&Math.abs(p.heatError)<.02;}
 // Trade supplies enter only after a completed off-island resident trip, no
 // more than once per active calendar day; absent residents cannot refill.
-export function serviceRefuge(r,{returns,day,cold,waterInput,foodInput}){const arrived=returns>r.lastReturns;r.lastReturns=returns;if(!arrived||!cold||day<=r.serviceDay)return false;
- const q=Math.min(REFUGE.waterDelivery,REFUGE.waterCapacity-r.water),c=Math.min(REFUGE.foodDelivery,REFUGE.foodCapacity-r.foodC),n=c/REFUGE.grainCN;
+export function serviceRefuge(r,{returns,day,cold,dry=false,waterInput,foodInput}){const arrived=returns>r.lastReturns;r.lastReturns=returns;if(!arrived||(!cold&&!dry)||day<=r.serviceDay)return false;
+ const q=Math.min(REFUGE.waterDelivery,REFUGE.waterCapacity-r.water),c=cold?Math.min(REFUGE.foodDelivery,REFUGE.foodCapacity-r.foodC):0,n=c/REFUGE.grainCN;
  if(q>0){waterInput(q);r.water+=q;r.waterImported+=q;const h=CP*q*10;r.enthalpy+=h;r.heatSupply+=h;}
  if(c>0){foodInput(c,n);r.foodC+=c;r.foodN+=n;r.foodImportedC+=c;r.foodImportedN+=n;}
  r.serviceDay=day;r.services++;return true;

@@ -1,5 +1,6 @@
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=eco-15";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
@@ -15,7 +16,7 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  const stress=C((1-water)*.55+(1-oxygen)*.45+flood*.65+trample*.80);
  const light=C(c.sun)*C(daylight*2)*(1-.92*snow),capacity=.020*c.grassHabitat;
  const demand=Math.min(Math.max(0,capacity-total),dt*.022*(c.grassShoot+.32*c.grassRoot)*light*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006)),(hydro.availableN?.(c.p)??c.nMass)*TURF_CN);
- const fixed=carbon.fix(demand),n=hydro.takeN(c.p,fixed/TURF_CN);c.grassN+=n;
+ const fixed=carbon.fix(waterLimitedCarbon(demand,q=>hydro.transpire(c.p,q),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity))),n=hydro.takeN(c.p,fixed/TURF_CN);c.grassN+=n;
  const rootShare=.30+.26*(1-water)+.12*trample;
  c.grassShoot+=fixed*(1-rootShare);c.grassRoot+=fixed*rootShare;
  // Shoots senesce faster in cold/drought/traffic. Surviving roots support
@@ -25,7 +26,7 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  const pre=turfCarbon(c),loss=shootLoss+rootLoss,returned=pre>0?c.grassN*loss/pre:0;
  c.grassShoot-=shootLoss;c.grassRoot-=rootLoss;c.grassN-=returned;
  hydro.depositN(c.p,returned);carbon.deposit(c,loss*.86);carbon.respire(loss*.14);
- hydro.transpire(c.p,dt*.000012*C(c.grassShoot/.010)*light*water);
+
 }
 export function turfAppearance(c){
  const shoot=Math.max(0,c?.grassShoot??.0056),mass=C(shoot/.0085,0,1.45),snow=C(c?.snow||0),cold=C((10-(c?.soilTemp??13))/14),arid=C((.36-(c?.moisture??.45))/.30);

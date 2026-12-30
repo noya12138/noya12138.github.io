@@ -23,7 +23,7 @@ test("reserve-powered budburst after leafless winter transfers carbon without cr
 test("microbial growth/death, moss spread, seed colonization share conserved carbon and N",()=>{
  const make=i=>({i,j:0,p:[i,0],grassHabitat:1,grassShoot:i===0?.008:0,grassRoot:i===0?.005:0,grassN:i===0?.013/18:0,soilCarbon:.08,nMass:.032,soilTemp:19,moisture:.64,rootOxygen:.9,compaction:0,water:0,snow:0,sun:.35,neighbors:[]});
  const a=make(0),b=make(1),cells=[a,b];a.neighbors=[b];b.neighbors=[a];let air=.5;
- const hydro={takeN:(p,q)=>{const c=cells[p[0]],n=Math.min(c.nMass,q);c.nMass-=n;return n;},depositN:(p,q)=>cells[p[0]].nMass+=q,transpire:()=>{}},carbon={fix:q=>{const m=Math.min(air,q);air-=m;return m;},deposit:(c,q)=>c.soilCarbon+=q,respire:q=>air+=q};
+ const hydro={takeN:(p,q)=>{const c=cells[p[0]],n=Math.min(c.nMass,q);c.nMass-=n;return n;},depositN:(p,q)=>cells[p[0]].nMass+=q,transpire:(_p,q)=>q},carbon={fix:q=>{const m=Math.min(air,q);air-=m;return m;},deposit:(c,q)=>c.soilCarbon+=q,respire:q=>air+=q};
  const total=()=>air+cells.reduce((s,c)=>s+c.soilCarbon+turfCarbon(c)+soilLifeC(c),0),nitrogen=()=>cells.reduce((s,c)=>s+c.nMass+c.grassN+soilLifeN(c),0),C0=total(),N0=nitrogen();
  cells.forEach(c=>initSoilLife(c,hydro));a.mossC+=b.mossC;a.mossN+=b.mossN;b.mossC=b.mossN=0;a.grassSeedC+=b.grassSeedC;a.grassSeedN+=b.grassSeedN;b.grassSeedC=b.grassSeedN=0;
  const initial=a.microbeC;
