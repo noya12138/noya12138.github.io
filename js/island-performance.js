@@ -1,5 +1,5 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-22";
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-22";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-23";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-23";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;
@@ -14,7 +14,7 @@ export function immutableCopy(v){
 function sameValue(a,b){
  if(Object.is(a,b))return true;
  if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;
- for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return false;return true;
+ for(let i=0;i<a.length;i++)if(!sameValue(a[i],b[i]))return false;return true;
 }
 // Field cells are mutable live state; snapshots own only immutable copies.
 // Reuse an older cell exclusively when every own field has the same value.

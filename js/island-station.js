@@ -1,4 +1,4 @@
-import {toMeters} from "./island-core.js?v=layout-22";
+import {toMeters} from "./island-core.js?v=layout-23";
 // Presentation-only field station. Each metric has one owner, one label and
 // a separate value/unit. The UI never changes model state.
 export const number=(v,decimals=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-decimals?0:v).toFixed(decimals):"—";
@@ -34,7 +34,8 @@ export function ecologyPages(view){
  ],
  life:[
   section("Vegetation",[num("herbs","Herbaceous plants",e.plants),num("grass-cover","Grass cells",s.grassCover),num("moss-cover","Moss cells",s.mossCover),mass("evergreen","Evergreen foliage",t[0]?.leaf,0),mass("deciduous","Deciduous foliage",t.length>1?t.slice(1).reduce((sum,tree)=>sum+(tree.leaf||0),0):undefined,0),mass("litter-fresh","Fresh litter",n.fresh),mass("litter-aged","Decaying litter",n.aged)]),
-  section("Biomass & growth",[mass("grass-biomass","Grass biomass",e.grassCarbon,0),mass("tree-biomass","Tree biomass",e.treeCarbon,0),mass("herb-biomass","Herb biomass",e.plantCarbon,0),mass("seed-bank","Seed bank",s.seedC),mass("moss-biomass","Moss biomass",s.mossC),num("germinations","Germinations",e.germinations),num("plant-births","New organisms / items",e.births)],true),
+  section("Biomass & growth",[mass("grass-biomass","Grass biomass",e.grassCarbon,0),mass("tree-biomass","Tree biomass",e.treeCarbon,0),mass("herb-biomass","Herb biomass",e.plantCarbon,0),mass("seed-bank","Grass seed bank",s.seedC),mass("moss-biomass","Moss biomass",s.mossC),num("germinations","Germinations",e.germinations),num("plant-births","New organisms / items",e.births)],true),
+  section("Herb seed bank & succession",[mass("herb-seed-bank","Herb seed bank",e.succession?.seedCarbon),num("herb-immigrants","Regional seed packets",e.succession?.immigrants),num("herb-recruits","Seed bank recruits",e.succession?.recruits),num("herb-deaths","Herb deaths",e.succession?.herbDeaths),...Object.entries(e.succession?.species??{}).map(([k,count])=>num("herb-guild-"+k,k.charAt(0).toUpperCase()+k.slice(1),count))],true),
   section("Leaf turnover",[mass("litter-air","Airborne leaves",n.air),mass("litter-fallen","Leaves deposited",n.fallen),mass("litter-decayed","Leaves decomposed",n.decayed),num("litter-n","Litter nitrogen",n.litterN*1000,2,"g N")],true)
  ],
  built:[

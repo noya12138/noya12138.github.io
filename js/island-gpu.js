@@ -1,22 +1,22 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-22";
-import {WORLD} from "./island-core.js?v=layout-22";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-22";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-22";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-22";
-import {surfaceWaterSample} from "./island-surface-water.js?v=layout-22";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-23";
+import {WORLD} from "./island-core.js?v=layout-23";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-23";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-23";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-23";
+import {surfaceWaterSample} from "./island-surface-water.js?v=layout-23";
 import {createPeople} from "./island-people-render.js?v=behavior-1";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-22";
-import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-22";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-23";
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-23";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-22";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-23";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=behavior-1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-22";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-23";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-22";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-23";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -297,15 +297,16 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const itemMeshes=new Map(),itemsRoot=new THREE.Group();scene.add(itemsRoot);let carry=null;
   function itemModel(o,tagged=true){
     const root=new THREE.Group(),m=material(itemTypes[o.kind].color,{side:THREE.DoubleSide,...(o.kind==="stone"?{map:stoneMicro.map,normalMap:stoneMicro.normalMap}: {})}),stem=material(0x668a4c,{side:THREE.DoubleSide}),center=material(0xe4b85f);
-    root.userData.mat=m;root.userData.base=m.color.clone();root.userData.signature=o.kind+":"+o.stage;
+    root.userData.mat=m;root.userData.base=m.color.clone();root.userData.signature=o.kind+":"+o.stage+(o.stage==="planted"?":"+o.species:"");
     if(o.stage==="mulch"){
       for(let i=0;i<7;i++){const a=i*2.4,r=.045+.11*random01(i+o.id),f=mesh(leafGeo,m,root,Math.cos(a)*r,.025+i*.001,Math.sin(a)*r,.09,.15,.065,false);f.rotation.x=-Math.PI/2;f.rotation.z=a;}
     }else if(o.stage==="planted"){
-      const plant=new THREE.Group();root.add(plant);const a=(o.id%9-4)*.008;branch(plant,[0,0,0],[a,.34,0],.013,.006,stem);
-      for(let i=0;i<6;i++){const side=i%2?1:-1,y=.06+i*.038,f=mesh(leafGeo,stem,plant,side*(.052+i*.004),y,.025*Math.sin(i*2),.092,.17,.08,false);f.rotation.z=side*-.83;f.rotation.y=i*1.7;f.rotation.x=-.37;}
-      const bloom=new THREE.Group();bloom.position.set(a,.34,0);plant.add(bloom);
-      for(let row=0;row<2;row++)for(let i=0;i<6;i++){const a=i*6.283/6+row*.48,r=row?.044:.070;let f=ellipsoid(bloom,m,r*Math.cos(a),.013+row*.022,r*Math.sin(a),.063-row*.014,.020,.032,smallSphere);f.rotation.y=-a;}
-      for(let j=0;j<8;j++){const t=j*2.4,r=.009+.018*random01(o.id*13+j);ellipsoid(bloom,center,r*Math.cos(t),.052,r*Math.sin(t),.012,.014,.012,smallSphere);}
+      const plant=new THREE.Group();root.add(plant);const spec=PLANTS[o.species]||PLANTS.meadow,shape=spec.shape,a=(o.id%9-4)*.008,high=shape==="marsh"?.49:shape==="woodland"?.23:shape==="dryland"?.29:shape==="clover"?.25:.34;branch(plant,[0,0,0],[a,high,0],.013,.006,stem);
+      const slender=shape==="marsh"||shape==="dryland",leafWidth=shape==="woodland"?.145:slender?.045:.092,leafLength=shape==="marsh"?.27:shape==="woodland"?.20:shape==="dryland"?.13:.17;
+      for(let i=0;i<(shape==="clover"?9:6);i++){const side=i%2?1:-1,y=shape==="woodland"?.035+i*.006:.045+i*high*.105,f=mesh(leafGeo,stem,plant,side*(.052+i*.004),y,.025*Math.sin(i*2),leafWidth,leafLength,leafWidth*.8,false);f.rotation.z=side*(slender?-.36:-.83);f.rotation.y=i*1.7;f.rotation.x=shape==="woodland"?-.65:-.37;}
+      const bloom=new THREE.Group();bloom.position.set(a,high,0);plant.add(bloom);
+      if(shape==="marsh"){for(let i=0;i<7;i++)ellipsoid(bloom,m,.009*Math.sin(i*2.4),i*.013,.009*Math.cos(i*2.4),.027,.025,.021,smallSphere);}else{const petals=shape==="woodland"?5:shape==="clover"?8:6;for(let row=0;row<2;row++)for(let i=0;i<petals;i++){const a=i*6.283/petals+row*.48,r=row?.035:.060;let f=ellipsoid(bloom,m,r*Math.cos(a),.013+row*.022,r*Math.sin(a),shape==="clover"?.035:.063-row*.014,.020,.032,smallSphere);f.rotation.y=-a;}
+      for(let j=0;j<8;j++){const t=j*2.4,r=.009+.018*random01(o.id*13+j);ellipsoid(bloom,center,r*Math.cos(t),.052,r*Math.sin(t),.012,.014,.012,smallSphere);}}
       const fruit=new THREE.Group(),berryMat=material((PLANTS[o.species]||PLANTS.meadow).colour,{roughness:.4});plant.add(fruit);for(let k=0;k<4;k++){const a=k*2.4;ellipsoid(fruit,berryMat,.04*Math.cos(a),.22+.035*(k%2),.04*Math.sin(a),.031,.037,.031,smallSphere);}fruit.visible=false;
       m.color.set((PLANTS[o.species]||PLANTS.meadow).colour);root.userData.base=m.color.clone();root.userData.plant=plant;root.userData.bloom=bloom;root.userData.fruit=fruit;
     }else if(o.kind==="stone"){const stone=ellipsoid(root,m,0,.075,0,.145,.075,.113,rockShapes[o.id%3]);stone.rotation.y=o.id*.68;}
@@ -319,7 +320,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function syncItems(v){
     const ids=new Set(v.worldItems.map(o=>o.id));
     for(const [id,obj] of itemMeshes)if(!ids.has(id)){disposeItem(obj);itemMeshes.delete(id);}
-    for(const o of v.worldItems){let obj=itemMeshes.get(o.id);if(obj&&obj.userData.signature!==o.kind+":"+o.stage){disposeItem(obj);itemMeshes.delete(o.id);obj=null;}if(!obj){obj=itemModel(o);itemsRoot.add(obj);itemMeshes.set(o.id,obj);}if(o.physics){if(!obj.userData.physAnchor){for(const child of obj.children)child.position.y-=o.physics.center;obj.userData.physAnchor=true;}obj.position.set(o.p[0],o.physics.y,o.p[1]);obj.quaternion.fromArray(o.physics.quaternion);}else{obj.position.set(o.p[0],terrainHeight(o.p)+.018,o.p[1]);obj.quaternion.identity();}if(o.stage==="loose")obj.scale.set(...(o.physics?.shapeScale||materialResponse(o).scale));else obj.scale.setScalar(1);obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0x655d45),clamp((1-o.quality)*.55+o.moisture*.18,0,1));if(obj.userData.plant){const biomass=(o.biomass?.leaf||0)+(o.biomass?.stem||0),massFit=clamp(Math.sqrt(biomass/.085),.15,1.35);obj.userData.plant.scale.setScalar(clamp((.18+.82*o.growth)*massFit,.07,1.35));if(obj.userData.bloom){obj.userData.bloom.visible=o.growth>.62&&o.phase!=="fruiting"&&o.phase!=="dormant";obj.userData.bloom.scale.setScalar(.35+.65*clamp((o.growth-.62)/.38,0,1));}obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0xa98b53),o.phase==="senescent"?.65:o.phase==="dormant"?.82:0);if(obj.userData.fruit){obj.userData.fruit.visible=o.phase==="fruiting"&&(o.fruitN||0)>.0002;obj.userData.fruit.scale.setScalar(.45+.55*(o.fruitRipeness||0));}}if(o.material&&o.stage==="loose"){obj.userData.mat.color.lerp(scratch.set(0x826d57),o.material.damage*.34);obj.userData.mat.roughness=clamp(.65+o.material.damage*.30-(o.material.frozenWater>0?.15:0),.35,1);}if(o.kind==="stone"){obj.userData.mat.roughness=.8+.15*(o.wear||0);obj.userData.mat.color.lerp(scratch.set(0x867f65),(o.wear||0)*.55);}}
+    for(const o of v.worldItems){let obj=itemMeshes.get(o.id);if(obj&&obj.userData.signature!==o.kind+":"+o.stage+(o.stage==="planted"?":"+o.species:"")){disposeItem(obj);itemMeshes.delete(o.id);obj=null;}if(!obj){obj=itemModel(o);itemsRoot.add(obj);itemMeshes.set(o.id,obj);}if(o.physics){if(!obj.userData.physAnchor){for(const child of obj.children)child.position.y-=o.physics.center;obj.userData.physAnchor=true;}obj.position.set(o.p[0],o.physics.y,o.p[1]);obj.quaternion.fromArray(o.physics.quaternion);}else{obj.position.set(o.p[0],terrainHeight(o.p)+.018,o.p[1]);obj.quaternion.identity();}if(o.stage==="loose")obj.scale.set(...(o.physics?.shapeScale||materialResponse(o).scale));else obj.scale.setScalar(1);obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0x655d45),clamp((1-o.quality)*.55+o.moisture*.18,0,1));if(obj.userData.plant){const biomass=(o.biomass?.leaf||0)+(o.biomass?.stem||0),massFit=clamp(Math.sqrt(biomass/.085),.15,1.35);obj.userData.plant.scale.setScalar(clamp((.18+.82*o.growth)*massFit,.07,1.35));if(obj.userData.bloom){obj.userData.bloom.visible=o.phase==="flowering"&&o.quality>.25;obj.userData.bloom.scale.setScalar(.35+.65*clamp((o.growth-.62)/.38,0,1));}obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0xa98b53),o.phase==="senescent"?.65:o.phase==="dormant"?.82:0);if(obj.userData.fruit){obj.userData.fruit.visible=o.phase==="fruiting"&&(o.fruitN||0)>.0002;obj.userData.fruit.scale.setScalar(.45+.55*(o.fruitRipeness||0));}}if(o.material&&o.stage==="loose"){obj.userData.mat.color.lerp(scratch.set(0x826d57),o.material.damage*.34);obj.userData.mat.roughness=clamp(.65+o.material.damage*.30-(o.material.frozenWater>0?.15:0),.35,1);}if(o.kind==="stone"){obj.userData.mat.roughness=.8+.15*(o.wear||0);obj.userData.mat.color.lerp(scratch.set(0x867f65),(o.wear||0)*.55);}}
     const c=v.carried&&v.seconds<=v.carryUntil?v.carried:null;
     if(c&&(!carry||carry.userData.signature!==c.kind+":"+c.stage)){if(carry)disposeItem(carry);carry=itemModel(c,false);head.add(carry);carry.position.set(.43,-.02,0);carry.scale.setScalar(.75/DUCK_SCALE);}
     if(!c&&carry){disposeItem(carry);carry=null;}

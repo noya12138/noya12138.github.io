@@ -1,15 +1,17 @@
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=layout-22";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-22";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-22";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=layout-23";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-23";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-23";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.
 export const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const mix=(a,b,t)=>a+(b-a)*C(t);
 export const PLANTS=Object.freeze({
-  meadow:{temp:18,moist:.58,roots:.65,light:.68,fruit:"yellow",colour:0xe8bd55},
-  clover:{temp:15,moist:.68,roots:1,light:.48,fruit:"rose",colour:0xd8a1ba},
-  marsh:{temp:20,moist:.79,roots:.42,light:.56,fruit:"green",colour:0xb0bd65}
+  meadow:{temp:18,moist:.58,roots:.65,light:.68,fruit:"yellow",colour:0xe8bd55,drought:.30,flood:.28,frost:-14,heat:43,quiescence:.72,criticalDays:9,maturity:.54,clonal:false,seedDormancy:"afterripen",seedDecay:.0024,shape:"meadow"},
+  clover:{temp:17,moist:.65,roots:1,light:.48,fruit:"rose",colour:0xd8a1ba,drought:.28,flood:.22,frost:-12,heat:42,quiescence:.75,criticalDays:8,maturity:.50,clonal:true,seedDormancy:"afterripen",seedDecay:.0012,shape:"clover"},
+  marsh:{temp:20,moist:.85,roots:.50,light:.56,fruit:"green",colour:0xb0bd65,drought:.54,flood:.88,frost:-15,heat:42,quiescence:.55,criticalDays:6,maturity:.53,clonal:true,seedDormancy:"drawdown",seedDecay:.0018,shape:"marsh"},
+  dryland:{temp:24,moist:.37,roots:1.3,light:.82,fruit:"amber",colour:0xce9c49,drought:.13,flood:.14,frost:-15,heat:49,quiescence:.84,criticalDays:15,maturity:.47,clonal:false,seedDormancy:"afterripen",seedDecay:.0009,shape:"dryland"},
+  woodland:{temp:15,moist:.64,roots:.82,light:.25,fruit:"white",colour:0xe1e0c1,drought:.36,flood:.24,frost:-19,heat:37,quiescence:.78,criticalDays:10,maturity:.46,clonal:true,seedDormancy:"chill",seedDecay:.0015,shape:"woodland"}
 });
 export function regionalWeather(t,season,humidity,seed=0){
   const phase=(seed%997)/997*2*Math.PI,front=Math.sin(t*.185+phase),long=Math.sin(t*.052+phase*.63);

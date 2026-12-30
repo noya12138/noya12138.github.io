@@ -1,7 +1,7 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-22";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-23";
 // Reduced-order carbon and physiology. All carbon pools in kg C, time is
 // accelerated; the rates are illustrative, not calibrated plant/duck biology.
-import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-22";
+import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-23";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const organKeys=["leaf","root","stem","reserve","fruit"];
 export const HERB_CN=15,TREE_CN=25,FOOD_CN=12;
@@ -31,11 +31,11 @@ export function createCarbonCycle(cells,organisms,aqueous=()=>0){
  function restore(s){if(!s||!Number.isFinite(s.air)||s.air<0||!Number.isFinite(s.initial)||s.initial<0||fields.some(k=>!Number.isFinite(s.budget?.[k])||s.budget[k]<0)||cells.some(c=>!Number.isFinite(c.soilCarbon)||c.soilCarbon<0))throw Error("Invalid carbon ledger");if(s.methaneAir!==undefined&&(!Number.isFinite(s.methaneAir)||s.methaneAir<0))throw Error("Invalid atmospheric methane");air=s.air;methaneAir=s.methaneAir??0;initial=s.initial;budget={...s.budget};}
  return {fix,respire,deposit,input,output,takeAir,giveAir,emitMethane,step,stats,save,restore,reset,captureInitial,co2Factor:()=>C(air/targetAir,.15,1.5)};
 }
-export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,dormancy=0,soilCell=null,waterSupply=null,waterEfficiency=4},cycle){
- const light=sun<=0?0:C(1.22*sun/(sun+.22)),thermal=C(1-Math.abs(temp-22)/27),hydraulic=C(moistureFit)*C(rootAeration);
- const storageCap=.012+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),.15,1),rate=tree?.015*(1-.35*dormancy):.075,potential=dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor(),photosynthesis=cycle.fix(waterSupply?waterLimitedCarbon(potential,waterSupply,waterEfficiency):potential);b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
+export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,dormancy=0,soilCell=null,waterSupply=null,waterEfficiency=4,traits=null},cycle){
+ const light=sun<=0?0:C(1.22*sun/(sun+(traits?traits.light*.36:.22))),thermal=C(1-Math.abs(temp-(traits?.temp??22))/(traits?traits.heat-traits.temp:27)),hydraulic=C(moistureFit)*C(rootAeration);
+ const storageCap=(traits?.00002:.012)+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),.15,1),rate=tree?.015*(1-.35*dormancy):.075,potential=dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor(),photosynthesis=cycle.fix(waterSupply?waterLimitedCarbon(potential,waterSupply,waterEfficiency):potential);b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
  const q10=C(Math.pow(1.6,(temp-18)/10),.25,3),demand=dt*q10*(.004*b.leaf+.0026*b.root+.0016*b.stem+.0018*b.reserve)*(tree?.22*(1-.86*C(dormancy)):.65*(1-.85*C(dormancy)));
- const respiration=takeBiomass(b,demand);cycle.respire(respiration);
+ let respiration;if(traits&&!tree){respiration=Math.min(b.reserve,demand);b.reserve-=respiration;const remaining=Math.max(0,demand-respiration),sum=b.leaf+b.root*.55+b.stem*1.3;if(remaining>0&&sum>0){for(const [k,weight] of [["leaf",1],["root",.55],["stem",1.3]]){const q=Math.min(b[k],remaining*b[k]*weight/sum);b[k]-=q;respiration+=q;}respiration+=takeBiomass(b,Math.max(0,demand-respiration),["stem","leaf","root"]);}}else respiration=takeBiomass(b,demand);cycle.respire(respiration);
  return {photosynthesis,respiration,shortfall:demand>1e-12?C(1-respiration/demand):0};
 }
 export function allocateGrowth(b,n,ratio,{moistureFit,rootAeration,sun,growth}){
@@ -103,10 +103,10 @@ export function treePhenology(b,dt,{needle=false,winter=0,autumn=0,temp=14,stres
 }
 // Standing perennial roots and reserves survive seasonal shoot senescence.
 export function herbPhenology(b,dt,{dormancy,temp,stress=0}){
- const target=Math.max(.006,Math.min(.11,b.root*.80+b.stem*.50)),desired=target*(1-.91*C(dormancy));
+ const target=Math.max(.00008,Math.min(.11,b.root*.80+b.stem*.50)),desired=target*(1-.91*C(dormancy));
  const shed=Math.min(b.leaf,dt*.008*Math.max(0,b.leaf-desired)*(.30+.70*C(dormancy)));
  b.leaf-=shed;b.reserve+=shed*.50;
- const flush=Math.min(Math.max(0,b.reserve-.002),dt*.06*Math.max(0,desired-b.leaf)*C((temp-2)/12)*(1-C(stress))*(1-C(dormancy)));
+ const flush=Math.min(Math.max(0,b.reserve-Math.max(.000001,.015*(b.root+b.stem+b.leaf))),dt*.06*Math.max(0,desired-b.leaf)*C((temp-2)/12)*(1-C(stress))*(1-C(dormancy)));
  b.reserve-=flush;b.leaf+=flush;
  return {litter:shed*.50,flush};
 }

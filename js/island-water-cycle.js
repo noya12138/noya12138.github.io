@@ -1,7 +1,7 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-22";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-22";
-import {WATER_CP,soilLiquid,groundLiquid,vadoseLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-22";
-import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=layout-22";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-23";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-23";
+import {WATER_CP,soilLiquid,groundLiquid,vadoseLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-23";
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=layout-23";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
