@@ -1,6 +1,6 @@
 // Reduced-order rendering optics, read-only with respect to the world.
 // Coefficients are visual equivalents, not a spectral radiative-transfer solver.
-import {saturationDensity} from "./island-environment.js?v=layout-23";
+import {saturationDensity} from "./island-environment.js?v=layout-24";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),R=Math.PI/180;
 export const WATER_IOR=1.333;
 export function fresnelSchlick(cosine,ior=WATER_IOR){const f=((ior-1)/(ior+1))**2;return f+(1-f)*(1-C(cosine))**5;}

@@ -1,4 +1,4 @@
-import {WORLD} from "./island-core.js?v=layout-23";
+import {WORLD} from "./island-core.js?v=layout-24";
 const C=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const days=dt=>Math.max(0,dt)/WORLD.activeSecondsPerDay;
 const accrue=(v,bad,d)=>bad?v+d:Math.max(0,v-2*d);
@@ -21,7 +21,7 @@ export function decayFraction(dt,temp,moisture,rate=.10){
  return -Math.expm1(-days(dt)*rate*fit);
 }
 export function initTreeLifecycle(initialC){return {phase:"alive",daysAlive:0,exhaustedDays:0,deathAt:-1,initialC,returnedC:0,returnedN:0};}
-export function validTreeLifecycle(v){return !!v&&["alive","standingDead"].includes(v.phase)&&Number.isFinite(v.deathAt)&&["daysAlive","exhaustedDays","initialC","returnedC","returnedN"].every(k=>Number.isFinite(v[k])&&v[k]>=0)&&(v.phase==="alive"?v.deathAt===-1:v.deathAt>=0);}
+export function validTreeLifecycle(v){return !!v&&["alive","standingDead"].includes(v.phase)&&Number.isFinite(v.deathAt)&&["daysAlive","exhaustedDays","initialC","returnedC","returnedN"].every(k=>Number.isFinite(v[k])&&v[k]>=0)&&(v.phase==="alive"?v.deathAt===-1:v.deathAt>=0)&&(v.snagLoad===undefined||Number.isFinite(v.snagLoad)&&v.snagLoad>=0)&&(v.snagBroken!==true||v.phase==="standingDead"&&Number.isFinite(v.breakAt)&&Number.isFinite(v.breakAngle));}
 export function updateTreeLifecycle(v,dt,b,at){
  if(v.phase!=="alive")return false;
  const d=days(dt);v.daysAlive+=d;

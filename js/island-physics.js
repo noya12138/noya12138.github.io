@@ -1,9 +1,9 @@
-import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=layout-23";
+import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=layout-24";
 import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=behavior-1";
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=layout-23";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=layout-24";
 
 let boot;
 export async function createIslandPhysics(){
@@ -44,7 +44,8 @@ export async function createIslandPhysics(){
       c=end;
     }
   }
-  for(const [x,z,size] of treeSpecs)world.createCollider(RAPIER.ColliderDesc.cylinder(size*.78,size*.115).setTranslation(x,terrainHeight([x,z])+size*.78,z).setFriction(.82));
+  let treeColliders=[],treeBroken=[];function appendTree([x,z,size]){treeColliders.push(world.createCollider(RAPIER.ColliderDesc.cylinder(size*.78,size*.115).setTranslation(x,terrainHeight([x,z])+size*.78,z).setFriction(.82)));treeBroken.push(false);}treeSpecs.forEach(appendTree);
+  function updateSnags(env){if(!env?.treeLifecycle)return;for(let i=0;i<treeColliders.length;i++){const broken=env.treeLifecycle[i]?.snagBroken===true;if(broken===treeBroken[i])continue;const [x,z,size]=treeSpecs[i],half=size*(broken?.325:.78),col=treeColliders[i];col.setShape(new RAPIER.Cylinder(half,size*.115));col.setTranslation({x,y:(env.height||terrainHeight)([x,z])+half,z});treeBroken[i]=broken;for(const r of records.values())r.body.wakeUp();}}
   // The duck follows its own navigation, while its kinematic body physically
   // pushes loose objects. Neither the input adapter nor the renderer can move it.
   let duck=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0,.33*DUCK_SCALE,2.12));
@@ -66,7 +67,7 @@ export async function createIslandPhysics(){
     return {p,y:t.y,center:s.center,quaternion:[rot.x,rot.y,rot.z,rot.w],velocity:[vel.x,vel.y,vel.z],speed,mass:rec.body.mass(),dryMass:rec.dryMass,shapeScale:rec.shapeScale.slice(),friction:rec.friction,restitution:rec.restitution,impactEnergy:rec.impactEnergy,impactImpulse:rec.impactImpulse,impactBuildings:rec.impactBuildings.slice(),contacts:rec.contactCount,submerged:rec.submerged,grounded:inside&&Math.abs(t.y-s.half[1]*rec.shapeScale[1]-ground)<.095&&speed<.25,fallingOut:!inside&&t.y<-.05,asleep:rec.body.isSleeping()};
   }
   function sync(items,env){
-    updateTerrain(env);updateBuildings(env);const ids=new Set(items.filter(o=>o.stage==="loose").map(o=>o.id));
+    updateTerrain(env);updateBuildings(env);updateSnags(env);const ids=new Set(items.filter(o=>o.stage==="loose").map(o=>o.id));
     for(const rec of records.values())if(!ids.has(rec.id))remove(rec);
     for(const o of items){if(o.stage!=="loose")continue;let rec=records.get(o.id);if(rec&&rec.kind!==o.kind){remove(rec);rec=null;}if(!rec)rec=make(o,env);if(rec)poses.set(o.id,state(rec,env));}
     return {poses:new Map(poses),lost:[]};
@@ -118,7 +119,7 @@ export async function createIslandPhysics(){
     // Rapier's native snapshot retains sleeping state, momentum, constraints,
     // contacts, collider handles, and the remaining physics integration state.
     const bytes=world.takeSnapshot();let binary="";for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
-    return {version:RAPIER.version(),data:btoa(binary),duck:duck.handle,duckScale:DUCK_SCALE,ice:ice?.handle??null,iceKey,steps,lost,contacts,iceEnabled,duckReady,ground:groundCollider.handle,terrainVersion,ySupportVersion:2,ySupports:transferColliders.map(c=>c.handle),refugeHandles:refugeColliders.map(c=>c.handle),refugeVersion,buildingHandles:buildingParts.map(parts=>parts.map(p=>p.handle)),buildingKeys:buildingKeys.slice(),
+    return {version:RAPIER.version(),data:btoa(binary),duck:duck.handle,duckScale:DUCK_SCALE,ice:ice?.handle??null,iceKey,steps,lost,contacts,iceEnabled,duckReady,ground:groundCollider.handle,terrainVersion,ySupportVersion:2,ySupports:transferColliders.map(c=>c.handle),refugeHandles:refugeColliders.map(c=>c.handle),refugeVersion,buildingHandles:buildingParts.map(parts=>parts.map(p=>p.handle)),buildingKeys:buildingKeys.slice(),treeHandles:treeColliders.map(c=>c.handle),treeBroken:treeBroken.slice(),
       records:Array.from(records.values(),r=>({id:r.id,kind:r.kind,body:r.body.handle,coll:r.coll.handle,submerged:r.submerged,sleepCount:r.sleepCount,shapeScale:r.shapeScale.slice(),shapeKey:r.shapeKey,dryMass:r.dryMass,friction:r.friction,restitution:r.restitution,impactEnergy:r.impactEnergy,impactImpulse:r.impactImpulse,impactBuildings:r.impactBuildings.slice(),contactCount:r.contactCount})),
       poses:Array.from(poses.entries())};
   }
@@ -132,15 +133,16 @@ export async function createIslandPhysics(){
        const oldDuck=s.duckScale===undefined;if(!oldDuck&&s.duckScale!==DUCK_SCALE)throw Error("Invalid duck scale");if(oldDuck){const col=d.collider(0);if(!col?.isValid())throw Error("Missing duck collider");col.setShape(new RAPIER.RoundCuboid(.31*DUCK_SCALE,.17*DUCK_SCALE,.20*DUCK_SCALE,.025*DUCK_SCALE));}
       for(const r of s.records){const body=next.getRigidBody(r.body),coll=next.getCollider(r.coll);if(!body?.isValid()||!coll?.isValid()||!specs[r.kind])throw new Error("Missing item physics handles");const spec=specs[r.kind];nextRecords.set(r.id,{...r,s:spec,body,coll,shapeScale:r.shapeScale??[1,1,1],shapeKey:r.shapeKey??"1,1,1",dryMass:r.dryMass??spec.mass,friction:r.friction??spec.friction,restitution:r.restitution??spec.restitution,impactEnergy:r.impactEnergy??0,impactImpulse:r.impactImpulse??0,impactBuildings:r.impactBuildings??[],contactCount:r.contactCount??0});}
       for(let i=0;i<buildingParts.length;i++)for(let j=0;j<buildingParts[i].length;j++){const h=buildingParts[i][j].handle;if(!next.getCollider(h)?.isValid()||(s.buildingHandles&&s.buildingHandles[i]?.[j]!==h))throw Error("Missing building physics handles");}
-      const existing=s.ySupportVersion===2&&Array.isArray(s.ySupports)?s.ySupports.map(h=>next.getCollider(h)):null;if(s.ySupportVersion!==undefined&&(s.ySupportVersion!==2||!existing||existing.length!==yTransferBeams.length||existing.some(c=>!c?.isValid())||new Set(s.ySupports).size!==existing.length))throw Error("Missing transfer girder");const savedRefuge=Array.isArray(s.refugeHandles)?s.refugeHandles.map(h=>next.getCollider(h)):null;if(s.refugeHandles!==undefined&&(!savedRefuge||savedRefuge.length!==REFUGE_PARTS.length||savedRefuge.some(c=>!c?.isValid())||new Set(s.refugeHandles).size!==savedRefuge.length))throw Error("Missing refuge physics handles");const oldPier=s.ySupport!==undefined?next.getCollider(s.ySupport):null;if(s.ySupport!==undefined&&!oldPier?.isValid())throw Error("Missing legacy y support");if(oldPier)next.removeCollider(oldPier,true);for(const c of transferColliders)buildingHandleIndex.delete(c.handle);buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;transferColliders=existing||makeTransfer();refugeColliders=savedRefuge||makeRefuge();refugeVersion=s.refugeVersion??-1;for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);if(!existing){buildingKeys[2]=null;if(buildingState)updateBuildings({buildingState});}duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);if(oldDuck)duckReady=false;records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
+      const restoredTrees=[];if(s.treeHandles!==undefined){if(!Array.isArray(s.treeHandles)||!Array.isArray(s.treeBroken)||s.treeHandles.length!==s.treeBroken.length||![2,treeSpecs.length].includes(s.treeHandles.length)||s.treeBroken.some(x=>typeof x!=="boolean"))throw Error("Invalid tree collider handles");for(const h of s.treeHandles){const t=next.getCollider(h);if(!t?.isValid())throw Error("Missing tree collider");restoredTrees.push(t);}}else{for(const [x,z,size] of treeSpecs){let hit=null;next.forEachCollider(col=>{const t=col.translation();if(Math.abs(t.x-x)<1e-4&&Math.abs(t.z-z)<1e-4&&Math.abs(t.y-(terrainHeight([x,z])+size*.78))<.02)hit=col;});if(hit)restoredTrees.push(hit);else break;}if(![2,treeSpecs.length].includes(restoredTrees.length))throw Error("Missing legacy tree colliders");}
+      const existing=s.ySupportVersion===2&&Array.isArray(s.ySupports)?s.ySupports.map(h=>next.getCollider(h)):null;if(s.ySupportVersion!==undefined&&(s.ySupportVersion!==2||!existing||existing.length!==yTransferBeams.length||existing.some(c=>!c?.isValid())||new Set(s.ySupports).size!==existing.length))throw Error("Missing transfer girder");const savedRefuge=Array.isArray(s.refugeHandles)?s.refugeHandles.map(h=>next.getCollider(h)):null;if(s.refugeHandles!==undefined&&(!savedRefuge||savedRefuge.length!==REFUGE_PARTS.length||savedRefuge.some(c=>!c?.isValid())||new Set(s.refugeHandles).size!==savedRefuge.length))throw Error("Missing refuge physics handles");const oldPier=s.ySupport!==undefined?next.getCollider(s.ySupport):null;if(s.ySupport!==undefined&&!oldPier?.isValid())throw Error("Missing legacy y support");if(oldPier)next.removeCollider(oldPier,true);for(const c of transferColliders)buildingHandleIndex.delete(c.handle);buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;treeColliders=restoredTrees;treeBroken=s.treeBroken?.slice()??restoredTrees.map(()=>false);transferColliders=existing||makeTransfer();refugeColliders=savedRefuge||makeRefuge();refugeVersion=s.refugeVersion??-1;for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);if(!existing){buildingKeys[2]=null;if(buildingState)updateBuildings({buildingState});}duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);if(oldDuck)duckReady=false;records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
     }catch(err){if(world!==next)next.free();throw err;}
   }
   function expandTerrain(mesh,revision){
     groundCollider.setShape(new RAPIER.TriMesh(new Float32Array(mesh.vertices),new Uint32Array(mesh.indices),RAPIER.TriMeshFlags?.FIX_INTERNAL_EDGES||0));terrainVersion=revision;
-    for(const [x,z,size] of treeSpecs.slice(2))world.createCollider(RAPIER.ColliderDesc.cylinder(size*.78,size*.115).setTranslation(x,terrainHeight([x,z])+size*.78,z).setFriction(.82));
+    treeSpecs.slice(treeColliders.length).forEach(appendTree);
     // New geometry starts a new contact generation, but rigid bodies and
     // their linear/angular momentum are from the actual old native state.
     for(const r of records.values())r.body.wakeUp();
   }
-  return Object.freeze({sync,step,stats,saveState,restoreState,expandTerrain,dispose(){world.free();}});
+  return Object.freeze({sync,step,stats,saveState,restoreState,expandTerrain,updateSnags,dispose(){world.free();}});
 }

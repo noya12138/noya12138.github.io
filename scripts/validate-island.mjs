@@ -1,3 +1,4 @@
+import {validForestCell} from "../js/island-forest.js";
 import {validSeedBank,validHerbViability} from "../js/island-habitat.js";
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ function validate(v){
  assert(v.residents.every(r=>Number.isFinite(r.distance)&&r.distance>=0),'Invalid resident state');
  const ids=v.worldItems.map(o=>o.id);if(v.held)ids.push(v.held.id);if(v.carried&&v.carried.id!==v.held?.id)ids.push(v.carried.id);
  assert.equal(new Set(ids).size,ids.length,'Duplicate object identity');
- for(const c of v.fieldCells){assert(validSeedBank(c),"Invalid herb seed bank");
+ for(const c of v.fieldCells){assert(validSeedBank(c),"Invalid herb seed bank");assert(validForestCell(c),"Invalid forest cell stock");
   for(const [k,n] of Object.entries(c))if(typeof n==='number')assert(Number.isFinite(n),'Nonfinite field '+k+' at '+c.i+','+c.j);
   for(const k of massFields)assert(Number.isFinite(c[k])&&c[k]>=-1e-9,'Negative or nonfinite stock '+k+'='+c[k]+' at '+c.i+','+c.j);
   for(const k of boundedFields)assert(c[k]>=-1e-9&&c[k]<=1+1e-9,'Out of range '+k+'='+c[k]);
@@ -61,7 +62,7 @@ function record(v,label,day,elapsed){
  const ratios=Object.fromEntries(ACCOUNT_NAMES.map(k=>[k,a.peaks[k]/a.accounts[k].tolerance]));
  return {kind:'day',label,day,tick:v.stepCount,date:v.calendar.date,season:v.calendar.season,weather:v.weatherName,
   elapsedSeconds:Math.round(elapsed*100)/100,accountPeaks:a.peaks,maxAuditFraction:Math.max(...Object.values(ratios)),auditSamples:a.samples,
-  groundwater:e.groundwater,wetland:e.wetland,succession:e.succession,pondBudget:e.pondBudget,pondEnergy:e.pondEnergy,pondSurfaceTemp:e.waterQuality.surfaceTemp,pondDeepTemp:e.waterQuality.deepTemp,moistEnergy:e.moistEnergy,plantTranspired:e.plantTranspired,duckWaterTurnover:e.duckWaterTurnover,duckLifecycle:v.duckLifecycle,treeLifecycle:v.treeLifecycle,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
+  groundwater:e.groundwater,wetland:e.wetland,succession:e.succession,forest:e.forest,pondBudget:e.pondBudget,pondEnergy:e.pondEnergy,pondSurfaceTemp:e.waterQuality.surfaceTemp,pondDeepTemp:e.waterQuality.deepTemp,moistEnergy:e.moistEnergy,plantTranspired:e.plantTranspired,duckWaterTurnover:e.duckWaterTurnover,duckLifecycle:v.duckLifecycle,treeLifecycle:v.treeLifecycle,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
   soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,surfaceTemp:e.landHeat.surfaceTemp,soilMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),soilMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),surfaceMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),surfaceMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),airTemp:v.airTemperature,soilMoisture:mean('moisture'),soilIce:e.soilIce,groundIce:e.groundIce,advectiveHeat:e.landHeat.exchange.advection,pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
   plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,refuge:e.refuge,

@@ -1,21 +1,22 @@
-import {seedBankC,seedBankN} from "./island-habitat.js?v=layout-23";
+import {forestCellC,forestCellN} from "./island-forest.js?v=layout-24";
+import {seedBankC,seedBankN} from "./island-habitat.js?v=layout-24";
 // Explicit compact -> expanded domain migration, never weather/resource
 // replenishment. All old concentrations and inventories are retained; only
 // the geographically new cells and organisms add a documented baseline.
-import {createIslandLayout,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-23";
-import {ENV} from "./island-environment.js?v=layout-23";
-import {landEnthalpy,equilibratePorePhase,equilibrateSurfacePhase} from "./island-transport.js?v=layout-23";
-import {landCarbon,landOrganicN} from "./island-aquatic-carbon.js?v=layout-23";
-import {soilLifeC,soilLifeN} from "./island-soil-life.js?v=layout-23";
-import {turfCarbon} from "./island-vegetation.js?v=layout-23";
+import {createIslandLayout,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-24";
+import {ENV} from "./island-environment.js?v=layout-24";
+import {landEnthalpy,equilibratePorePhase,equilibrateSurfacePhase} from "./island-transport.js?v=layout-24";
+import {landCarbon,landOrganicN} from "./island-aquatic-carbon.js?v=layout-24";
+import {soilLifeC,soilLifeN} from "./island-soil-life.js?v=layout-24";
+import {turfCarbon} from "./island-vegetation.js?v=layout-24";
 import {nutrientN} from "./island-litter.js?v=ecology-8";
-import {biomassTotal,itemCarbon} from "./island-biology.js?v=layout-23";
-import {P_FIELDS} from "./island-chemistry.js?v=layout-23";
-import {residentPosition} from "./island-residents.js?v=layout-23";
+import {biomassTotal,itemCarbon} from "./island-biology.js?v=layout-24";
+import {P_FIELDS} from "./island-chemistry.js?v=layout-24";
+import {residentPosition} from "./island-residents.js?v=layout-24";
 const C=(x,a,b)=>Math.max(a,Math.min(b,x)),key=(i,j)=>i+","+j,sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0);
 const cellWater=c=>c.soilV+c.surfaceV+c.snowV+c.iceV+c.groundV+(c.vadoseV||0)+c.cloudWater;
-const cellC=c=>c.soilCarbon+c.humusC+c.freshLeafC+c.agedLeafC+landCarbon(c)+turfCarbon(c)+soilLifeC(c)+seedBankC(c);
-const cellN=c=>c.nMass+c.groundN+(c.vadoseN||0)+landOrganicN(c)+c.grassN+soilLifeN(c)+seedBankN(c)+nutrientN(c);
+const cellC=c=>c.soilCarbon+c.humusC+c.freshLeafC+c.agedLeafC+landCarbon(c)+turfCarbon(c)+soilLifeC(c)+seedBankC(c)+forestCellC(c);
+const cellN=c=>c.nMass+c.groundN+(c.vadoseN||0)+landOrganicN(c)+c.grassN+soilLifeN(c)+seedBankN(c)+forestCellN(c)+nutrientN(c);
 function residentProjection(r,oldPlan,plan){
  if(r.mode==="away")return {...r,distance:plan.length};
  if(r.distance<=1e-6)return {...r,distance:0};
@@ -46,7 +47,7 @@ export function expandCompactCheckpoint(old,fresh,{oldResidents,newResidents}){
  const s=cp.state,fs=fresh.state;
  for(const k of ["treeN","treeCarbon","treeLifecycle","treeShake","treeDropAt","shakeStress","treeVital"]){s[k].push(...structuredClone(fs[k].slice(2)));if(k==="treeDropAt")for(let i=2;i<s[k].length;i++)s[k][i]=s.seconds;}
  s.litter.pending.push(...structuredClone(fs.litter.pending.slice(2)));
- const plants=fs.worldItems.filter(o=>o.stage==="planted"&&!polygonContains(COMPACT_OUTLINE,o.p)).map(o=>({...structuredClone(o),id:s.nextItemId++}));s.worldItems.push(...plants);
+ const plants=fs.worldItems.filter(o=>(o.stage==="planted"||o.stage==="woody")&&!polygonContains(COMPACT_OUTLINE,o.p)).map(o=>({...structuredClone(o),id:s.nextItemId++}));s.worldItems.push(...plants);
  s.residents=s.residents.map((r,i)=>residentProjection(r,oldResidents[i],newResidents[i]));
  const remapMemory=m=>Object.fromEntries(Object.entries(m).map(([k,v])=>{if(k==="pond"||k==="refuge")return [k,v];const m=/^(\d+),(\d+)$/.exec(k);if(!m||!map.has(k))throw Error("Invalid classic coordinate memory");return [key(Number(m[1])+b.offset[0],Number(m[2])+b.offset[1]),v];}));
  s.duckMemory=remapMemory(s.duckMemory);s.duckWellbeing.waterMemory=remapMemory(s.duckWellbeing.waterMemory);
