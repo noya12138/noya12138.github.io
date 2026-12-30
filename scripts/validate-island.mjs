@@ -32,7 +32,7 @@ function validate(v){
  assert.equal(a.samples,Math.floor(v.stepCount/CADENCE.masterHz));
  assert.equal(v.physics.steps,2*v.stepCount);
  assert(free(v.duckPos),'Duck left the accessible domain');
- assert(v.duckHealth>=0&&v.duckHealth<=1&&v.duckCoreTemp>20&&v.duckCoreTemp<55);
+ assert(v.duckHealth>=0&&v.duckHealth<=1&&(v.duckLifecycle?.phase==="alive"?v.duckCoreTemp>20&&v.duckCoreTemp<55:v.duckCoreTemp>=-60&&v.duckCoreTemp<=80));
  assert(v.residents.every(r=>Number.isFinite(r.distance)&&r.distance>=0),'Invalid resident state');
  const ids=v.worldItems.map(o=>o.id);if(v.held)ids.push(v.held.id);if(v.carried&&v.carried.id!==v.held?.id)ids.push(v.carried.id);
  assert.equal(new Set(ids).size,ids.length,'Duplicate object identity');
@@ -58,7 +58,7 @@ function record(v,label,day,elapsed){
  const ratios=Object.fromEntries(ACCOUNT_NAMES.map(k=>[k,a.peaks[k]/a.accounts[k].tolerance]));
  return {kind:'day',label,day,tick:v.stepCount,date:v.calendar.date,season:v.calendar.season,weather:v.weatherName,
   elapsedSeconds:Math.round(elapsed*100)/100,accountPeaks:a.peaks,maxAuditFraction:Math.max(...Object.values(ratios)),auditSamples:a.samples,
-  moistEnergy:e.moistEnergy,plantTranspired:e.plantTranspired,duckWaterTurnover:e.duckWaterTurnover,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
+  moistEnergy:e.moistEnergy,plantTranspired:e.plantTranspired,duckWaterTurnover:e.duckWaterTurnover,duckLifecycle:v.duckLifecycle,treeLifecycle:v.treeLifecycle,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
   soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,surfaceTemp:e.landHeat.surfaceTemp,soilMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),soilMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),surfaceMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),surfaceMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),airTemp:v.airTemperature,soilMoisture:mean('moisture'),soilIce:e.soilIce,groundIce:e.groundIce,advectiveHeat:e.landHeat.exchange.advection,pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
   plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,refuge:e.refuge,

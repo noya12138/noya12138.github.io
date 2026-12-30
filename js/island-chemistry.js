@@ -37,6 +37,7 @@ export function createSoilChemistry(cells,pond){
  function wash(c,water,sediment){if(!enabled||c.pondCell)return {dip:0,pop:0};
   const dip=Math.min(c.soilP,c.soilP*C(.10*water/Math.max(.01,c.soilV+water)),water*.0005),pop=Math.min(c.pSorbed,c.pSorbed*C(sediment/.14));c.soilP-=dip;c.pSorbed-=pop;ledger.washoff+=dip+pop;return {dip,pop};}
  function drink(load){if(enabled)ledger.animalP+=(load?.dip||0)+(load?.pop||0);}
+ function returnAnimalP(c,fraction){if(!enabled)return 0;const q=ledger.animalP*C(fraction);ledger.animalP-=q;if(c.pondCell)pond.addPhosphate(q);else c.pOrganic+=q;return q;}
  function excrete(c,water){if(!enabled)return;const q=Math.min(ledger.animalP,ledger.animalP*C(water/.00075));ledger.animalP-=q;if(c.pondCell)pond.addPhosphate(q);else c.pOrganic+=q;}
  function step(c,dt){
   if(!enabled||c.pondCell)return 0;
@@ -75,5 +76,5 @@ export function createSoilChemistry(cells,pond){
    oxygen,oxygenError:stableSum([oxygen,-ledger.initialO2,-ledger.oxygenIn,ledger.oxygenOut,ledger.respirationO2,ledger.nitrificationO2]),soilRedox:sum(land,"redox")/Math.max(1,land.length),soilPHMean:sum(land,"soilPH")/Math.max(1,land.length),
    ammonium:land.reduce((s,c)=>s+C(c.ammoniumN,0,c.nMass),0),nitrate:land.reduce((s,c)=>s+Math.max(0,c.nMass-c.ammoniumN),0)};
  }
- return {initialize,pause,restore,save:()=>({...ledger,compensation:{...correction}}),availableN,uptake,turnover,addP,exportP,wash,drink,excrete,step,stats,enabled:()=>enabled};
+ return {initialize,pause,restore,save:()=>({...ledger,compensation:{...correction}}),availableN,uptake,turnover,addP,exportP,wash,drink,excrete,returnAnimalP,step,stats,enabled:()=>enabled};
 }

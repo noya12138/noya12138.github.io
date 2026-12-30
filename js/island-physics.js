@@ -1,9 +1,9 @@
-import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=eco-15";
+import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=life-16";
 import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=behavior-1";
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=eco-15";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=life-16";
 
 let boot;
 export async function createIslandPhysics(){
@@ -92,6 +92,7 @@ export async function createIslandPhysics(){
   }
   function step(items,env){
     sync(items,env);updateIce(env);
+    const duckCollider=duck.collider(0),present=env.duckPresent!==false;if(duckCollider.isEnabled()!==present)duckCollider.setEnabled(present);
     const y=(env.groundY??bed(env.duckPos,env))+.33*DUCK_SCALE+(env.jump||0)-(env.swim||0)*.15*DUCK_SCALE,translation={x:env.duckPos[0],y,z:env.duckPos[1]},rotation={x:0,y:Math.sin(-env.duckYaw/2),z:0,w:Math.cos(-env.duckYaw/2)};
     if(!duckReady){duck.setTranslation(translation,true);duck.setRotation(rotation,true);duckReady=true;}
     const start=duck.translation(),lookup=new Map(items.map(o=>[o.id,o])),responses=new Map(Array.from(records.values(),r=>[r.id,materialResponse(lookup.get(r.id))]));for(const r of records.values()){r.impactEnergy=0;r.impactImpulse=0;r.impactBuildings=[];}
