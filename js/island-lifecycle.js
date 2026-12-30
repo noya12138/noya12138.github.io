@@ -1,4 +1,4 @@
-import {WORLD} from "./island-core.js?v=layout-20";
+import {WORLD} from "./island-core.js?v=layout-21";
 const C=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const days=dt=>Math.max(0,dt)/WORLD.activeSecondsPerDay;
 const accrue=(v,bad,d)=>bad?v+d:Math.max(0,v-2*d);

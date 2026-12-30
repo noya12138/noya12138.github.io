@@ -1,4 +1,4 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-21";
 import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=behavior-1";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
@@ -12,13 +12,13 @@ export function encodeCheckpoint(checkpoint,now=Date.now()){
   if(payload.length>=100000){const packed=packCheckpoint(payload);if(packed.payload.length<payload.length*.90)return JSON.stringify({format:2,codec:"lz4-block",version:checkpoint.version,savedAt:now,checksum:hash(payload),...packed});}
   return JSON.stringify({format:1,savedAt:now,checksum:hash(payload),payload});
 }
-export function decodeCheckpoint(raw){
+export function decodeCheckpoint(raw,{layout=ACTIVE_LAYOUT.id}={}){
   if(typeof raw!=="string"||raw.length>LIMIT*1.3)throw new Error("Invalid checkpoint size");
   const e=JSON.parse(raw);
   if(![1,2].includes(e?.format)||!Number.isFinite(e.savedAt)||typeof e.payload!=="string")throw new Error("Damaged or incompatible checkpoint");
   const plain=e.format===2&&e.codec==="lz4-block"?unpackCheckpoint(e.payload,e.size):e.format===1?e.payload:null;
   if(plain===null||plain.length>LIMIT||hash(plain)!==e.checksum)throw new Error("Damaged or incompatible checkpoint");
-  const checkpoint=JSON.parse(plain);if((checkpoint.core?.layout??"compact")!==ACTIVE_LAYOUT.id)throw Error("Incompatible island layout");if(e.format===2&&e.version!==checkpoint.version)throw Error("Checkpoint version mismatch");
+  const checkpoint=JSON.parse(plain);if((checkpoint.core?.layout??"compact")!==layout)throw Error("Incompatible island layout");if(e.format===2&&e.version!==checkpoint.version)throw Error("Checkpoint version mismatch");
   if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19].includes(checkpoint?.version)||!Number.isInteger(checkpoint.seed)||checkpoint.seed<0||checkpoint.seed>0xffffffff||!checkpoint.physics)throw new Error("Unsupported checkpoint");
   return {checkpoint,savedAt:e.savedAt};
 }
@@ -97,5 +97,13 @@ export function createExpandedIslandSave(indexedDB){
    }catch{finish({ok:false,message:"Expanded autosave failed — previous save retained"});}
   });
  }
- return {ready,options,accept,save};
+ return {ready,options,accept,save,canBootstrap:()=>!blocked&&initial===null&&backup===null};
+}
+// A read-only source for a one-time expansion. Never modifies localStorage;
+// current is preferred, backup can be tried if current fails validation.
+export function classicExpansionSources(storage){
+ const options=[];let present=false;
+ if(!storage)return {options,present:false};
+ try{for(const [k,isBackup] of [["noya.island.checkpoint.v1",false],["noya.island.checkpoint.v1.backup",true]]){const raw=storage.getItem(k);if(raw===null)continue;present=true;try{options.push({...decodeCheckpoint(raw,{layout:"compact"}),isBackup});}catch{}}}catch{return {options,present:true};}
+ return {options,present};
 }

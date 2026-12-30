@@ -4,7 +4,7 @@ const F=.45,C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const CN=Object.freeze({algae:6,plants:11,grazers:5,fish:5,eggs:5});
 export const aquaticBiomassC=a=>Object.keys(CN).reduce((s,k)=>s+(a[k]||0)*CN[k],0);
 const keys=["dic","doc","poc","ch4","don","pon","alk","ca","mic","micN","dip","pop"],dissolved=["dic","doc","ch4","don","alk","ca","dip"];const P_RATIO=.13;const MIC_CN=6;
-const empty=()=>Object.fromEntries(keys.map(k=>[k,0]));
+const empty=()=>({dic:0,doc:0,poc:0,ch4:0,don:0,pon:0,alk:0,ca:0,mic:0,micN:0,dip:0,pop:0});
 const cMass=b=>b.dic+b.doc+b.poc+b.ch4+b.mic,nMass=b=>b.don+b.pon+b.micN;
 const sumBoxes=(boxes,fn)=>boxes.reduce((s,b)=>s+fn(b),0);
 function move(src,dst,f,which=keys){f=C(f);for(const k of which){const x=src[k]*f;src[k]-=x;dst[k]+=x;}}
@@ -147,6 +147,12 @@ export function initLandCarbon(c){
  if(!c.pondCell){const q=Math.min(c.soilCarbon||0,.0014);c.soilCarbon-=q;c.soilDOC=q*.58;c.soilDIC=q*.42;c.soilAlk=.06;c.soilCa=.035;c.groundAlk=0;}
 }
 const map={dic:"DIC",doc:"DOC",ch4:"CH4",don:"DON",alk:"Alk",ca:"Ca",poc:"POC",pon:"PON",dip:"P",pop:"POP"};
+const soilDissolved=dissolved.map(k=>[k,"soil"+map[k]]);
+// Same donor-limited transfer as landWater + addLandWater, without a temporary load object.
+export function transferSoilWater(src,dst,q,volume){
+ const f=C(q/Math.max(volume,1e-12));
+ for(const [k,name] of soilDissolved){if(!Number.isFinite(src[name]))continue;let load=src[name]*f;if(k==="dip")load=Math.min(load,q*.0005);src[name]-=load;if(load){if(Number.isFinite(dst[name]))dst[name]+=load;else if(k==="dip"&&Number.isFinite(dst.soilP))dst.soilP+=load;}}
+}
 export function landWater(c,from,q,volume,particulate=false){
  const load=empty(),f=C(q/Math.max(volume,1e-12));
  for(const k of particulate?keys:dissolved){const name=from+map[k];if(!Number.isFinite(c[name]))continue;load[k]=c[name]*f;

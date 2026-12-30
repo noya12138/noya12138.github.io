@@ -1,9 +1,9 @@
-import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=layout-20";
+import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=layout-21";
 import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=behavior-1";
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=layout-20";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=layout-21";
 
 let boot;
 export async function createIslandPhysics(){
@@ -135,5 +135,12 @@ export async function createIslandPhysics(){
       const existing=s.ySupportVersion===2&&Array.isArray(s.ySupports)?s.ySupports.map(h=>next.getCollider(h)):null;if(s.ySupportVersion!==undefined&&(s.ySupportVersion!==2||!existing||existing.length!==yTransferBeams.length||existing.some(c=>!c?.isValid())||new Set(s.ySupports).size!==existing.length))throw Error("Missing transfer girder");const savedRefuge=Array.isArray(s.refugeHandles)?s.refugeHandles.map(h=>next.getCollider(h)):null;if(s.refugeHandles!==undefined&&(!savedRefuge||savedRefuge.length!==REFUGE_PARTS.length||savedRefuge.some(c=>!c?.isValid())||new Set(s.refugeHandles).size!==savedRefuge.length))throw Error("Missing refuge physics handles");const oldPier=s.ySupport!==undefined?next.getCollider(s.ySupport):null;if(s.ySupport!==undefined&&!oldPier?.isValid())throw Error("Missing legacy y support");if(oldPier)next.removeCollider(oldPier,true);for(const c of transferColliders)buildingHandleIndex.delete(c.handle);buildingKeys.splice(0,buildingKeys.length,...(s.buildingKeys??letters.map(()=>null)));world.free();world=next;transferColliders=existing||makeTransfer();refugeColliders=savedRefuge||makeRefuge();refugeVersion=s.refugeVersion??-1;for(const c of transferColliders)buildingHandleIndex.set(c.handle,2);if(!existing){buildingKeys[2]=null;if(buildingState)updateBuildings({buildingState});}duck=d;ice=ic;groundCollider=ground;terrainVersion=s.terrainVersion??0;iceKey=s.iceKey;({steps,lost,contacts,iceEnabled,duckReady}=s);if(oldDuck)duckReady=false;records.clear();poses.clear();for(const [k,v] of nextRecords)records.set(k,v);for(const [k,v] of s.poses)poses.set(k,v);
     }catch(err){if(world!==next)next.free();throw err;}
   }
-  return Object.freeze({sync,step,stats,saveState,restoreState,dispose(){world.free();}});
+  function expandTerrain(mesh,revision){
+    groundCollider.setShape(new RAPIER.TriMesh(new Float32Array(mesh.vertices),new Uint32Array(mesh.indices),RAPIER.TriMeshFlags?.FIX_INTERNAL_EDGES||0));terrainVersion=revision;
+    for(const [x,z,size] of treeSpecs.slice(2))world.createCollider(RAPIER.ColliderDesc.cylinder(size*.78,size*.115).setTranslation(x,terrainHeight([x,z])+size*.78,z).setFriction(.82));
+    // New geometry starts a new contact generation, but rigid bodies and
+    // their linear/angular momentum are from the actual old native state.
+    for(const r of records.values())r.body.wakeUp();
+  }
+  return Object.freeze({sync,step,stats,saveState,restoreState,expandTerrain,dispose(){world.free();}});
 }

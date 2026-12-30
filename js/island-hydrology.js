@@ -1,15 +1,15 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
-import {createSoilChemistry} from "./island-chemistry.js?v=layout-20";
-import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-20";
-import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-20";
-import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-20";
-import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=ecology-8";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-21";
+import {createSoilChemistry} from "./island-chemistry.js?v=layout-21";
+import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-21";
+import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-21";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-21";
+import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,transferSoilWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=layout-21";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-20";
-import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-20";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-20";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-21";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-21";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-21";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0,refugeWater=()=>0,refugeRoofAt=()=>false,refugeIntercept=()=>{}}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=rootWaterVolume(area),wilting=rootWaterVolume(area,SOIL_PROFILE.wiltingPoint),residual=rootWaterVolume(area,SOIL_PROFILE.residualWater),fieldCapacity=rootWaterVolume(area,SOIL_PROFILE.fieldCapacity),surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const areaRatio=ACTIVE_LAYOUT.expanded?cells.length/395:1,airCap=5.0*areaRatio,duckCap=.00075;
@@ -119,7 +119,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     for(const c of cells)for(const n of c.neighbors){
       if(n.i<c.i||n.i===c.i&&n.j<c.j)continue;
       const delta=soilLiquid(c)-soilLiquid(n);if(Math.abs(delta)<1e-10)continue;
-      const a=delta>0?c:n,b=delta>0?n:c,q=Math.min(Math.abs(delta)*dt*.052*unfrozenFraction(a)**3,soilLiquid(a),soilCap-b.soilV);if(q>0){addLandWater(b,"soil",landWater(a,"soil",q,soilLiquid(a)));const t=a.soilTemp;changeLandWater(a,"soilV",-q);changeLandWater(b,"soilV",q,t);}
+      const a=delta>0?c:n,b=delta>0?n:c,q=Math.min(Math.abs(delta)*dt*.052*unfrozenFraction(a)**3,soilLiquid(a),soilCap-b.soilV);if(q>0){transferSoilWater(a,b,q,soilLiquid(a));const t=a.soilTemp;changeLandWater(a,"soilV",-q);changeLandWater(b,"soilV",q,t);}
     }
     pondBudget.areaDays+=terrain.pondArea(pondSurface())*WORLD.lengthMeters**2*dt/WORLD.activeSecondsPerDay;
     groundwater.step(dt,{pondLevel:pondSurface(),pondIn:(q,n,t,load)=>{pondAdd(q,t,5,load,"deep","baseflow");pondN+=n;},pondOut:req=>{const q=Math.min(req,pondLiquid),n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.80);pondN-=n;let temp=0;const load=pondRemove(q,"seepage","deep",h=>{temp=h/(WATER_CP*q);});return {q,n,load,temp};},exportOut:(q,n,load)=>{exportWater(q,"groundwater");nExport+=n;exportCarbon(load);}});

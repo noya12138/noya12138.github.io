@@ -1,11 +1,11 @@
-import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-20";
-import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-20";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-20";
+import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-21";
+import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-21";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-21";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=layout-20";
-import {createIslandSave,createExpandedIslandSave} from "./island-save.js?v=layout-20";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
+import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=layout-21";
+import {createIslandSave,createExpandedIslandSave,classicExpansionSources} from "./island-save.js?v=layout-21";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-21";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -142,7 +142,7 @@ function tick(now){if(!active||document.hidden)return;if(reduced.matches){last=n
 function refresh(){cancelAnimationFrame(raf);last=null;if(!active||document.hidden){saveWorld();return;}paint();if(!reduced.matches)raf=requestAnimationFrame(tick);}
 function configureClimate(){simulation.configure({season:seasonSelect.value,weather:weatherSelect.value,intensity:intensitySelect.value,time:timeSelect.value},{immediate:reduced.matches});paint();saveWorld();}
 function setMode(value){if(!value){orbitDrag=null;suppressPointerClick=false;if(dashboardIsOpen())closeDashboard();else {activateForce("observe");chooseForce("observe");}}active=value;document.body.classList.toggle("world-mode",active);cover.hidden=active;island.hidden=!active;toggle.setAttribute("aria-pressed",String(active));toggle.setAttribute("aria-label",active?"Switch to 2D view":"Switch to 3D view");document.dispatchEvent(new Event("homepage-modechange"));if(active){resize();updateLifeUI(true);}refresh();}
-function failure(err){console.warn("3D renderer unavailable",err);cancelAnimationFrame(raf);last=null;setMode(false);document.getElementById("pet-status").textContent="3D requires WebGL 2 and WebAssembly. The 2D homepage is still available.";toggle.title="3D requires WebGL 2 and WebAssembly";canvas.dataset.backend="unavailable";showViewLoad("error");}
+function failure(err){console.warn("3D renderer unavailable",err);cancelAnimationFrame(raf);last=null;setMode(false);document.getElementById("pet-status").textContent=err?.message?.startsWith("Expanded save")?err.message:"3D requires WebGL 2 and WebAssembly. The 2D homepage is still available.";toggle.title="3D requires WebGL 2 and WebAssembly";canvas.dataset.backend="unavailable";showViewLoad("error");}
 const viewLoadStatus=document.getElementById("view-load-status"),viewLoadLabel=document.getElementById("view-load-label");
 function showViewLoad(state){
   if(!viewLoadStatus)return;
@@ -158,7 +158,13 @@ async function changeMode(to3D){
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
   loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
-  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-20"),import("./island-physics.js?v=layout-20")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
+  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-21"),import("./island-physics.js?v=layout-21")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.expanded){
+      if(!saves.canBootstrap())throw Error("Expanded save retained. Unable to restore it; the classic world remains available at ?layout=compact.");
+      const sources=classicExpansionSources(storage);
+      for(const option of sources.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,checkpoint:option.checkpoint,physics,expandCompact:true});break;}catch(err){physics.dispose();console.warn("Classic expansion rejected",err);}}
+      if(!restored&&sources.present)throw Error("Expanded save not created. Open ?layout=compact once to upgrade the classic save, then try again.");
+    }
+    if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
   catch(err){gpu=null;failure(err);}
   finally{loading=false;toggle.disabled=false;toggle.removeAttribute("aria-busy");if(viewLoadStatus?.dataset.state!=="error")showViewLoad("idle");}
 }
