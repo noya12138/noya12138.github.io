@@ -1,6 +1,6 @@
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=pond-17";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=pond-flux-18";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:CALENDAR_RATE,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
@@ -53,6 +53,24 @@ export function evaporationLimit({airTemp,surfaceTemp,humidity,wind,netRadiation
  const radiation=Math.max(0,netRadiation),advective=(.025+.010*C(wind,0,15))*deficit;
  const available=Math.max(0,radiation+advective+.10*Math.max(0,sensibleFlux(airTemp,surfaceTemp,wind)))*C(wetness);
  return {volume:available*area*WORLD.lengthMeters**2*CALENDAR_RATE*dt/WORLD.thermalJ/2.45e9,energyWm2:available,deficitPa:deficit};
+}
+// Neutral bulk water/air transfer (USGS SIR 2009-5184, CE=0.0015).
+// Positive vapor flux is from water to air; positive sensible heat warms the
+// water. Radiation is a separate boundary flux, never an added vapor demand.
+export const POND_TRANSFER=Object.freeze({coefficient:.0015,pressurePa:101325,cpAir:1005});
+export function pondTurbulentFlux({airTemp,surfaceTemp,humidity,wind,pressurePa=POND_TRANSFER.pressurePa,frozen=false}){
+ const pa=C(pressurePa,80000,110000),ea=saturationVaporPa(airTemp)*C(humidity),ts=C(surfaceTemp,-60,65),a=frozen?22.46:17.625,b=frozen?272.62:243.04,es=610.94*Math.exp(a*ts/(b+ts));
+ const specific=e=>.622*e/(pa-.378*e),rho=(pa-.378*ea)/(287.05*(C(airTemp,-60,65)+273.15)),transfer=POND_TRANSFER.coefficient*Math.max(0,wind)*rho;
+ const g=Math.log(Math.max(ea,1e-9)/610.94),equilibriumTemp=b*g/(a-g);
+ return {vaporKgM2S:transfer*(specific(es)-specific(ea)),sensibleWm2:transfer*POND_TRANSFER.cpAir*(airTemp-surfaceTemp),equilibriumTemp};
+}
+export function pondVaporExchange(flux,area,dt,{capacity=Infinity,surfaceTemp,latent=2.45e9}={}){
+ const q=flux.vaporKgM2S*area*WORLD.lengthMeters**2*CALENDAR_RATE*dt/(1000*WORLD.volumeM3);
+ // The heat capacity limits the finite-step approach to saturation. No
+ // artificial evaporation from a saturated surface or heat below dew point.
+ if(q===0||area<=0||dt<=0)return 0;
+ const bound=Number.isFinite(capacity)?Math.abs(surfaceTemp-flux.equilibriumTemp)*Math.max(0,capacity)/latent:Infinity;
+ return Math.sign(q)*Math.min(Math.abs(q),bound);
 }
 export function soilRoughness(c){const roots=C((c.grassRoot||0)/.008),moss=C((c.mossC||0)/.004),ice=C(c.ice||0);return (.045+.12*roots+.065*moss+.045*C(c.snow||0))*(1-.75*ice);}
 export function manningFlow({depthM,slope,widthM,roughness}){if(depthM<=0||slope<=0||widthM<=0||roughness<=0)return {velocity:0,discharge:0,shearPa:0};const v=depthM**(2/3)*Math.sqrt(slope)/roughness;return {velocity:v,discharge:widthM*depthM*v,shearPa:ENV.waterDensity*WORLD.gravityMS2*depthM*slope};}

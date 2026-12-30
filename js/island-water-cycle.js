@@ -1,6 +1,6 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=pond-17";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=pond-17";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=pond-17";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=pond-flux-18";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=pond-flux-18";
+import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=pond-flux-18";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=ecology-8";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
@@ -76,8 +76,8 @@ export function createVaporField(cells,airCap,initial){
     for(let i=0;i<cells.length;i++){const c=cells[i];c.airWater=Math.max(0,c.airWater+delta[i]);c.airCapacity=base*vaporCapacityRatio(c.airTemp);
       // Dew/frost is controlled by the actual exchange surface, aerodynamic
       // mass transfer and available vapor, not upper-air supersaturation.
-      const target=skin(c),deposit=surfaceDeposition({airTemp:c.airTemp,surfaceTemp:target.temperature,humidity:C(c.airWater/c.airCapacity),wind:Math.hypot(c.windX||0,c.windZ||0)*VELOCITY_TO_MS,capacity:target.capacity},WORLD.fieldArea,dt);
-      const q=Math.min(c.airWater,deposit.volume);if(q>0){c.airWater-=q;dew+=q;if(deposit.frozen)frost+=q;condense(c,q,deposit.frozen);}
+      const target=skin(c),rh=C(c.airWater/c.airCapacity),deposits=target.deposits?target.deposits(rh):[surfaceDeposition({airTemp:c.airTemp,surfaceTemp:target.temperature,humidity:rh,wind:Math.hypot(c.windX||0,c.windZ||0)*VELOCITY_TO_MS,capacity:target.capacity},WORLD.fieldArea,dt)];
+      for(const deposit of deposits){const q=Math.min(c.airWater,deposit.volume);if(q>0){c.airWater-=q;dew+=q;if(deposit.frozen)frost+=q;condense(c,q,deposit.frozen);}}
       c.airHumidity=C(c.airWater/c.airCapacity);
     }
   }
