@@ -1,6 +1,6 @@
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=life-16";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=pond-17";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}

@@ -3,7 +3,8 @@ import {createGroundwater,createVaporField,createPondColumn} from "../js/island-
 import {createIslandWorld,pond} from "../js/island-world.js";
 const nodes=()=>{const c=Array.from({length:3},(_,i)=>({i,j:0,p:[i*.6,0],height:.5-i*.12,soilV:.05,nMass:.01,surfaceV:0,pondCell:i===2,soilTemp:15,airTemp:13,windX:2,windZ:0,compaction:0,neighbors:[]}));for(let i=0;i<3;i++)c[i].neighbors=c.filter((_,j)=>Math.abs(i-j)===1);return c;};
 test("groundwater recharge, delayed capillary rise and pond seepage conserve water and dissolved nitrogen",()=>{
- const c=nodes(),gw=createGroundwater(c,{area:.36,soilCap:.054,edgeDistance:()=>5});let pond=1,pn=.03,external=0,en=0,pondLevel=.4;
+ const c=nodes();c[2].height=-.50; // the low pond stage in this fixture must not be below the basin floor
+ const gw=createGroundwater(c,{area:.36,soilCap:.054,edgeDistance:()=>5});let pond=1,pn=.03,external=0,en=0,pondLevel=.4;
  const total=()=>pond+c.reduce((s,c)=>s+c.soilV+c.surfaceV+c.groundV,0)+external;
  const nitrogen=()=>pn+c.reduce((s,c)=>s+c.nMass+c.groundN,0)+en;
  const w0=total(),n0=nitrogen(),step=()=>gw.step(.2,{pondLevel,pondIn:(q,n)=>{pond+=q;pn+=n;},pondOut:req=>{const q=Math.min(pond,req),n=pn*q/pond;pond-=q;pn-=n;return {q,n};},exportOut:(q,n)=>{external+=q;en+=n;}});

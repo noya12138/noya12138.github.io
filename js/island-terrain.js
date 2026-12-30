@@ -36,5 +36,5 @@ export function createTerrain(outline,pond,puddles,buildingZones){
   const stages=[];let volume=0;const dz=.005;for(let i=0;i<=70;i++){const y=-.31+i*dz;if(i>0)volume+=(pondArea(y-dz)+pondArea(y))*.5*dz;stages.push({y,volume});}
   const capacity=stages.at(-1).volume;
   function pondLevel(v){v=clamp(v,0,capacity);for(let i=1;i<stages.length;i++){const b=stages[i];if(v<=b.volume){const a=stages[i-1];return a.y+(b.y-a.y)*(v-a.volume)/Math.max(1e-12,b.volume-a.volume);}}return stages.at(-1).y;}
-  return Object.freeze({height,mesh,edgeDistance,pondExtent,pondArea,pondLevel,capacity});
+  return Object.freeze({height,mesh,edgeDistance,pondExtent,pondArea,pondLevel,capacity,pondFloor:-.31});
 }

@@ -1,21 +1,21 @@
-import {WORLD} from "./island-core.js?v=life-16";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=life-16";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=life-16";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=life-16";
-import {surfaceWaterSample} from "./island-surface-water.js?v=life-16";
+import {WORLD} from "./island-core.js?v=pond-17";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=pond-17";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=pond-17";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=pond-17";
+import {surfaceWaterSample} from "./island-surface-water.js?v=pond-17";
 import {createPeople} from "./island-people-render.js?v=behavior-1";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=life-16";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=pond-17";
 import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=life-16";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=pond-17";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=behavior-1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=life-16";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=pond-17";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=life-16";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=pond-17";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;

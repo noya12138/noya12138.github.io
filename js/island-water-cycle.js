@@ -1,14 +1,28 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=life-16";
-import {WORLD,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=life-16";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=life-16";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=pond-17";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=pond-17";
+import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=pond-17";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=ecology-8";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const sum=(xs,key)=>xs.reduce((s,x)=>s+x[key],0);
 function pairs(cells){const map=new Map(cells.map((c,i)=>[c,i])),out=[];for(let i=0;i<cells.length;i++)for(const n of cells[i].neighbors){const j=map.get(n);if(j!==undefined&&j>i)out.push([i,j]);}return out;}
-export function createGroundwater(cells,{area,soilCap,edgeDistance}){
+// Representative fine sediment layer at the pond bed, not the conductivity
+// of the whole aquifer. Conductances in series; for a disconnected aquifer
+// cap leakage at the bottom of the low-permeability bed (MODFLOW RIV approach).
+// Rates represent synthetic clayey-loam sediment, not a measured site.
+export const POND_BED=Object.freeze({thicknessM:.30,conductivityMS:2e-8,aquiferPathM:1.50});
+export function pondBedExchange({stageM,bedM,groundHeadM,areaM2,seconds,conductivityMS=POND_BED.conductivityMS,thicknessM=POND_BED.thicknessM,aquiferPathM=POND_BED.aquiferPathM,aquiferConductivityMS=SOIL_PROFILE.groundConductivityMS}){
+ if(![stageM,bedM,groundHeadM,areaM2,seconds,conductivityMS,thicknessM,aquiferPathM,aquiferConductivityMS].every(Number.isFinite)||areaM2<0||seconds<0||conductivityMS<=0||thicknessM<=0||aquiferPathM<0||aquiferConductivityMS<=0)throw Error("Invalid pond bed hydraulics");
+ const stage=Math.max(bedM,stageM),resistance=thicknessM/conductivityMS+aquiferPathM/aquiferConductivityMS;
+ if(groundHeadM>stage)return areaM2*seconds*(groundHeadM-stage)/resistance;
+ if(stage<=bedM)return 0;
+ return -areaM2*seconds*(stage-Math.max(groundHeadM,bedM-thicknessM))/resistance;
+}
+export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=null,pondFloor=null}){
   const depth=SOIL_PROFILE.aquiferDepthM/WORLD.lengthMeters,bottom=depth+SOIL_PROFILE.rootDepthM/WORLD.lengthMeters,capacity=aquiferWaterVolume(area),land=cells.filter(c=>!c.pondCell),edges=pairs(land);
+  const contacts=land.map(c=>c.neighbors.filter(n=>n.pondCell).length),contactTotal=contacts.reduce((a,b)=>a+b,0),pondCells=cells.filter(c=>c.pondCell),bottomLevel=pondFloor??Math.min(...pondCells.map(c=>c.height));
+  const wetArea=pondBedArea??(()=>area*pondCells.length);
   const fields=["recharge","capillary","baseflow","leakage","discharge","leachedN"];
   let totals=Object.fromEntries(fields.map(k=>[k,0]));
   const head=c=>c.height-bottom+c.groundV/(area*SOIL_PROFILE.specificYield);
@@ -30,10 +44,11 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance}){
     for(const [j,v,t,load] of credits){changeLandWater(land[j],"groundV",v,t);addLandWater(land[j],"ground",load);}
     for(let i=0;i<land.length;i++){const c=land[i];c.groundN=Math.max(0,c.groundN+dn[i]);
       if(c.groundV>capacity){const q=Math.min(groundLiquid(c),c.groundV-capacity),n=q>0?c.groundN*q/groundLiquid(c):0,load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;addLandWater(c,"surface",load);changeLandWater(c,"groundV",-q);c.groundN-=n;changeLandWater(c,"surfaceV",q,t);c.nMass+=n;}
-      if(c.neighbors.some(n=>n.pondCell)){
-        const d=head(c)-pondLevel;
-        if(d>0&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(c),gradient:d/WORLD.fieldSpacing,dt})),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;changeLandWater(c,"groundV",-q);c.groundN-=n;pondIn(q,n,t,load);totals.baseflow+=q;}
-        else if(d<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS*.10,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*SOIL_PROFILE.aquiferDepthM,gradient:-d/WORLD.fieldSpacing,dt}));const {q,n,load,temp}=pondOut(req);if(load)addLandWater(c,"ground",load);changeLandWater(c,"groundV",q,temp??c.soilTemp);c.groundN+=n;totals.leakage+=q;}
+      if(contacts[i]>0){
+        const L=WORLD.lengthMeters,areaM2=Math.max(0,head(c)>pondLevel?wetArea(Math.max(pondLevel,bottomLevel+1e-7)):wetArea(pondLevel))*L*L*contacts[i]/contactTotal;
+        const signed=pondBedExchange({stageM:pondLevel*L,bedM:bottomLevel*L,groundHeadM:head(c)*L,areaM2,seconds:dt*CALENDAR_RATE})/WORLD.volumeM3;
+        if(signed>0&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),signed),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;changeLandWater(c,"groundV",-q);c.groundN-=n;pondIn(q,n,t,load);totals.baseflow+=q;}
+        else if(signed<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,-signed);const {q,n,load,temp}=pondOut(req);if(load)addLandWater(c,"ground",load);changeLandWater(c,"groundV",q,temp??c.soilTemp);c.groundN+=n;totals.leakage+=q;}
       }
       if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(c),gradient:thickness(c)/(WORLD.fieldSpacing*WORLD.lengthMeters),dt})),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c));changeLandWater(c,"groundV",-q);c.groundN-=n;exportOut(q,n,load);totals.discharge+=q;}
       c.waterTable=head(c);
