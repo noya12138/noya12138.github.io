@@ -1,11 +1,12 @@
-import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-27";
-import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-27";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-27";
+import {precipitationIntensityMmHr} from "./island-cloud-cycle.js?v=layout-28";
+import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-28";
+import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-28";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-28";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=layout-27";
-import {createIslandSave,createExpandedIslandSave,classicExpansionSources} from "./island-save.js?v=layout-27";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
+import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=layout-28";
+import {createIslandSave,createExpandedIslandSave,classicExpansionSources} from "./island-save.js?v=layout-28";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-28";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -99,8 +100,8 @@ function updateClimateUI(){
   stationReadout(document.getElementById("overview-date"),calendar.date+" · "+weekday);stationReadout(document.getElementById("overview-clock"),calendar.clock);stationReadout(document.getElementById("overview-season"),seasonLabel[seasonName]+" · "+weatherLabel[weatherName]);
   if(!dashboardIsOpen()||stationTab!=="climate")return;
   const parts=[];
-  if(weatherNow.rain>.025)parts.push((weatherNow.rain<.30?"Light":weatherNow.rain<.62?"Steady":"Heavy")+" rain");
-  if(weatherNow.snow>.025)parts.push(weatherNow.snow<.30?"Flurries":weatherNow.snow<.61?"Snowfall":"Heavy snow");
+  const rainMm=precipitationIntensityMmHr(weatherNow.rain),snowMm=precipitationIntensityMmHr(0,weatherNow.snow);if(rainMm>.1)parts.push((rainMm<2.5?"Light":rainMm<7.6?"Moderate":"Heavy")+" rain");
+  if(snowMm>.05)parts.push(snowMm<1?"Flurries":snowMm<2.5?"Snowfall":"Heavy snow");
   if(weatherNow.fog>.14&&weatherName!=="fog")parts.push(weatherNow.fog>.57?"Dense fog":"Mist");
   if(weatherNow.wind>.20&&weatherName!=="wind")parts.push(weatherNow.wind>.67?"Strong gusts":weatherNow.wind>.43?"Windy":"Breezy");
   if(weatherNow.storm>.47&&weatherName!=="storm")parts.push("Thunder");
@@ -108,6 +109,7 @@ function updateClimateUI(){
   const a=view.atmosphere,wind=a?toPhysicalVelocity(a.speed)*3.6:weatherNow.wind*49,direction=wind<.5?"Calm":a?["N","NE","E","SE","S","SW","W","NW"][Math.round((a.direction+360)%360/45)%8]:"—";
   renderRecords(document.getElementById("climate-records"),[
    record("climate-cloud","Cloud cover",percent(a?.cloud??weatherNow.cloud),"%"),
+    record("climate-rain-rate","Precipitation",number(rainMm+snowMm,2),"mm/h"),
    record("climate-cloud-water","Cloud water",number((view.ecology.cloudCycle?.volume||0)*1000,1),"L eq"),
    record("climate-cloud-base","Cloud base",number(a?.cloudBaseM,0),"m"),
    record("climate-wind","Wind speed",number(wind,1),"km/h"),
@@ -158,7 +160,7 @@ async function changeMode(to3D){
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
   loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
-  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-27"),import("./island-physics.js?v=layout-27")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.id==="expanded"){
+  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-28"),import("./island-physics.js?v=layout-28")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.id==="expanded"){
       if(!saves.canBootstrap())throw Error("Expanded save retained. Unable to restore it; the classic world remains available at ?layout=compact.");
       const sources=classicExpansionSources(storage);
       for(const option of sources.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,checkpoint:option.checkpoint,physics,expandCompact:true});break;}catch(err){physics.dispose();console.warn("Classic expansion rejected",err);}}

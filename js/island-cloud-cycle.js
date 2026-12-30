@@ -1,15 +1,16 @@
-import {vaporCapacityRatio} from "./island-environment.js?v=layout-27";
-import {WORLD,CALENDAR_RATE,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=layout-27";
-import {FUSION,VAPORIZATION} from "./island-transport.js?v=layout-27";
+import {vaporCapacityRatio} from "./island-environment.js?v=layout-28";
+import {WORLD,CALENDAR_RATE,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=layout-28";
+import {FUSION,VAPORIZATION} from "./island-transport.js?v=layout-28";
 // Reduced-order atmospheric circulation and cloud microphysics. The calendar
 // drives boundary conditions; no weather preset deposits water directly.
 // All cloud water is liquid-equivalent m³; coefficients and height are scaled.
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,f)=>a+(b-a)*C(f);
-// Reference precipitation rates retain the strong manual stress-test envelope.
-// Natural rain is constrained by a calendar-time liquid-equivalent rate in mm/h.
+// Reference rates are normalization/transport ceilings, not weather-preset rates.
+// Both automatic and manual precipitation are constrained in calendar-time mm/h.
 export const RAIN_DEPTH_PER_ACTIVE_SECOND=.0027,SNOW_DEPTH_PER_ACTIVE_SECOND=.0018;
 const RAIN=WORLD.fieldArea*RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW=WORLD.fieldArea*SNOW_DEPTH_PER_ACTIVE_SECOND;
 export function precipitationVolumeRate(mmHr,area=WORLD.fieldArea){return Math.max(0,mmHr)*.001/WORLD.lengthMeters*area*CALENDAR_RATE/3600;}
+export const precipitationIntensityMmHr=(rain,snow=0)=>(Math.max(0,rain)*RAIN_DEPTH_PER_ACTIVE_SECOND+Math.max(0,snow)*SNOW_DEPTH_PER_ACTIVE_SECOND)*WORLD.lengthMeters*1000*3600/CALENDAR_RATE;
 export function precipitationDepthMm(volume,cellCount){return volume*WORLD.lengthMeters*1000/(cellCount*WORLD.fieldArea);}
 export function naturalPrecipitationMmHr(weather,front=.5){
  const wet=C((weather.rain||0)+(weather.snow||0)),cloud=C(weather.cloud||0),storm=C(weather.storm||0);
@@ -17,6 +18,18 @@ export function naturalPrecipitationMmHr(weather,front=.5){
  // permit brief moderate rain; convective forcing can permit heavier showers.
  const pulse=.25+4*Math.max(0,2*C(front)-1)**4;
  return Math.min(16.875,pulse*(.65*wet**1.7+8*storm**2+.045*C((cloud-.45)/.55)));
+}
+// A manual preset changes the synoptic regime, not the amount of rain injected.
+// Passing mesoscale bands provide intermittent peaks; continuous preset selection
+// does not imply a continuous cloudburst. Peak classes are liquid-equivalent.
+export function manualPrecipitationMmHr(weather,front=.5,intensity="auto",localRain=0){
+ const wet=C((weather.rain||0)+(weather.snow||0)),ice=C((weather.snow||0)/Math.max(.01,wet)),storm=C(weather.storm||0);
+ const rainPeak=({light:2.5,moderate:6.5,strong:12.5}[intensity]??(2.5+10*wet))*(1+.35*storm);
+ const snowPeak=({light:.8,moderate:1.8,strong:3.2}[intensity]??(.8+2.4*wet));
+ const bands=.035+.965*Math.max(0,2*C(front)-1)**4;
+ const regional=(rainPeak*(1-ice)+snowPeak*ice)*C(wet/.75)*bands;
+ const local=12.5*C(localRain)*bands;
+ return Math.min(16.875,Math.max(regional,local)+.045*C((weather.cloud||0)-.45));
 }
 export const cloudFields={cloudWater:0,cloudRain:0,cloudSnow:0,cloudBase:6.2,cloudTop:7.2,cloudBaseM:physicalCloudHeight(6.2),cloudTopM:physicalCloudHeight(7.2),dewPointC:0,cloudHumidity:0,cloudTemp:0,cloudLift:0,cloudWindX:0,cloudWindZ:0,cloudIce:0};
 const total=cells=>cells.reduce((s,c)=>s+c.cloudWater,0);
@@ -26,7 +39,7 @@ export function createCloudCycle(cells,airCap){
  const fields=["condensed","evaporated","transported","rain","snow","imported","exported"];
  let ledger=Object.fromEntries(fields.map(k=>[k,0]));
  for(const c of cells)Object.assign(c,cloudFields);
- function step(dt,{weather,regional,daylight,season,time,local=()=>({}),manual=false}){
+ function step(dt,{weather,regional,daylight,season,time,local=()=>({}),manual=false,intensity="auto"}){
   let vaporDelta=0,input=0,output=0;
   const wet=C(Math.max(weather.rain||0,weather.snow||0)),low=manual?wet:C((1015-(regional?.pressure??1015))/17),cloudiness=weather.cloud||0;
   for(const c of cells){
@@ -71,7 +84,8 @@ export function createCloudCycle(cells,airCap){
    let snowFraction=season==="winter"?C((2.5-c.airTemp)/4):0;
    const referenceRate=RAIN*(1-snowFraction)+SNOW*snowFraction;
    const localRain=C(local(c.p).rain||0),front=.5+.5*Math.sin(c.p[0]*.47+c.p[1]*.33-time*.24);
-   const maxRate=manual?referenceRate:Math.min(referenceRate,precipitationVolumeRate(naturalPrecipitationMmHr(weather,front))+localRain*referenceRate);
+   const rate=manual?manualPrecipitationMmHr(weather,front,intensity,localRain):Math.max(naturalPrecipitationMmHr(weather,front),manualPrecipitationMmHr({},front,"strong",localRain));
+   const maxRate=Math.min(referenceRate,precipitationVolumeRate(rate));
    const fall=Math.min(c.cloudWater,dt*maxRate,dt*c.cloudWater*fallRate);
    const virga=Math.min(fall,fall*.22*C((.60-c.airHumidity)/.60));
    c.cloudWater-=fall;c.airWater+=virga;vaporDelta+=virga;ledger.evaporated+=virga;c.airPhaseHeat=(c.airPhaseHeat||0)-virga*VAPORIZATION;

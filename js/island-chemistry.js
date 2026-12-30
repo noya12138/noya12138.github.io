@@ -1,4 +1,5 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
+import {rootGasState} from "./island-stress.js?v=layout-28";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-28";
 // Conserved reference-equivalent P and soil oxygen, plus local mineral-N speciation.
 // Rates are illustrative effective kinetics, not calibrated field chemistry.
 // Soil P is lumped across the biological community; it does not pretend to
@@ -12,7 +13,7 @@ const KEYS=["initialP","inputP","exportP","animalP","initialO2","oxygenIn","oxyg
 const zero=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
 const sum=(cs,k)=>cs.reduce((a,c)=>a+(c[k]||0),0);
 const warm=c=>C((c.soilTemp+4)/24,0,1.6);
-const capacity=c=>12*C(1-.78*c.moisture-.15*c.compaction,.06,1);
+const capacity=c=>rootGasState(c).capacity;
 export function createSoilChemistry(cells,pond){
  let ledger=zero(),correction=emptyCorrection(KEYS),enabled=false;
  const add=(k,q)=>compensatedAdd(ledger,correction,k,q);
@@ -45,12 +46,15 @@ export function createSoilChemistry(cells,pond){
  function consumeFungalOxygen(c,carbon){if(!enabled||c.pondCell)return 0;const q=Math.min(c.soilO2,Math.max(0,carbon)*2666.6666666667);c.soilO2-=q;add("respirationO2",q);return q/2666.6666666667;}
  function step(c,dt){
   if(!enabled||c.pondCell)return 0;
-  const w=warm(c),wet=C(c.moisture),airCap=capacity(c),target=airCap*C(1-.55*c.water-.35*c.ice,.05,1);
+  const w=warm(c),wet=C(c.moisture),gasState=rootGasState(c),airCap=gasState.capacity,target=gasState.target;
+  // Rising water displaces pore gas; account for expelled oxygen instead of
+  // retaining dry-soil O2 capacity in saturated soil.
+  const displaced=Math.max(0,c.soilO2-airCap);c.soilO2-=displaced;add("oxygenOut",displaced);
   // Exchange with atmospheric O2, then respiration and nitrification draw
   // from the same finite soil oxygen reservoir.
-  const gas=(target-c.soilO2)*(1-Math.exp(-dt*(.08+.34*(1-wet)**2)));c.soilO2+=gas;
+  const gas=(target-c.soilO2)*(1-Math.exp(-dt*(.002+.42*gasState.relativeDiffusion)));c.soilO2+=gas;
   if(gas>0)add("oxygenIn",gas);else add("oxygenOut",-gas);
-  let ox=C(c.soilO2/Math.max(.001,airCap));
+  let ox=C(c.soilO2/4.8);
   const resp=Math.min(c.soilO2,dt*.04*w*(.25+C((c.microbeC||0)/.004,0,3)+C((c.grassRoot||0)/.008))*C(wet/.3));
   c.soilO2-=resp;add("respirationO2",resp);
   // N pools are an explicit NH4/NO3 partition of existing mineral N.
@@ -61,9 +65,9 @@ export function createSoilChemistry(cells,pond){
   c.ammoniumN=C(c.ammoniumN,0,now);
   const oxidized=Math.min(c.ammoniumN,dt*.010*c.ammoniumN*w*ox,c.soilO2/4570);
   c.ammoniumN-=oxidized;c.soilO2-=oxidized*4570;ledger.nitrified+=oxidized;add("nitrificationO2",oxidized*4570);
-  ox=C(c.soilO2/Math.max(.001,airCap));const reduced=Math.min(c.nMass-c.ammoniumN,dt*.00010*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
+  ox=C(c.soilO2/4.8);const reduced=Math.min(c.nMass-c.ammoniumN,dt*.00010*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
   c.nMass-=reduced;ledger.denitrified+=reduced;c.mineralNLast=c.nMass;
-  c.redox=ox;c.rootOxygen=C(.80*c.rootOxygen+.20*ox,.01,1);
+  c.redox=ox;c.rootOxygen=C(c.rootOxygen+(ox-c.rootOxygen)*(1-Math.exp(-dt*.8)),0,1);
   // Buffered soil pH; nitrification acidifies, weathering/reserves buffer.
   c.soilPH=C(c.soilPH+dt*.0018*(6.65-c.soilPH)-oxidized*17,4.5,8.5);
   const acidity=C(Math.abs(c.soilPH-6.5)/2),weather=Math.min(c.pMineral,dt*c.pMineral*.00016*w*(.35+wet));c.pMineral-=weather;c.soilP+=weather;ledger.weathered+=weather;

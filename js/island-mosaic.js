@@ -1,5 +1,6 @@
-import {ACTIVE_LAYOUT,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-27";
-import {PN} from "./island-chemistry.js?v=layout-27";
+import {faunaHabitat,faunaResourceFit} from "./island-stress.js?v=layout-28";
+import {ACTIVE_LAYOUT,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-28";
+import {PN} from "./island-chemistry.js?v=layout-28";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const gauss=(p,x,z,rx,rz)=>Math.exp(-(((p[0]-x)/rx)**2+((p[1]-z)/rz)**2));
 export const OLD_EXPANDED=COMPACT_OUTLINE.map(([x,z])=>[x*1.30,z*1.34]);
@@ -30,7 +31,7 @@ export function disperseMosaic(cells,eligible,stats){
  const weights=neighbors.map(n=>.12+Math.max(0,(n.p[0]-c.p[0])*(c.windX||0)+(n.p[1]-c.p[1])*(c.windZ||0))+.45*C((n.plantAvailableWater||0)-(c.plantAvailableWater||0),0,1)),sum=weights.reduce((a,b)=>a+b,0);
  for(const [key,pKey,rate] of [["herbSeedBank","pSeed",.055],["woodSeedBank","pWoodSeed",.023]]){const source=c[key];if(!source)continue;for(let i=0;i<source.length;i++)for(const j of [0,2]){const b=source[i],m=b[j]*rate,n=b[j+1]*rate;if(!(m>0&&n>0))continue;b[j]-=m;b[j+1]-=n;const p=Math.min(c[pKey],n*PN);c[pKey]-=p;for(let k=0;k<neighbors.length;k++){const f=weights[k]/sum;plans.push({dst:neighbors[k],key,pKey,i,j,m:m*f,n:n*f,p:p*f});}stats.seedMovedC+=m;}}
  // Soil animals disperse toward locally suitable moist, aerated land only.
- for(const [ck,nk,pk] of [["detritivoreC","detritivoreN","pDetritivore"],["arthropodC","arthropodN","pArthropod"],["shoreC","shoreN","pShore"]]){const wet=neighbors.map(n=>C((n.moisture-.1)/.45)*C(n.rootOxygen)),w=wet.reduce((a,b)=>a+b,0),m=c[ck]*.035*C(w/Math.max(1,neighbors.length));if(!(m>0&&w>0))continue;const f=m/c[ck],n=c[nk]*f,p=c[pk]*f;c[ck]-=m;c[nk]-=n;c[pk]-=p;for(let k=0;k<neighbors.length;k++)plans.push({dst:neighbors[k],ck,nk,pk,m:m*wet[k]/w,n:n*wet[k]/w,p:p*wet[k]/w});stats.faunaMovedC+=m;}
+ for(const [ck,nk,pk] of [["detritivoreC","detritivoreN","pDetritivore"],["arthropodC","arthropodN","pArthropod"],["shoreC","shoreN","pShore"]]){const suitability=n=>faunaHabitat(n,ck)*(.25+.75*faunaResourceFit(n,ck)),home=suitability(c),wet=neighbors.map(n=>Math.max(0,suitability(n)-home*.65)),w=wet.reduce((a,b)=>a+b,0),m=c[ck]*(.035+.065*(1-home))*C(w/Math.max(1,neighbors.length));if(!(m>0&&w>0))continue;const f=m/c[ck],n=c[nk]*f,p=c[pk]*f;c[ck]-=m;c[nk]-=n;c[pk]-=p;for(let k=0;k<neighbors.length;k++)plans.push({dst:neighbors[k],ck,nk,pk,m:m*wet[k]/w,n:n*wet[k]/w,p:p*wet[k]/w});stats.faunaMovedC+=m;}
  }for(const t of plans){if(t.key){const b=t.dst[t.key][t.i];b[t.j]+=t.m;b[t.j+1]+=t.n;t.dst[t.pKey]+=t.p;}else{t.dst[t.ck]+=t.m;t.dst[t.nk]+=t.n;t.dst[t.pk]+=t.p;}}
 }
 export const initMosaicStats=()=>({seedMovedC:0,faunaMovedC:0});

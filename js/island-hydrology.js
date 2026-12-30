@@ -1,16 +1,16 @@
-import {soilEvaporationSupply,rootWaterAccess,catchRoofWater} from "./island-resilience.js?v=layout-27";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
-import {createSoilChemistry} from "./island-chemistry.js?v=layout-27";
-import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-27";
-import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-27";
-import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-27";
-import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,transferSoilWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=layout-27";
+import {soilEvaporationSupply,rootWaterAccess,catchRoofWater} from "./island-resilience.js?v=layout-28";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-28";
+import {createSoilChemistry} from "./island-chemistry.js?v=layout-28";
+import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-28";
+import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-28";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-28";
+import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,transferSoilWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=layout-28";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-27";
-import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-27";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-27";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-28";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-28";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-28";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0,refugeWater=()=>0,refugeRoofAt=()=>false,refugeIntercept=()=>{}}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=rootWaterVolume(area),wilting=rootWaterVolume(area,SOIL_PROFILE.wiltingPoint),residual=rootWaterVolume(area,SOIL_PROFILE.residualWater),fieldCapacity=rootWaterVolume(area,SOIL_PROFILE.fieldCapacity),surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const areaRatio=ACTIVE_LAYOUT.expanded?cells.length/395:1,airCap=5.0*areaRatio,duckCap=.00075;
@@ -73,10 +73,10 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     const total=pondLiquid+pondIce,level=pondSurface();
     return {pondVolume:total,pondLiquid,pondIce,pondLevel:level,pondExtent:terrain.pondExtent(level),pondFill:C(total/pondCapacity(),0,1),iceCover:total>.001?C(pondIce/total,0,1):0,humidity:C(vapor/airCap,0,1),hydration:C(duckWater/duckCap,0,1),pondN,pondCapacity:pondCapacity(),waterQuality:{...aquatic,...column.stats(),carbon:bio.stats(aquatic,pondLiquid,aquatic.waterTemp),oxygen:aquatic.oxygen,fishBiomassN:aquatic.fish,fishCount:Math.min(12,Math.max(0,aquatic.fish>.00002?Math.max(1,Math.round(aquatic.fish/.00008)):0)),sediment:pondSilt,turbidity:aquatic.turbidity}};
   }
-  function step(dt,{airTemperature,daylight,solar,weather,mulchAt,regional,season,time,local,manual}){
+  function step(dt,{airTemperature,daylight,solar,weather,mulchAt,regional,season,time,local,manual,intensity}){
     lastRain=lastRunoff=lastEvap=0;
     const humidity=C(vapor/airCap,0,1);
-    const cloudFlux=clouds.step(dt,{weather,regional,daylight,season,time,local,manual});vapor+=cloudFlux.vaporDelta;waterIn(cloudFlux.input,"localMoisture");waterOut(cloudFlux.output,"cloudOutflow");
+    const cloudFlux=clouds.step(dt,{weather,regional,daylight,season,time,local,manual,intensity});vapor+=cloudFlux.vaporDelta;waterIn(cloudFlux.input,"localMoisture");waterOut(cloudFlux.output,"cloudOutflow");
     for(const c of cells){
       const oldShear=c.shearStressPa||0;c.runoff=0;c.flowRate=0;c.flowTo=null;c.flowVelocity=0;c.shearStressPa=0;c.criticalShearPa=criticalShear(c);const groundTemp=c.pondCell?c.temp:c.surfaceTemp,warm=Math.max(0,groundTemp),cold=Math.max(0,-groundTemp),mulch=mulchAt(c.p);
       const rain=dt*area*c.cloudRain*RAIN_DEPTH_PER_ACTIVE_SECOND,snow=dt*area*c.cloudSnow*SNOW_DEPTH_PER_ACTIVE_SECOND;rainTotal+=rain+snow;lastRain+=rain+snow;c.rain=c.cloudRain*(1-c.shelter*.66);c.snowRate=c.cloudSnow*(1-c.shelter*.42);
@@ -94,7 +94,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       // One energy-limited remaining water-vapor budget per cell/field interval;
       // all roots and ground cover draw from this instead of independently spending it.
       c.transpirationBudget=c.pondCell?0:Math.max(0,potential.volume-a-b);
-      c.compaction=C(c.compaction-dt*(.006+c.moisture*.012+thaw*.8),0,1);c.erosion=C(c.erosion-dt*.0006,0,1);c.rootOxygen=C(c.rootOxygen+dt*.45*(C(1-.67*c.water-.35*(c.soilV/soilCap)-.30*c.compaction)-c.rootOxygen),.01,1);
+      c.compaction=C(c.compaction-dt*(.006+c.moisture*.012+thaw*.8),0,1);c.erosion=C(c.erosion-dt*.0006,0,1);// Root oxygen availability is derived from the finite chemistry reservoir below.
       if(!c.pondCell&&c.erodible>0){const settled=Math.min(c.sediment,Math.max(0,(.12-c.relief)*area),c.sediment*dt*(.24+.9*(1-c.water))*Math.exp(-oldShear/(c.criticalShearPa+5))*c.erodible);c.sediment-=settled;c.relief+=settled/area;c.height=c.baseHeight+c.relief;}
     }
     if(carbonCycle)for(const c of cells){nExport+=chem.step(c,dt);soilCarbonTransform(c,dt,carbonCycle);}
