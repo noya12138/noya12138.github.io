@@ -4,7 +4,7 @@
 // Existing inventories use reference L^3 and mass units, not calibrated SI
 // stocks of real individual organisms. A uniform similarity transform is
 // provided; chronic biological/weather coefficients remain effective rates.
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-26";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
 const METERS_PER_UNIT=5,FIELD_SPACING=.60;
 export const WORLD=Object.freeze({
  lengthMeters:METERS_PER_UNIT,volumeM3:METERS_PER_UNIT**3,massKg:METERS_PER_UNIT**3,thermalJ:METERS_PER_UNIT**3,

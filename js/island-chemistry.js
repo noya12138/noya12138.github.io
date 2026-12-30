@@ -1,3 +1,4 @@
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
 // Conserved reference-equivalent P and soil oxygen, plus local mineral-N speciation.
 // Rates are illustrative effective kinetics, not calibrated field chemistry.
 // Soil P is lumped across the biological community; it does not pretend to
@@ -5,7 +6,7 @@
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const PN=.13;
-export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","vadoseP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral","pSeed","pFungal","pMyco","pWood","pWoodSeed","pDetritivore","pArthropod"]);
+export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","vadoseP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral","pSeed","pFungal","pMyco","pWood","pWoodSeed","pDetritivore","pArthropod",...(ACTIVE_LAYOUT.mosaic?["pShore"]:[])]);
 export const CHEM_FIELDS=Object.freeze([...P_FIELDS,"soilO2","ammoniumN","mineralNLast","soilPH","redox"]);
 const KEYS=["initialP","inputP","exportP","animalP","initialO2","oxygenIn","oxygenOut","respirationO2","nitrificationO2","nitrified","denitrified","weathered","adsorbed","desorbed","mineralized","uptake","turnover","washoff"];
 const zero=()=>Object.fromEntries(KEYS.map(k=>[k,0]));

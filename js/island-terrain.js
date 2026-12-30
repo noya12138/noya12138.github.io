@@ -1,6 +1,7 @@
+import {mosaicProfile,OLD_EXPANDED} from "./island-mosaic.js?v=layout-27";
 // Shared height field used by hydrology, WebGL and Rapier.
 // Coordinates are simulation metres; time is accelerated for the miniature island.
-import {COMPACT_OUTLINE,polygonContains,ACTIVE_LAYOUT} from "./island-layout.js?v=layout-26";
+import {COMPACT_OUTLINE,polygonContains,ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
 export function createTerrain(outline,pond,puddles,buildingZones,layout=ACTIVE_LAYOUT){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
   const f=([x,z])=>Math.hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
@@ -20,6 +21,7 @@ export function createTerrain(outline,pond,puddles,buildingZones,layout=ACTIVE_L
       else{const ridge=.32*Math.exp(-((x*.15)**2+((z+5.15)/1.1)**2)),west=.24*Math.exp(-(((x+8.45)/1.05)**2+((z-3.05)/1.15)**2)),east=.18*Math.exp(-(((x-7.9)/1.35)**2+((z-4.5)/.75)**2));h=(h+ridge-west-east)*smooth(distance/.85)*smooth(edgeDistance(p)/.8);}
       h*=smooth((fp-1.04)/.46);
     }else h*=smooth(edgeDistance(p)/1.1)*smooth((fp-1.04)/.46);
+    if(layout.mosaic&&!polygonContains(OLD_EXPANDED,p)){const d=edgeDistanceFor(p,OLD_EXPANDED),profile=mosaicProfile(p);h+=profile.height*smooth(d/.85)*smooth(edgeDistance(p)/.75);}
     for(const b of buildingZones){const d=Math.hypot(x-clamp(x,b.x1,b.x2),z-clamp(z,b.z1,b.z2));h*=smooth(d/.58);}
     for(const [px,pz,rx,rz] of puddles){const d=Math.hypot((x-px)/(rx*1.45),(z-pz)/(rz*1.45));if(d<1)h=h*smooth(d)-.038*(1-smooth(d));}
     return h;

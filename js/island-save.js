@@ -1,10 +1,10 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-26";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
 import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=behavior-1";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
 // last verified checkpoint separately, and never overwrite a newer tab's save.
-export const SAVE_KEY="noya.island.checkpoint.v1"+(ACTIVE_LAYOUT.expanded?".expanded":""),BACKUP_KEY=SAVE_KEY+".backup";
-const LIMIT=ACTIVE_LAYOUT.expanded?6500000:3500000;
+export const SAVE_KEY="noya.island.checkpoint.v1"+(ACTIVE_LAYOUT.expanded?"."+ACTIVE_LAYOUT.id:""),BACKUP_KEY=SAVE_KEY+".backup";
+const limitFor=layout=>layout==="mosaic"?11500000:layout==="expanded"?6500000:3500000;const LIMIT=limitFor(ACTIVE_LAYOUT.id);
 function hash(value){let h=2166136261;for(let i=0;i<value.length;i++){h=Math.imul(h^value.charCodeAt(i),16777619);}return (h>>>0).toString(16).padStart(8,"0");}
 export function encodeCheckpoint(checkpoint,now=Date.now()){
   const payload=JSON.stringify(checkpoint);
@@ -13,11 +13,11 @@ export function encodeCheckpoint(checkpoint,now=Date.now()){
   return JSON.stringify({format:1,savedAt:now,checksum:hash(payload),payload});
 }
 export function decodeCheckpoint(raw,{layout=ACTIVE_LAYOUT.id}={}){
-  if(typeof raw!=="string"||raw.length>LIMIT*1.3)throw new Error("Invalid checkpoint size");
+  const max=limitFor(layout);if(typeof raw!=="string"||raw.length>max*1.3)throw new Error("Invalid checkpoint size");
   const e=JSON.parse(raw);
   if(![1,2].includes(e?.format)||!Number.isFinite(e.savedAt)||typeof e.payload!=="string")throw new Error("Damaged or incompatible checkpoint");
   const plain=e.format===2&&e.codec==="lz4-block"?unpackCheckpoint(e.payload,e.size):e.format===1?e.payload:null;
-  if(plain===null||plain.length>LIMIT||hash(plain)!==e.checksum)throw new Error("Damaged or incompatible checkpoint");
+  if(plain!==null&&plain.length>max)throw new Error("Invalid checkpoint size");if(plain===null||hash(plain)!==e.checksum)throw new Error("Damaged or incompatible checkpoint");
   const checkpoint=JSON.parse(plain);if((checkpoint.core?.layout??"compact")!==layout)throw Error("Incompatible island layout");if(e.format===2&&e.version!==checkpoint.version)throw Error("Checkpoint version mismatch");
   if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19].includes(checkpoint?.version)||!Number.isInteger(checkpoint.seed)||checkpoint.seed<0||checkpoint.seed>0xffffffff||!checkpoint.physics)throw new Error("Unsupported checkpoint");
   return {checkpoint,savedAt:e.savedAt};
@@ -65,7 +65,7 @@ export function createExpandedIslandSave(indexedDB){
  const options=[];let db=null,initial=null,backup=null,blocked=false,lastGood=null,revision=-1,pending=false;
  const ready=new Promise(resolve=>{
   if(!indexedDB){blocked=true;resolve();return;}
-  let request;try{request=indexedDB.open("noya-island-expanded-v1",1);}catch{blocked=true;resolve();return;}
+  let request;try{request=indexedDB.open("noya-island-"+ACTIVE_LAYOUT.id+"-v1",1);}catch{blocked=true;resolve();return;}
   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("checkpoints"))request.result.createObjectStore("checkpoints");};
   request.onerror=request.onblocked=()=>{blocked=true;resolve();};
   request.onsuccess=()=>{

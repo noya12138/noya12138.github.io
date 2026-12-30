@@ -1,6 +1,7 @@
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=layout-26";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-26";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-26";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=layout-27";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-27";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-27";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.
@@ -11,7 +12,13 @@ export const PLANTS=Object.freeze({
   clover:{depthM:1.30,temp:17,moist:.65,roots:1,light:.48,fruit:"rose",colour:0xd8a1ba,drought:.28,flood:.22,frost:-12,heat:42,quiescence:.75,criticalDays:8,maturity:.50,clonal:true,seedDormancy:"afterripen",seedDecay:.0012,shape:"clover"},
   marsh:{depthM:.38,temp:20,moist:.85,roots:.50,light:.56,fruit:"green",colour:0xb0bd65,drought:.54,flood:.88,frost:-15,heat:42,quiescence:.55,criticalDays:6,maturity:.53,clonal:true,seedDormancy:"drawdown",seedDecay:.0018,shape:"marsh"},
   dryland:{depthM:1.65,temp:24,moist:.37,roots:1.3,light:.82,fruit:"amber",colour:0xce9c49,drought:.13,flood:.14,frost:-15,heat:49,quiescence:.84,criticalDays:15,maturity:.47,clonal:false,seedDormancy:"afterripen",seedDecay:.0009,shape:"dryland"},
-  woodland:{depthM:.68,temp:15,moist:.64,roots:.82,light:.25,fruit:"white",colour:0xe1e0c1,drought:.36,flood:.24,frost:-19,heat:37,quiescence:.78,criticalDays:10,maturity:.46,clonal:true,seedDormancy:"chill",seedDecay:.0015,shape:"woodland"}
+  woodland:{depthM:.68,temp:15,moist:.64,roots:.82,light:.25,fruit:"white",colour:0xe1e0c1,drought:.36,flood:.24,frost:-19,heat:37,quiescence:.78,criticalDays:10,maturity:.46,clonal:true,seedDormancy:"chill",seedDecay:.0015,shape:"woodland"},
+  ...(ACTIVE_LAYOUT.mosaic?{
+    sedge:{depthM:.48,temp:18,moist:.89,roots:1.0,light:.62,fruit:"green",colour:0x9baf73,drought:.48,flood:.94,frost:-20,heat:40,quiescence:.69,criticalDays:8,maturity:.5,clonal:true,seedDormancy:"drawdown",seedDecay:.0014,shape:"marsh"},
+    shadeforb:{depthM:.66,temp:14,moist:.73,roots:.88,light:.17,fruit:"white",colour:0x8bb8a0,drought:.38,flood:.40,frost:-23,heat:35,quiescence:.82,criticalDays:12,maturity:.45,clonal:true,seedDormancy:"chill",seedDecay:.0010,shape:"woodland"},
+    steppe:{depthM:1.9,temp:23,moist:.31,roots:1.5,light:.91,fruit:"amber",colour:0xc4a56f,drought:.095,flood:.12,frost:-22,heat:50,quiescence:.90,criticalDays:18,maturity:.50,clonal:false,seedDormancy:"afterripen",seedDecay:.00065,shape:"dryland"},
+    forb:{depthM:1.15,temp:18,moist:.52,roots:.95,light:.70,fruit:"purple",colour:0xa78cbe,drought:.21,flood:.31,frost:-21,heat:44,quiescence:.82,criticalDays:12,maturity:.45,clonal:false,seedDormancy:"chill",seedDecay:.0013,shape:"meadow"}
+  }:{})
 });
 export function regionalWeather(t,season,humidity,seed=0){
   const phase=(seed%997)/997*2*Math.PI,front=Math.sin(t*.185+phase),long=Math.sin(t*.052+phase*.63);

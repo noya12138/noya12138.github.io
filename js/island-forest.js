@@ -1,11 +1,12 @@
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-27";
 // Reduced-order woody cohorts and differentiated soil fungal guilds.
 // All stocks remain reference-equivalent elemental mass, not calibrated field inventories.
-import {WORLD} from "./island-core.js?v=layout-26";
-import {PN} from "./island-chemistry.js?v=layout-26";
-import {biomassTotal,makeBiomass} from "./island-biology.js?v=layout-26";
+import {WORLD} from "./island-core.js?v=layout-27";
+import {PN} from "./island-chemistry.js?v=layout-27";
+import {biomassTotal,makeBiomass} from "./island-biology.js?v=layout-27";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const days=dt=>dt/WORLD.activeSecondsPerDay;
-export const WOODY=Object.freeze({conifer:{depthM:2.15,temp:14,heat:37,moist:.47,drought:.24,flood:.25,light:.64,roots:1.15,frost:-25,quiescence:.70,criticalDays:10,maturity:.55,needle:true},broadleaf:{depthM:2.35,temp:18,heat:41,moist:.62,drought:.31,flood:.35,light:.46,roots:1.20,frost:-19,quiescence:.75,criticalDays:10,maturity:.55},shrub:{depthM:1.35,temp:20,heat:45,moist:.43,drought:.20,flood:.25,light:.54,roots:1.05,frost:-17,quiescence:.80,criticalDays:12,maturity:.48}});
+export const WOODY=Object.freeze({conifer:{depthM:2.15,temp:14,heat:37,moist:.47,drought:.24,flood:.25,light:.64,roots:1.15,frost:-25,quiescence:.70,criticalDays:10,maturity:.55,needle:true},broadleaf:{depthM:2.35,temp:18,heat:41,moist:.62,drought:.31,flood:.35,light:.46,roots:1.20,frost:-19,quiescence:.75,criticalDays:10,maturity:.55},shrub:{depthM:1.35,temp:20,heat:45,moist:.43,drought:.20,flood:.25,light:.54,roots:1.05,frost:-17,quiescence:.80,criticalDays:12,maturity:.48},...(ACTIVE_LAYOUT.mosaic?{riparian:{depthM:2.05,temp:18,heat:42,moist:.82,drought:.45,flood:.88,light:.60,roots:1.35,frost:-23,quiescence:.65,criticalDays:12,maturity:.50,wetAdapted:true},xeric:{depthM:2.5,temp:22,heat:49,moist:.37,drought:.12,flood:.16,light:.78,roots:1.45,frost:-17,quiescence:.87,criticalDays:18,maturity:.52}}:{})});
 export const WOODY_SPECIES=Object.freeze(Object.keys(WOODY)),WOOD_SEED_C=.00035,WOOD_RECRUIT_C=.00012,WOOD_CN=25,FUNGUS_CN=12;
 export const emptyWoodBank=()=>WOODY_SPECIES.map(()=>[0,0,0,0]);
 export function woodSeedC(c){let n=0;for(const a of c.woodSeedBank||[])n+=a[0]+a[2];return n;}
@@ -38,4 +39,4 @@ export function mycorrhizalTrade(c,b,dt,{hydro,carbon,stats,rootFit=1,needN=Infi
 export function advanceWoodSeedBank(c,d,{recruit,stats,carbon}){if(c.pondCell)return;const temp=c.soilTemp,wet=C(c.plantAvailableWater??c.moisture),light=C(Math.max(c.sun,.60*(1-(c.shelter||0)))),depth=c.surfaceDepth*WORLD.lengthMeters;for(let i=0;i<WOODY_SPECIES.length;i++){const kind=WOODY_SPECIES[i],spec=WOODY[kind],b=c.woodSeedBank[i];if(b[0]+b[2]<=0)continue;const cue=kind==="shrub"?.025+.06*C((temp-6)/18)*(1-wet):temp>=-2&&temp<10&&wet>.15?.08:.008,f=-Math.expm1(-d*cue);let m=b[0]*f,n=b[1]*f;b[0]-=m;b[1]-=n;b[2]+=m;b[3]+=n;const decay=-Math.expm1(-d*.0015*(1+.6*wet));for(const k of [0,2]){m=b[k]*decay;n=b[k+1]*decay;b[k]-=m;b[k+1]-=n;c.pWoodSeed=Math.max(0,c.pWoodSeed-PN*n);c.soilP+=PN*n;c.nMass+=n;carbon.deposit(c,m);stats.woodSeedDecayC+=m;}
   if(!(temp>5&&temp<spec.heat-5&&wet>Math.max(.26,spec.drought*.85)&&depth<.005&&c.rootOxygen>.22&&light>spec.light*.13&&c.compaction<.65&&c.grassShoot<.012&&b[2]>=WOOD_RECRUIT_C))continue;m=Math.min(b[2],WOOD_SEED_C,Math.max(WOOD_RECRUIT_C,b[2]*.4));n=b[3]*m/b[2];if(n>m/WOOD_CN*.45&&recruit(c,kind,m,n)){b[2]-=m;b[3]-=n;c.pWoodSeed=Math.max(0,c.pWoodSeed-PN*n);c.pBiota+=PN*n;stats.woodRecruits++;}}
 }
-export function forestSummary(cells,s,items){const v={...s,bacterialC:0,fungalC:0,mycoC:0,deadwoodC:0,deadwoodN:0,deadwoodP:0,seedC:0,seedN:0,woody:{conifer:0,broadleaf:0,shrub:0}};for(const c of cells){v.bacterialC+=c.microbeC;v.fungalC+=c.fungalC;v.mycoC+=c.mycoC;v.deadwoodC+=c.woodC;v.deadwoodN+=c.woodN;v.deadwoodP+=c.pWood;v.seedC+=woodSeedC(c);v.seedN+=woodSeedN(c);}for(const o of items)if(o.stage==="woody")v.woody[o.woodKind]++;return v;}
+export function forestSummary(cells,s,items){const v={...s,bacterialC:0,fungalC:0,mycoC:0,deadwoodC:0,deadwoodN:0,deadwoodP:0,seedC:0,seedN:0,woody:Object.fromEntries(WOODY_SPECIES.map(k=>[k,0]))};for(const c of cells){v.bacterialC+=c.microbeC;v.fungalC+=c.fungalC;v.mycoC+=c.mycoC;v.deadwoodC+=c.woodC;v.deadwoodN+=c.woodN;v.deadwoodP+=c.pWood;v.seedC+=woodSeedC(c);v.seedN+=woodSeedN(c);}for(const o of items)if(o.stage==="woody")v.woody[o.woodKind]++;return v;}

@@ -1,7 +1,7 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-26";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-26";
-import {WATER_CP,soilLiquid,groundLiquid,vadoseLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-26";
-import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=layout-26";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-27";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-27";
+import {WATER_CP,soilLiquid,groundLiquid,vadoseLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-27";
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=layout-27";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -33,14 +33,14 @@ export function rootHydraulicState(theta,{porosity=SOIL_PROFILE.rootPorosity,res
 // the representative unsaturated head, water table is the saturated head.
 // The unsaturated path shares the root-zone effective K; no unmodeled
 // vadose water source or instant field-capacity drain.
-export function rootAquiferExchange({rootWater,rootIce=0,rootCapacity,groundWater,groundIce=0,groundCapacity,areaM2,seconds,compaction=0}){
+export function rootAquiferExchange({rootWater,rootIce=0,rootCapacity,groundWater,groundIce=0,groundCapacity,areaM2,seconds,compaction=0,conductivityScale=1}){
  if(areaM2<=0||seconds<=0||rootCapacity<=0||groundCapacity<=0)return 0;
  const {rootDepthM,aquiferDepthM,rootPorosity,residualWater}=SOIL_PROFILE,soilLiquid=Math.max(0,rootWater-rootIce),groundLiquid=Math.max(0,groundWater-groundIce),porosity=rootPorosity*Math.max(0,1-rootIce/rootCapacity);
  const soilState=q=>rootHydraulicState(rootPorosity*(soilLiquid-q)/rootCapacity,{porosity,residual:residualWater});
  const distance=q=>rootDepthM/2+aquiferDepthM*(1-C((groundWater+q)/groundCapacity));
  const state=soilState(0),d=distance(0),head=d+state.pressureHeadM;
  const freeze=(rootWater>0?soilLiquid/rootWater:1)**3*(groundWater>0?groundLiquid/groundWater:1)**3;
- const rate=state.conductivityMS*(1-.65*C(compaction))*freeze*head/d;
+ const rate=state.conductivityMS*conductivityScale*(1-.65*C(compaction))*freeze*head/d;
  if(!Number.isFinite(rate)||rate===0)return 0;
  const down=rate>0,limit=down?Math.min(Math.max(0,soilLiquid-rootCapacity*residualWater/rootPorosity),Math.max(0,groundCapacity-groundWater)):Math.min(groundLiquid,Math.max(0,rootCapacity-rootWater));
  let q=Math.min(Math.abs(rate)*areaM2*seconds,limit)*(down?1:-1);
@@ -63,15 +63,15 @@ function boundedDarcy(gap,k,d,area,seconds,lo,hi){
  if(q!==0&&gap(q)*h<0){let a=0,b=q;for(let i=0;i<24;i++){const m=(a+b)/2;if(gap(m)*h>0)a=m;else b=m;}q=a;}
  return q;
 }
-export function vadoseFluxes({rootWater,rootIce=0,rootCapacity,vadoseWater,vadoseIce=0,groundWater,groundIce=0,groundCapacity,areaM2,seconds,compaction=0}){
+export function vadoseFluxes({rootWater,rootIce=0,rootCapacity,vadoseWater,vadoseIce=0,groundWater,groundIce=0,groundCapacity,areaM2,seconds,compaction=0,conductivityScale=1}){
  const {rootPorosity,residualWater,rootDepthM,aquiferDepthM}=SOIL_PROFILE,room=Math.max(0,groundCapacity-groundWater),vLiquid=Math.max(0,vadoseWater-vadoseIce),rLiquid=Math.max(0,rootWater-rootIce),gLiquid=Math.max(0,groundWater-groundIce);
  if(!(rootCapacity>0&&groundCapacity>0&&room>1e-10))return {root:0,table:0};
  const unsat=aquiferDepthM*room/groundCapacity,rootSE=q=>C((rootPorosity*(rLiquid-q)/rootCapacity-residualWater)/(rootPorosity-residualWater)),vadoseSE=q=>C((vLiquid+q)/room),r0=rootSE(0),v0=vadoseSE(0),freeze=(rootWater>0?rLiquid/rootWater:1)**3*(vadoseWater>0?vLiquid/vadoseWater:1)**3,dist=rootDepthM/2+unsat/2;
- const root=boundedDarcy(q=>dist+headState(rootSE(q)).pressureHeadM-headState(vadoseSE(q)).pressureHeadM,headState((r0+v0)/2).conductivityMS*(1-.65*C(compaction))*freeze,dist,areaM2,seconds,-Math.min(vLiquid,Math.max(0,rootCapacity-rootWater)),Math.min(Math.max(0,rLiquid-rootCapacity*residualWater/rootPorosity),Math.max(0,room-vadoseWater)));
+ const root=boundedDarcy(q=>dist+headState(rootSE(q)).pressureHeadM-headState(vadoseSE(q)).pressureHeadM,headState((r0+v0)/2).conductivityMS*conductivityScale*(1-.65*C(compaction))*freeze,dist,areaM2,seconds,-Math.min(vLiquid,Math.max(0,rootCapacity-rootWater)),Math.min(Math.max(0,rLiquid-rootCapacity*residualWater/rootPorosity),Math.max(0,room-vadoseWater)));
  // Shared capacity means the next vadose-to-table transfer cannot overfill
  // either store. Recompute cap and pressure head as the table moves.
  const wet=vLiquid+root,total=vadoseWater+root,tableSE=q=>C((wet-q)/Math.max(room-q,1e-12)),tableDistance=q=>Math.max(.001,aquiferDepthM*(room-q)/groundCapacity/2),d=tableDistance(0),se=tableSE(0),iceFactor=(total>0?wet/total:1)**3*(groundWater>0?gLiquid/groundWater:1)**3;
- const table=boundedDarcy(q=>tableDistance(q)+headState(tableSE(q)).pressureHeadM,headState((se+1)/2).conductivityMS*iceFactor,d,areaM2,seconds,-gLiquid,Math.min(wet,room));
+ const table=boundedDarcy(q=>tableDistance(q)+headState(tableSE(q)).pressureHeadM,headState((se+1)/2).conductivityMS*conductivityScale*iceFactor,d,areaM2,seconds,-gLiquid,Math.min(wet,room));
  return {root,table};
 }
 export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=null,pondFloor=null}){
@@ -90,7 +90,7 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=n
   reset();
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
-      const V=WORLD.volumeM3,room=Math.max(0,capacity-c.groundV),args={rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,vadoseWater:c.vadoseV*V,vadoseIce:c.vadoseIceV*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0};
+      const V=WORLD.volumeM3,room=Math.max(0,capacity-c.groundV),args={rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,vadoseWater:c.vadoseV*V,vadoseIce:c.vadoseIceV*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0,conductivityScale:c.hydraulicScale??1};
       function move(from,to,q){if(q<=0)return 0;const mobile=from==="soil"?soilLiquid(c):from==="vadose"?vadoseLiquid(c):groundLiquid(c),nk=from==="soil"?"nMass":from+"N",target=to==="soil"?"nMass":to+"N";q=Math.min(q,mobile);if(q<=0)return 0;const n=from==="soil"?Math.min(c[nk],c[nk]*q/Math.max(mobile,1e-12)*.18,q*.008):c[nk]*q/Math.max(mobile,1e-12),load=landWater(c,from,q,mobile);addLandWater(c,to,load);c[from+"V"]-=q;c[to+"V"]+=q;c[nk]-=n;c[target]+=n;if(from==="soil")totals.leachedN+=n;return q;}
       if(room<=1e-12&&c.vadoseV===0){const q=rootAquiferExchange(args)/V;if(q>0)totals.recharge+=move("soil","ground",Math.min(q,room));else totals.capillary+=move("ground","soil",Math.min(-q,Math.max(0,soilCap-c.soilV)));continue;}
       const flux=vadoseFluxes(args),root=flux.root/V,table=flux.table/V;
