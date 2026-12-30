@@ -1,5 +1,5 @@
-import {WORLD} from "./island-core.js?v=layout-25";
-import {PN} from "./island-chemistry.js?v=layout-25";
+import {WORLD} from "./island-core.js?v=layout-26";
+import {PN} from "./island-chemistry.js?v=layout-26";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const FAUNA_FIELDS=["detritivoreC","detritivoreN","pDetritivore","arthropodC","arthropodN","pArthropod"];
 export const faunaC=c=>(c.detritivoreC||0)+(c.arthropodC||0);
