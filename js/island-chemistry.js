@@ -5,7 +5,7 @@
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const PN=.13;
-export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral"]);
+export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","vadoseP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral"]);
 export const CHEM_FIELDS=Object.freeze([...P_FIELDS,"soilO2","ammoniumN","mineralNLast","soilPH","redox"]);
 const KEYS=["initialP","inputP","exportP","animalP","initialO2","oxygenIn","oxygenOut","respirationO2","nitrificationO2","nitrified","denitrified","weathered","adsorbed","desorbed","mineralized","uptake","turnover","washoff"];
 const zero=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
@@ -72,7 +72,7 @@ export function createSoilChemistry(cells,pond){
  }
  function stats(){
   const total=pTotal(),oxygen=oTotal(),p=pond.phosphorus();return {...ledger,total,error:total-ledger.initialP-ledger.inputP+ledger.exportP,
-   soilLabile:sum(cells,"soilP"),soilSorbed:sum(cells,"pSorbed"),soilOrganic:sum(cells,"pOrganic"),soilBiota:sum(cells,"pBiota"),mineralP:sum(cells,"pMineral"),surface:sum(cells,"surfaceP")+sum(cells,"surfacePOP"),ground:sum(cells,"groundP"),pond:p,
+   soilLabile:sum(cells,"soilP"),soilSorbed:sum(cells,"pSorbed"),soilOrganic:sum(cells,"pOrganic"),soilBiota:sum(cells,"pBiota"),mineralP:sum(cells,"pMineral"),surface:sum(cells,"surfaceP")+sum(cells,"surfacePOP"),ground:sum(cells,"groundP")+sum(cells,"vadoseP"),pond:p,
    oxygen,oxygenError:stableSum([oxygen,-ledger.initialO2,-ledger.oxygenIn,ledger.oxygenOut,ledger.respirationO2,ledger.nitrificationO2]),soilRedox:sum(land,"redox")/Math.max(1,land.length),soilPHMean:sum(land,"soilPH")/Math.max(1,land.length),
    ammonium:land.reduce((s,c)=>s+C(c.ammoniumN,0,c.nMass),0),nitrate:land.reduce((s,c)=>s+Math.max(0,c.nMass-c.ammoniumN),0)};
  }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createIslandWorld,free} from '../js/island-world.js';
 import {createIslandPhysics} from '../js/island-physics.js';
-import {ACCOUNT_NAMES,CADENCE,WORLD,rootWaterVolume} from '../js/island-core.js';
+import {ACCOUNT_NAMES,CADENCE,WORLD,rootWaterVolume,aquiferWaterVolume} from '../js/island-core.js';
 import {precipitationDepthMm} from '../js/island-cloud-cycle.js';
 
 const args=process.argv.slice(2);
@@ -19,8 +19,8 @@ if(!Number.isSafeInteger(requested)||requested<1||!Number.isSafeInteger(stride)|
 const resume=args.includes('--resume');
 if(resume&&mode!=='natural')throw Error('Resume is only supported for a continuous run');
 if(!resume&&fs.existsSync(out))throw new Error('Output already exists; choose another path or --resume');
-const massFields=['soilV','soilIceV','groundIceV','surfaceV','snowV','iceV','nMass','groundV','groundN','airWater','cloudWater','soilCarbon','soilDOC','soilDIC','surfaceDOC','surfaceDIC','surfacePOC','groundDOC','groundDIC','groundDON','groundCH4','soilDON','soilCH4','surfaceDON','surfacePON','surfaceCH4','microbeC','microbeN','mossC','mossN','grassShoot','grassRoot','grassN','grassSeedC','grassSeedN','humusC','humusN','freshLeafC','freshLeafN','agedLeafC','agedLeafN','soilP','surfaceP','groundP','surfacePOP','pSorbed','pOrganic','pBiota','pMineral','soilO2','ammoniumN','sediment','erodible'];
-const boundedFields=['moisture','water','snow','ice','compaction','rootOxygen','airHumidity','cloudIce','redox'];
+const massFields=['vadoseV','vadoseIceV','vadoseN','vadoseDIC','vadoseDOC','vadoseDON','vadoseCH4','vadoseAlk','vadoseCa','vadoseP','wetDays','dryDays','soilV','soilIceV','groundIceV','surfaceV','snowV','iceV','nMass','groundV','groundN','airWater','cloudWater','soilCarbon','soilDOC','soilDIC','surfaceDOC','surfaceDIC','surfacePOC','groundDOC','groundDIC','groundDON','groundCH4','soilDON','soilCH4','surfaceDON','surfacePON','surfaceCH4','microbeC','microbeN','mossC','mossN','grassShoot','grassRoot','grassN','grassSeedC','grassSeedN','humusC','humusN','freshLeafC','freshLeafN','agedLeafC','agedLeafN','soilP','surfaceP','groundP','surfacePOP','pSorbed','pOrganic','pBiota','pMineral','soilO2','ammoniumN','sediment','erodible'];
+const boundedFields=['hydroperiod','moisture','water','snow','ice','compaction','rootOxygen','airHumidity','cloudIce','redox'];
 const log=event=>{fs.appendFileSync(out,JSON.stringify(event)+'\n');console.log(JSON.stringify(event));};
 function atomic(filename,obj){const temp=filename+'.tmp';fs.writeFileSync(temp,JSON.stringify(obj));fs.renameSync(temp,filename);}
 function validate(v){
@@ -42,8 +42,8 @@ function validate(v){
   for(const k of boundedFields)assert(c[k]>=-1e-9&&c[k]<=1+1e-9,'Out of range '+k+'='+c[k]);
   assert(c.soilPH>=3&&c.soilPH<=10);
   assert(c.soilV>=0&&c.groundV>=0&&c.soilIceV>=0&&c.groundIceV>=0,"Negative pore stock at "+c.i+","+c.j);
-  assert(c.soilV<=rootWaterVolume()+1e-10,"Root pore capacity exceeded");
-  assert(c.soilIceV<=c.soilV+1e-12&&c.groundIceV<=c.groundV+1e-12,"Pore ice exceeds total water");
+  assert(c.soilV<=rootWaterVolume()+1e-10,"Root pore capacity exceeded");assert(c.groundV+c.vadoseV<=aquiferWaterVolume()+1e-9,"Below-root shared pore capacity exceeded");
+  assert(c.vadoseIceV<=c.vadoseV+1e-12&&c.soilIceV<=c.soilV+1e-12&&c.groundIceV<=c.groundV+1e-12,"Pore ice exceeds total water");
   // Broad hard physical sanity envelope, not a temperature clamp or
   // calibration target: reject impossible natural land temperatures.
   if(!c.pondCell)assert(c.surfaceTemp>=-70&&c.surfaceTemp<=90&&c.soilTemp>=-65&&c.soilTemp<=65,"Nonphysical land temperature at "+c.i+","+c.j+": "+c.surfaceTemp+" / "+c.soilTemp);
@@ -59,7 +59,7 @@ function record(v,label,day,elapsed){
  const ratios=Object.fromEntries(ACCOUNT_NAMES.map(k=>[k,a.peaks[k]/a.accounts[k].tolerance]));
  return {kind:'day',label,day,tick:v.stepCount,date:v.calendar.date,season:v.calendar.season,weather:v.weatherName,
   elapsedSeconds:Math.round(elapsed*100)/100,accountPeaks:a.peaks,maxAuditFraction:Math.max(...Object.values(ratios)),auditSamples:a.samples,
-  groundwater:e.groundwater,pondBudget:e.pondBudget,pondEnergy:e.pondEnergy,pondSurfaceTemp:e.waterQuality.surfaceTemp,pondDeepTemp:e.waterQuality.deepTemp,moistEnergy:e.moistEnergy,plantTranspired:e.plantTranspired,duckWaterTurnover:e.duckWaterTurnover,duckLifecycle:v.duckLifecycle,treeLifecycle:v.treeLifecycle,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
+  groundwater:e.groundwater,wetland:e.wetland,pondBudget:e.pondBudget,pondEnergy:e.pondEnergy,pondSurfaceTemp:e.waterQuality.surfaceTemp,pondDeepTemp:e.waterQuality.deepTemp,moistEnergy:e.moistEnergy,plantTranspired:e.plantTranspired,duckWaterTurnover:e.duckWaterTurnover,duckLifecycle:v.duckLifecycle,treeLifecycle:v.treeLifecycle,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
   soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,surfaceTemp:e.landHeat.surfaceTemp,soilMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),soilMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),surfaceMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),surfaceMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),airTemp:v.airTemperature,soilMoisture:mean('moisture'),soilIce:e.soilIce,groundIce:e.groundIce,advectiveHeat:e.landHeat.exchange.advection,pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
   plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,refuge:e.refuge,

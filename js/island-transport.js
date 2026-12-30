@@ -1,5 +1,5 @@
-import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=layout-21";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=layout-21";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=layout-22";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=layout-22";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
@@ -17,10 +17,11 @@ const Cs=cellM2*zs*cv/WORLD.thermalJ,Cd=cellM2*zd*cv/WORLD.thermalJ;
 export const landHeatCapacity=Object.freeze({surface:Cs,root:Cd});
 export const soilLiquid=c=>Math.max(0,(c.soilV||0)-(c.soilIceV||0));
 export const groundLiquid=c=>Math.max(0,(c.groundV||0)-(c.groundIceV||0));
+export const vadoseLiquid=c=>Math.max(0,(c.vadoseV||0)-(c.vadoseIceV||0));
 export const unfrozenFraction=c=>(c.soilV||0)>0?soilLiquid(c)/c.soilV:1;
-const surfaceIce=c=>(c.snowV||0)+(c.iceV||0),rootIce=c=>(c.soilIceV||0)+(c.groundIceV||0);
+const surfaceIce=c=>(c.snowV||0)+(c.iceV||0),rootIce=c=>(c.soilIceV||0)+(c.groundIceV||0)+(c.vadoseIceV||0);
 export const surfaceCapacity=c=>Cs+WATER_CP*(c.surfaceV||0)+ICE_CP*surfaceIce(c);
-export const rootCapacity=c=>Cd+WATER_CP*(soilLiquid(c)+groundLiquid(c))+ICE_CP*rootIce(c);
+export const rootCapacity=c=>Cd+WATER_CP*(soilLiquid(c)+groundLiquid(c)+vadoseLiquid(c))+ICE_CP*rootIce(c);
 export const landEnthalpy=c=>surfaceCapacity(c)*c.surfaceTemp+rootCapacity(c)*c.soilTemp-FUSION*(surfaceIce(c)+rootIce(c));
 const conductivity=wet=>.35+1.15*clamp(wet,0,1);
 export function rootConductance(c){
@@ -34,7 +35,7 @@ export function changeLandWater(c,key,delta,donorTemp){
  if(!delta)return 0;
  const old=c[key]||0,next=old+delta;
  if(!Number.isFinite(delta)||!Number.isFinite(next)||next< -1e-12)throw Error("Invalid water transfer "+key);
- const root=key==="soilV"||key==="groundV",frozen=key==="snowV"||key==="iceV",tempKey=root?"soilTemp":"surfaceTemp",cap=root?rootCapacity:surfaceCapacity,cp=frozen?ICE_CP:WATER_CP;
+ const root=key==="soilV"||key==="groundV"||key==="vadoseV",frozen=key==="snowV"||key==="iceV",tempKey=root?"soilTemp":"surfaceTemp",cap=root?rootCapacity:surfaceCapacity,cp=frozen?ICE_CP:WATER_CP;
  if(c.pondCell||!Number.isFinite(c[tempKey])){c[key]=Math.max(0,next);return 0;}
  const t=c[tempKey],source=delta<0?t:(donorTemp??t);
  if(!Number.isFinite(source))throw Error("Invalid water source temperature");
@@ -61,15 +62,16 @@ export function equilibrateSurfacePhase(c){
  return FUSION*(e.ice-old);
 }
 export function equilibratePorePhase(c){
- const old=rootIce(c),soil=c.soilV||0,ground=c.groundV||0,oldSoil=c.soilIceV||0;
- const soilMax=Math.max(oldSoil,soil*(1-SOIL_THERMAL.boundLiquidFraction)),max=soilMax+ground;
+ const old=rootIce(c),soil=c.soilV||0,ground=c.groundV||0,vadose=c.vadoseV||0,oldSoil=c.soilIceV||0,oldVadose=c.vadoseIceV||0;
+ const soilMax=Math.max(oldSoil,soil*(1-SOIL_THERMAL.boundLiquidFraction)),vadoseMax=Math.max(oldVadose,vadose*(1-SOIL_THERMAL.boundLiquidFraction)),max=soilMax+ground+vadoseMax;
  const e=phaseEquilibrium(c.soilTemp,rootCapacity(c),old,max,SOIL_THERMAL.poreFreezingC);
  // Treat the root and adjoining saturated store as one effective thermal node;
  // allocate phase changes by available pore water, not by order of cells.
  const d=e.ice-old;
  if(d>=0){const available=max-old;c.soilIceV=Math.min(soilMax,oldSoil+(available>0?d*(soilMax-oldSoil)/available:0));}
  else c.soilIceV=old>0?oldSoil*(e.ice/old):0;
- c.groundIceV=Math.min(ground,Math.max(0,e.ice-c.soilIceV));
+ const vIce=d>=0?oldVadose+(max>old?d*(vadoseMax-oldVadose)/(max-old):0):old>0?oldVadose*e.ice/old:0;
+ c.vadoseIceV=Math.max(0,Math.min(vadose,vadoseMax,e.ice-c.soilIceV,vIce));c.groundIceV=Math.min(ground,Math.max(0,e.ice-c.soilIceV-c.vadoseIceV));
  c.soilTemp=e.temperature;
  return FUSION*d;
 }
@@ -81,7 +83,7 @@ export function createLandHeat(cells){
   const pending=()=>stableSum(land.map(c=>c.advectivePending||0));
   let initial=0,exchange={},peakError=0,capacityRebase=0,correction=emptyCorrection(keys);
   function reset(fromSavedAir=false){
-    for(const c of cells){const t=fromSavedAir?c.temp:13;c.surfaceTemp=t;c.soilTemp=t;c.latentPending=0;c.advectivePending=0;c.soilIceV=0;c.groundIceV=0;}
+    for(const c of cells){const t=fromSavedAir?c.temp:13;c.surfaceTemp=t;c.soilTemp=t;c.latentPending=0;c.advectivePending=0;c.soilIceV=0;c.groundIceV=0;c.vadoseIceV=0;}
     initial=total();exchange=Object.fromEntries(keys.map(k=>[k,0]));correction=emptyCorrection(keys);peakError=0;capacityRebase=0;
   }
   reset();
@@ -123,7 +125,7 @@ export function createLandHeat(cells){
    if(!s||!Number.isFinite(s.initial)||!Number.isFinite(s.peakError)||s.peakError<0||keys.filter(k=>k!=="advection"||s.model===3).some(k=>!Number.isFinite(s.exchange?.[k])))throw Error("Invalid land heat ledger");
    if(s.model!==undefined&&s.model!==2&&s.model!==3)throw Error("Unknown land thermal model");
    for(const c of cells){if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");
-    if(s.model!==3){c.soilIceV=c.groundIceV=c.advectivePending=0;}
+    if(s.model!==3){c.soilIceV=c.groundIceV=c.vadoseIceV=c.advectivePending=0;}
     else {
       // Older SI -> reference conversion could overdraw an almost empty
       // liquid store by one floating-point ULP and leave the paired ice

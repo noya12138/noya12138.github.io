@@ -5,12 +5,15 @@ const nodes=()=>{const c=Array.from({length:3},(_,i)=>({i,j:0,p:[i*.6,0],height:
 test("groundwater recharge, delayed capillary rise and pond seepage conserve water and dissolved nitrogen",()=>{
  const c=nodes();c[2].height=-.50; // the low pond stage in this fixture must not be below the basin floor
  const gw=createGroundwater(c,{area:.36,soilCap:.054,edgeDistance:()=>5});let pond=1,pn=.03,external=0,en=0,pondLevel=.4;
- const total=()=>pond+c.reduce((s,c)=>s+c.soilV+c.surfaceV+c.groundV,0)+external;
- const nitrogen=()=>pn+c.reduce((s,c)=>s+c.nMass+c.groundN,0)+en;
+ const total=()=>pond+c.reduce((s,c)=>s+c.soilV+c.surfaceV+c.groundV+c.vadoseV,0)+external;
+ const nitrogen=()=>pn+c.reduce((s,c)=>s+c.nMass+c.groundN+c.vadoseN,0)+en;
  const w0=total(),n0=nitrogen(),step=()=>gw.step(.2,{pondLevel,pondIn:(q,n)=>{pond+=q;pn+=n;},pondOut:req=>{const q=Math.min(pond,req),n=pn*q/pond;pond-=q;pn-=n;return {q,n};},exportOut:(q,n)=>{external+=q;en+=n;}});
- for(let i=0;i<150;i++)step();const peak=gw.stats();assert(peak.recharge>0&&peak.leakage>0&&peak.volume>0&&peak.nitrogen>0);
+ for(let i=0;i<150;i++)step();const early=gw.stats();assert(early.vadose.rootIn>0&&early.recharge===0&&early.leakage>0);
+ // Explicit irrigation in this controlled fixture draws from the existing pond.
+ // Sustained wetting must fill the unsaturated pore space before table recharge.
+ for(let i=0;i<5000;i++){for(const a of c.slice(0,2)){const q=Math.min(pond,Math.max(0,.05-a.soilV));pond-=q;a.soilV+=q;}step();}const peak=gw.stats();assert(peak.recharge>0&&peak.leakage>0&&peak.volume>0&&peak.nitrogen>0&&peak.vadose.surfaceSeepage>0);
  external+=c[0].soilV-.012;c[0].soilV=.012;pondLevel=-.50;for(let i=0;i<250;i++)step();
- const end=gw.stats();assert(end.capillary>0&&end.baseflow>0&&c[0].soilV>.012);assert(Math.abs(total()-w0)<1e-10);assert(Math.abs(nitrogen()-n0)<1e-10);gw.validate();
+ const end=gw.stats();assert(end.capillary>0&&end.baseflow>0&&end.vadose.rootReturn>0&&c[0].soilV>.012);assert(Math.abs(total()-w0)<1e-10);assert(Math.abs(nitrogen()-n0)<1e-10);assert(Math.abs(end.vadose.budget.error)<1e-10);gw.validate();
 });
 test("vapor advection, redistribution, condensation and local uptake conserve the same inventory",()=>{
  const c=nodes(),air=createVaporField(c,.03,.015);let v=.015,dew=0;air.add(.004,c[0]);v+=.004;air.take(.001,v,c[1]);v-=.001;
@@ -36,20 +39,19 @@ test("seasonal water cycle conserves linked water, nitrogen, sediment, vapor and
   const e=w.snapshot().ecology,q=e.waterQuality;peakGround=Math.max(peakGround,e.groundwater.volume);peakDew=Math.max(peakDew,e.vaporField.dew);maxWater=Math.max(maxWater,Math.abs(e.waterError));maxN=Math.max(maxN,Math.abs(e.nError));maxSed=Math.max(maxSed,Math.abs(e.sedimentError));maxVapor=Math.max(maxVapor,Math.abs(e.vaporField.error));maxHeat=Math.max(maxHeat,Math.abs(q.heatError));maxO2=Math.max(maxO2,Math.abs(q.oxygenError));maxIce=Math.max(maxIce,e.iceCover);peakLayer=Math.max(peakLayer,Math.abs(q.surfaceTemp-q.deepTemp));
   assert(q.surfaceTemp>=-1e-8&&q.deepTemp>=-1e-8&&q.surfaceOxygen>=-1e-8&&q.deepOxygen>=-1e-8);assert(Math.abs(q.volume-e.pondLiquid)<1e-8);
  }
- const e=w.snapshot().ecology;assert(peakGround>0&&peakDew>0&&e.groundwater.recharge>0&&e.vaporField.transported>0);assert(maxIce>.1&&peakLayer>.1);
+ const e=w.snapshot().ecology;assert(peakGround>0&&peakDew>0&&e.groundwater.vadose.rootIn>0&&e.groundwater.vadose.volume>0&&e.vaporField.transported>0&&Math.abs(e.groundwater.vadose.budget.error)<1e-8);assert(maxIce>.1&&peakLayer>.1);
  assert(maxWater<1e-8&&maxN<1e-8&&maxSed<1e-8&&maxVapor<1e-8&&maxHeat<.02&&maxO2<1e-8);
  console.log("Water cycle",{peakGround,peakDew,maxWater,maxN,maxSed,maxVapor,maxHeat,maxO2,maxIce,peakLayer,baseflow:e.groundwater.baseflow,leakage:e.groundwater.leakage,capillary:e.groundwater.capillary});
  const cp=w.saveState(),resume=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(cp.version,19);for(let i=0;i<90;i++){w.advance(1/30);resume.advance(1/30);}assert.deepEqual(resume.saveState().hydrology,w.saveState().hydrology);
 });
-test("storm recharge sustains capillary rise and boundary discharge without demanding uphill pond baseflow",()=>{
- const w=createIslandWorld({seed:100});let wetVolume=0,peak=0;
- for(let t=0;t<240;t++){if(t===0)w.configure({season:"summer",weather:"storm",intensity:"strong",time:"day"},{immediate:true});if(t===75)w.configure({weather:"clear",intensity:"strong"},{immediate:true});if(t>75&&t%10===0)w.intervene("heat",[pond.x,pond.z],1);for(let i=0;i<30;i++)w.advance(1/30);const e=w.snapshot().ecology;peak=Math.max(peak,e.groundwater.volume);if(t===74)wetVolume=e.groundwater.volume;}
+test("storm water enters vadose storage and drains after surface drying, without forced aquifer recharge",()=>{
+ const w=createIslandWorld({seed:100});let wetVolume=0,peak=0,wetVadose=0,wetSurface=0;
+ for(let t=0;t<240;t++){if(t===0)w.configure({season:"summer",weather:"storm",intensity:"strong",time:"day"},{immediate:true});if(t===75)w.configure({weather:"clear",intensity:"strong"},{immediate:true});if(t>75&&t%10===0)w.intervene("heat",[pond.x,pond.z],1);for(let i=0;i<30;i++)w.advance(1/30);const e=w.snapshot().ecology;peak=Math.max(peak,e.groundwater.volume);if(t===74){wetVolume=e.groundwater.volume;wetVadose=e.groundwater.vadose.volume;wetSurface=e.wetland.inundatedAreaM2;}}
  const e=w.snapshot().ecology;const g=e.groundwater;
- // A formerly imposed minimum capillary volume was tied to the removed
- // empirical drain/rise rule. The dedicated finite-store and dry-root
- // fixtures now verify positive capillary flux at a known head gradient.
- // The storm branch still requires recharge, subsequent drainage, real
- // capillary movement and positive leakage without demanding its old rate.
- console.log("Storm aquifer",{wetVolume,peak,final:g.volume,recharge:g.recharge,capillary:g.capillary,discharge:g.discharge,leakage:g.leakage});
- assert(wetVolume>1&&peak>g.volume&&g.discharge>.01&&g.capillary>0&&g.leakage>0);assert(Math.abs(g.budget.error)<1e-8);assert(e.waterQuality.carbon.baseflow===0||e.groundwater.baseflow>0);assert(e.landWaterCarbon>0&&Math.abs(e.waterQuality.carbon.error)<1e-8&&Math.abs(e.carbon.error)<1e-8);console.log("Baseflow carbon",e.waterQuality.carbon.baseflow);assert(Math.abs(e.waterError)<1e-8&&Math.abs(e.nError)<1e-8);const broken=w.saveState();delete broken.hydrology.column;assert.throws(()=>createIslandWorld({seed:broken.seed,checkpoint:broken}),/water cycle ledgers/);
+ // In this initially empty vadose profile a short storm need not recharge
+ // the water table. Water keeps entering unsaturated pores after the visible
+ // surface dries. The independently sustained-wetting fixture above requires
+ // table recharge, root return, seepage and baseflow at known wet conditions.
+ console.log("Storm aquifer",{wetVolume,peak,final:g.volume,wetVadose,finalVadose:g.vadose.volume,wetSurface,drySurface:e.wetland.inundatedAreaM2,recharge:g.recharge,capillary:g.capillary,discharge:g.discharge,leakage:g.leakage});
+ assert(wetVadose>wetVolume&&wetSurface>0&&g.vadose.volume>wetVadose&&e.wetland.inundatedAreaM2<wetSurface&&g.vadose.rootIn>0&&g.discharge>0&&g.capillary>0&&g.leakage>0);assert(Math.abs(g.vadose.budget.error)<1e-8);assert(Math.abs(g.budget.error)<1e-8);assert(e.waterQuality.carbon.baseflow===0||e.groundwater.baseflow>0);assert(e.landWaterCarbon>0&&Math.abs(e.waterQuality.carbon.error)<1e-8&&Math.abs(e.carbon.error)<1e-8);console.log("Baseflow carbon",e.waterQuality.carbon.baseflow);assert(Math.abs(e.waterError)<1e-8&&Math.abs(e.nError)<1e-8);const broken=w.saveState();delete broken.hydrology.column;assert.throws(()=>createIslandWorld({seed:broken.seed,checkpoint:broken}),/water cycle ledgers/);
 });

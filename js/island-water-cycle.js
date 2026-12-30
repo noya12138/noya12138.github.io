@@ -1,7 +1,7 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-21";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-21";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-21";
-import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=layout-21";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-22";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-22";
+import {WATER_CP,soilLiquid,groundLiquid,vadoseLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-22";
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=layout-22";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -50,26 +50,52 @@ export function rootAquiferExchange({rootWater,rootIce=0,rootCapacity,groundWate
  if(q!==0&&gap(q)*head<0){let lo=0,hi=q;for(let k=0;k<28;k++){const mid=(lo+hi)/2;if(gap(mid)*head>0)lo=mid;else hi=mid;}q=lo;}
  return q;
 }
+// Two finite Darcy-Buckingham interfaces in the existing below-root profile.
+// Vadose water is the drainable (above residual) fraction of unsaturated
+// pore space. Its capacity contracts as the water table rises; no new soil
+// volume or free water is introduced. Shared local thermal node remains an
+// explicit reduced-order approximation. Interface K uses midpoint effective
+// saturation; dry-end suction is regularized to a finite 50 m pressure head.
+const headState=se=>{const s=rootHydraulicState(SOIL_PROFILE.residualWater+(SOIL_PROFILE.rootPorosity-SOIL_PROFILE.residualWater)*C(se));return {...s,pressureHeadM:Math.max(-50,s.pressureHeadM)};};
+function boundedDarcy(gap,k,d,area,seconds,lo,hi){
+ const h=gap(0);if(!Number.isFinite(h)||!Number.isFinite(k)||d<=0||k<=0||area<=0||seconds<=0||h===0)return 0;
+ let q=Math.max(lo,Math.min(hi,k*area*seconds*h/d));
+ if(q!==0&&gap(q)*h<0){let a=0,b=q;for(let i=0;i<24;i++){const m=(a+b)/2;if(gap(m)*h>0)a=m;else b=m;}q=a;}
+ return q;
+}
+export function vadoseFluxes({rootWater,rootIce=0,rootCapacity,vadoseWater,vadoseIce=0,groundWater,groundIce=0,groundCapacity,areaM2,seconds,compaction=0}){
+ const {rootPorosity,residualWater,rootDepthM,aquiferDepthM}=SOIL_PROFILE,room=Math.max(0,groundCapacity-groundWater),vLiquid=Math.max(0,vadoseWater-vadoseIce),rLiquid=Math.max(0,rootWater-rootIce),gLiquid=Math.max(0,groundWater-groundIce);
+ if(!(rootCapacity>0&&groundCapacity>0&&room>1e-10))return {root:0,table:0};
+ const unsat=aquiferDepthM*room/groundCapacity,rootSE=q=>C((rootPorosity*(rLiquid-q)/rootCapacity-residualWater)/(rootPorosity-residualWater)),vadoseSE=q=>C((vLiquid+q)/room),r0=rootSE(0),v0=vadoseSE(0),freeze=(rootWater>0?rLiquid/rootWater:1)**3*(vadoseWater>0?vLiquid/vadoseWater:1)**3,dist=rootDepthM/2+unsat/2;
+ const root=boundedDarcy(q=>dist+headState(rootSE(q)).pressureHeadM-headState(vadoseSE(q)).pressureHeadM,headState((r0+v0)/2).conductivityMS*(1-.65*C(compaction))*freeze,dist,areaM2,seconds,-Math.min(vLiquid,Math.max(0,rootCapacity-rootWater)),Math.min(Math.max(0,rLiquid-rootCapacity*residualWater/rootPorosity),Math.max(0,room-vadoseWater)));
+ // Shared capacity means the next vadose-to-table transfer cannot overfill
+ // either store. Recompute cap and pressure head as the table moves.
+ const wet=vLiquid+root,total=vadoseWater+root,tableSE=q=>C((wet-q)/Math.max(room-q,1e-12)),tableDistance=q=>Math.max(.001,aquiferDepthM*(room-q)/groundCapacity/2),d=tableDistance(0),se=tableSE(0),iceFactor=(total>0?wet/total:1)**3*(groundWater>0?gLiquid/groundWater:1)**3;
+ const table=boundedDarcy(q=>tableDistance(q)+headState(tableSE(q)).pressureHeadM,headState((se+1)/2).conductivityMS*iceFactor,d,areaM2,seconds,-gLiquid,Math.min(wet,room));
+ return {root,table};
+}
 export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=null,pondFloor=null}){
   const depth=SOIL_PROFILE.aquiferDepthM/WORLD.lengthMeters,bottom=depth+SOIL_PROFILE.rootDepthM/WORLD.lengthMeters,capacity=aquiferWaterVolume(area),land=cells.filter(c=>!c.pondCell),edges=pairs(land);
   const contacts=land.map(c=>c.neighbors.filter(n=>n.pondCell).length),contactTotal=contacts.reduce((a,b)=>a+b,0),pondCells=cells.filter(c=>c.pondCell),bottomLevel=pondFloor??Math.min(...pondCells.map(c=>c.height));
   const wetArea=pondBedArea??(()=>area*pondCells.length);
   const fields=["recharge","capillary","baseflow","leakage","discharge","leachedN","overflow","migrationIn"];
-  let totals=Object.fromEntries(fields.map(k=>[k,0])),budget={initial:0,baseIn:0,baseOut:0},deferredBudget=false;
+  let totals=Object.fromEntries(fields.map(k=>[k,0])),budget={initial:0,baseIn:0,baseOut:0},deferredBudget=false;const vadoseKeys=["rootIn","rootReturn","tableIn","tableOut"];let vadoseBudget={initial:0,surfaceSeepage:0,...Object.fromEntries(vadoseKeys.map(k=>[k,0]))};
   const grossIn=()=>totals.recharge+totals.leakage+totals.migrationIn,grossOut=()=>totals.capillary+totals.baseflow+totals.discharge+totals.overflow;
   const rebaseBudget=()=>{budget={initial:sum(cells,"groundV"),baseIn:grossIn(),baseOut:grossOut()};deferredBudget=false;};
   function budgetStats(){const stock=sum(cells,"groundV"),input=grossIn()-budget.baseIn,output=grossOut()-budget.baseOut;return {initial:budget.initial,stock,input,output,error:stock-budget.initial-input+output};}
   const head=c=>c.height-bottom+c.groundV/(area*SOIL_PROFILE.specificYield);
   const updateHeads=()=>{for(const c of cells)c.waterTable=head(c);};
   const thickness=c=>Math.min(depth,groundLiquid(c)/(area*SOIL_PROFILE.specificYield))*WORLD.lengthMeters;
-  function reset(){for(const c of cells){c.groundV=0;c.groundIceV=0;c.groundN=0;c.waterTable=c.height-bottom;}rebaseBudget();}
+  function reset(){for(const c of cells){c.groundV=0;c.groundIceV=0;c.groundN=0;c.vadoseV=0;c.vadoseIceV=0;c.vadoseN=0;c.waterTable=c.height-bottom;}vadoseBudget={initial:0,surfaceSeepage:0,...Object.fromEntries(vadoseKeys.map(k=>[k,0]))};rebaseBudget();}
   reset();
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
-      const V=WORLD.volumeM3,signed=rootAquiferExchange({rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0})/V,drain=Math.min(soilLiquid(c),Math.max(0,capacity-c.groundV),Math.max(0,signed));
-      if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(soilLiquid(c),1e-12)*.18,drain*.008),load=landWater(c,"soil",drain,soilLiquid(c));addLandWater(c,"ground",load);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
-      const rise=Math.min(groundLiquid(c),Math.max(0,soilCap-c.soilV),Math.max(0,-signed));
-      if(rise>0){const n=c.groundN*rise/groundLiquid(c),load=landWater(c,"ground",rise,groundLiquid(c));addLandWater(c,"soil",load);c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
+      const V=WORLD.volumeM3,room=Math.max(0,capacity-c.groundV),args={rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,vadoseWater:c.vadoseV*V,vadoseIce:c.vadoseIceV*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0};
+      function move(from,to,q){if(q<=0)return 0;const mobile=from==="soil"?soilLiquid(c):from==="vadose"?vadoseLiquid(c):groundLiquid(c),nk=from==="soil"?"nMass":from+"N",target=to==="soil"?"nMass":to+"N";q=Math.min(q,mobile);if(q<=0)return 0;const n=from==="soil"?Math.min(c[nk],c[nk]*q/Math.max(mobile,1e-12)*.18,q*.008):c[nk]*q/Math.max(mobile,1e-12),load=landWater(c,from,q,mobile);addLandWater(c,to,load);c[from+"V"]-=q;c[to+"V"]+=q;c[nk]-=n;c[target]+=n;if(from==="soil")totals.leachedN+=n;return q;}
+      if(room<=1e-12&&c.vadoseV===0){const q=rootAquiferExchange(args)/V;if(q>0)totals.recharge+=move("soil","ground",Math.min(q,room));else totals.capillary+=move("ground","soil",Math.min(-q,Math.max(0,soilCap-c.soilV)));continue;}
+      const flux=vadoseFluxes(args),root=flux.root/V,table=flux.table/V;
+      if(root>0)vadoseBudget.rootIn+=move("soil","vadose",Math.min(root,Math.max(0,room-c.vadoseV)));else vadoseBudget.rootReturn+=move("vadose","soil",Math.min(-root,Math.max(0,soilCap-c.soilV)));
+      if(table>0){const q=move("vadose","ground",Math.min(table,Math.max(0,capacity-c.groundV)));totals.recharge+=q;vadoseBudget.tableOut+=q;}else{const q=move("ground","vadose",-table);totals.capillary+=q;vadoseBudget.tableIn+=q;}
     }
     const flows=[],out=new Float64Array(land.length);
     for(const [i,j] of edges){const a=land[i],b=land[j],d=head(a)-head(b);if(Math.abs(d)<1e-8)continue;const from=d>0?i:j,to=d>0?j:i,q=darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(land[from]),gradient:Math.abs(d)/WORLD.fieldSpacing,dt});if(q>0){out[from]+=q;flows.push([from,to,q]);}}
@@ -77,21 +103,25 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=n
     for(const [i,j,q] of flows){const c=land[i],v=q*Math.min(1,available[i]/Math.max(out[i],1e-12));if(v<=0)continue;const n=n0[i]*v/Math.max(available[i],1e-12);dn[i]-=n;dn[j]+=n;const load=landWater(c,"ground",v,remaining[i]);remaining[i]-=v;changeLandWater(c,"groundV",-v);credits.push([j,v,temps[i],load]);}
     for(const [j,v,t,load] of credits){changeLandWater(land[j],"groundV",v,t);addLandWater(land[j],"ground",load);}
     for(let i=0;i<land.length;i++){const c=land[i];c.groundN=Math.max(0,c.groundN+dn[i]);
-      if(c.groundV>capacity){const q=Math.min(groundLiquid(c),c.groundV-capacity),n=q>0?c.groundN*q/groundLiquid(c):0,load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;addLandWater(c,"surface",load);changeLandWater(c,"groundV",-q);c.groundN-=n;changeLandWater(c,"surfaceV",q,t);c.nMass+=n;totals.overflow+=q;}
+      if(c.groundV+c.vadoseV>capacity){
+        // Saturation excess first wets available root pore space; only the
+        // remaining liquid emerges as surface seepage and enters terrain routing.
+        let excess=Math.min(groundLiquid(c),c.groundV+c.vadoseV-capacity);for(const to of ["soil","surface"]){const q=Math.min(excess,to==="soil"?Math.max(0,soilCap-c.soilV):excess);if(q<=0)continue;const liquid=groundLiquid(c),n=c.groundN*q/liquid,load=landWater(c,"ground",q,liquid),t=c.soilTemp;addLandWater(c,to,load);if(to==="soil"){c.groundV-=q;c.soilV+=q;}else{changeLandWater(c,"groundV",-q);changeLandWater(c,"surfaceV",q,t);vadoseBudget.surfaceSeepage+=q;}c.groundN-=n;c.nMass+=n;totals.overflow+=q;excess-=q;}
+      }
       if(contacts[i]>0){
         const L=WORLD.lengthMeters,areaM2=Math.max(0,head(c)>pondLevel?wetArea(Math.max(pondLevel,bottomLevel+1e-7)):wetArea(pondLevel))*L*L*contacts[i]/contactTotal;
         const signed=pondBedExchange({stageM:pondLevel*L,bedM:bottomLevel*L,groundHeadM:head(c)*L,areaM2,seconds:dt*CALENDAR_RATE})/WORLD.volumeM3;
         if(signed>0&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),signed),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;changeLandWater(c,"groundV",-q);c.groundN-=n;pondIn(q,n,t,load);totals.baseflow+=q;}
-        else if(signed<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,-signed);const {q,n,load,temp}=pondOut(req);if(load)addLandWater(c,"ground",load);changeLandWater(c,"groundV",q,temp??c.soilTemp);c.groundN+=n;totals.leakage+=q;}
+        else if(signed<0&&c.groundV+c.vadoseV<capacity){const req=Math.min(Math.max(0,capacity-c.groundV-c.vadoseV),-signed);const {q,n,load,temp}=pondOut(req);if(load)addLandWater(c,"ground",load);changeLandWater(c,"groundV",q,temp??c.soilTemp);c.groundN+=n;totals.leakage+=q;}
       }
       if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(c),gradient:thickness(c)/(WORLD.fieldSpacing*WORLD.lengthMeters),dt})),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c));changeLandWater(c,"groundV",-q);c.groundN-=n;exportOut(q,n,load);totals.discharge+=q;}
       c.waterTable=head(c);
     }
   }
-  function stats(){return {volume:sum(cells,"groundV"),nitrogen:sum(cells,"groundN"),capacity:capacity*land.length,meanDepth:land.reduce((s,c)=>s+c.height-c.waterTable,0)/Math.max(1,land.length),...totals,budget:budgetStats()};}
-  function restore(s){if(!s){totals=Object.fromEntries(fields.map(k=>[k,0]));rebaseBudget();return;}if(fields.some(k=>!Number.isFinite(s[k]??(["overflow","migrationIn"].includes(k)?0:NaN))||(s[k]??0)<0))throw Error("Invalid groundwater ledger");totals=Object.fromEntries(fields.map(k=>[k,s[k]??0]));if(!s.budget)deferredBudget=true;else{deferredBudget=false;if(!["initial","baseIn","baseOut"].every(k=>Number.isFinite(s.budget[k])&&s.budget[k]>=0)||s.budget.baseIn>grossIn()+1e-9||s.budget.baseOut>grossOut()+1e-9)throw Error("Invalid groundwater budget");budget={...s.budget};}}
-  function validate(){for(const c of cells)if(!Number.isFinite(c.groundV)||c.groundV<0||c.groundV>capacity+1e-9||!Number.isFinite(c.groundN)||c.groundN<0||!Number.isFinite(c.waterTable))throw Error("Invalid groundwater field");}
-  return {step,stats,save:()=>({...totals,budget:{...budget}}),restore,reset,validate,updateHeads,finalizeRestore:()=>{if(deferredBudget)rebaseBudget();},recordMigration:q=>{totals.migrationIn+=q;}};
+  function stats(){const vadose=sum(cells,"vadoseV"),input=vadoseBudget.rootIn+vadoseBudget.tableIn,output=vadoseBudget.rootReturn+vadoseBudget.tableOut;return {vadose:{volume:vadose,ice:sum(cells,"vadoseIceV"),nitrogen:sum(cells,"vadoseN"),capacity:Math.max(0,capacity*land.length-sum(cells,"groundV")),...vadoseBudget,budget:{initial:vadoseBudget.initial,stock:vadose,input,output,error:vadose-vadoseBudget.initial-input+output}},volume:sum(cells,"groundV"),nitrogen:sum(cells,"groundN"),capacity:capacity*land.length,meanDepth:land.reduce((s,c)=>s+c.height-c.waterTable,0)/Math.max(1,land.length),...totals,budget:budgetStats()};}
+  function restore(s){const vb=s?.vadoseBudget;if(vb&&(!Number.isFinite(vb.surfaceSeepage??0)||(vb.surfaceSeepage??0)<0||!["initial",...vadoseKeys].every(k=>Number.isFinite(vb[k])&&vb[k]>=0)))throw Error("Invalid vadose water ledger");vadoseBudget=vb?{...vb,surfaceSeepage:vb.surfaceSeepage??0}:{initial:0,surfaceSeepage:0,...Object.fromEntries(vadoseKeys.map(k=>[k,0]))};if(!s){totals=Object.fromEntries(fields.map(k=>[k,0]));rebaseBudget();return;}if(fields.some(k=>!Number.isFinite(s[k]??(["overflow","migrationIn"].includes(k)?0:NaN))||(s[k]??0)<0))throw Error("Invalid groundwater ledger");totals=Object.fromEntries(fields.map(k=>[k,s[k]??0]));if(!s.budget)deferredBudget=true;else{deferredBudget=false;if(!["initial","baseIn","baseOut"].every(k=>Number.isFinite(s.budget[k])&&s.budget[k]>=0)||s.budget.baseIn>grossIn()+1e-9||s.budget.baseOut>grossOut()+1e-9)throw Error("Invalid groundwater budget");budget={...s.budget};}}
+  function validate(){for(const c of cells)if(!Number.isFinite(c.groundV)||c.groundV<0||c.groundV+c.vadoseV>capacity+1e-9||![c.vadoseV,c.vadoseIceV,c.vadoseN].every(x=>Number.isFinite(x)&&x>=0)||c.vadoseIceV>c.vadoseV+1e-12||!Number.isFinite(c.groundN)||c.groundN<0||!Number.isFinite(c.waterTable))throw Error("Invalid groundwater field");}
+  return {step,stats,save:()=>({...totals,budget:{...budget},vadoseBudget:{...vadoseBudget}}),restore,reset,validate,updateHeads,finalizeRestore:()=>{if(deferredBudget)rebaseBudget();},recordMigration:q=>{totals.migrationIn+=q;}};
 }
 export function createVaporField(cells,airCap,initial){
   const edges=pairs(cells),base=airCap/cells.length;

@@ -41,7 +41,8 @@ test('independent aquifer mass budget follows real recharge, capillary flow and 
   const s=w.snapshot(),g=s.ecology.groundwater;
   assert(s.core.audit.ok);near(g.budget.stock,g.volume);near(g.budget.error,0,1e-8);assert(g.budget.input>=0&&g.budget.output>=0);
  }
- let s=w.snapshot();assert(s.ecology.groundwater.recharge>0&&s.ecology.groundwater.leakage>0);
+ let s=w.snapshot();// In two variable-weather days a new, initially empty vadose store may retain recharge.
+ assert(s.ecology.groundwater.vadose.rootIn>0&&s.ecology.groundwater.leakage>0&&s.ecology.groundwater.vadose.volume>0);
  const cp=w.saveState(),legacy=structuredClone(cp);delete legacy.hydrology.groundwater.budget;delete legacy.hydrology.groundwater.overflow;delete legacy.hydrology.groundwater.migrationIn;delete legacy.core.audit.peaks.groundwaterWater;
  const r=createIslandWorld({seed:cp.seed,checkpoint:legacy});const b=r.snapshot().ecology.groundwater.budget;near(b.initial,b.stock);near(b.error,0);
  const saved=r.saveState(),r2=createIslandWorld({seed:saved.seed,checkpoint:saved});assert.deepEqual(r2.saveState(),saved);
