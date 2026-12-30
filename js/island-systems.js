@@ -1,6 +1,6 @@
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=hydro-13";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=hydro-13";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=hydro-13";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=latent-14";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=latent-14";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=latent-14";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.
@@ -54,8 +54,8 @@ export function reliefSampler(cells,baseHeight){
 export function reliefMesh(base,height){const vertices=new Float32Array(base.vertices);for(let i=0;i<vertices.length;i+=3)vertices[i+1]=height([vertices[i],vertices[i+2]]);return {vertices,indices:base.indices};}
 export function initRoof(){return {wet:0,snow:0,light:0,roofWater:0,roofSnow:0,roofFlow:0,wallTemp:14,interiorTemp:18,weathering:0,freezeCycles:0,frozen:false};}
 export function thermalBuilding(b,dt,{air,sun,rain,snow,night,cloud}){
-  const previous=b.wallTemp,solar=5*sun,evap=2.5*b.wet;
-  b.wallTemp=C(mix(b.wallTemp,air+solar-evap+.18*(b.interiorTemp-air),dt*.12),-35,65);
+  const previous=b.wallTemp,solar=5*sun; // latent evaporation is explicitly debited by hydrology
+  b.wallTemp=C(mix(b.wallTemp,air+solar+.18*(b.interiorTemp-air),dt*.12),-35,65);
   const conduct=dt*.055*(1+.55*b.wet);if(!b.room)b.interiorTemp=C(mix(b.interiorTemp,b.wallTemp,conduct)+dt*.055*(b.light+.15),-35,65);else b.interiorTemp=b.room.temp;
   const frozen=b.wallTemp<0&&b.wet>.10;if(b.frozen&&!frozen)b.freezeCycles++;
   b.frozen=frozen;b.weathering=C(b.weathering+dt*(.00007+.00036*b.wet+.00012*Math.abs(b.wallTemp-previous)+.00015*rain)+(b.freezeCycles>0&&previous<0&&b.wallTemp>=0?.002:0));

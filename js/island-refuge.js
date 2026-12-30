@@ -1,5 +1,5 @@
-import {CALENDAR_RATE} from "./island-core.js?v=hydro-13";
-import {FUSION,VAPORIZATION} from "./island-transport.js?v=hydro-13";
+import {CALENDAR_RATE} from "./island-core.js?v=latent-14";
+import {FUSION,VAPORIZATION} from "./island-transport.js?v=latent-14";
 
 // One insulated dwelling beside the settlement: a bounded drinking bowl,
 // dry grain tray and thermostatic electric heat. Units are reference-equivalent.

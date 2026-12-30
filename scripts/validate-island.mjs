@@ -27,6 +27,7 @@ function validate(v){
  const e=v.ecology,a=v.core.audit;
  for(const k of ACCOUNT_NAMES){const val=a.accounts[k];assert(Number.isFinite(val.residual),k+' residual is nonfinite');assert(Number.isFinite(a.peaks[k]),k+' peak is nonfinite');}
  assert(e.refuge.water>=0&&e.refuge.foodC>=0&&e.refuge.foodN>=0&&Math.abs(e.refuge.waterError)<1e-8&&Math.abs(e.refuge.foodCError)<1e-8&&Math.abs(e.refuge.foodNError)<1e-8&&Math.abs(e.refuge.roofError)<1e-8,'Refuge stock ledger failed');
+ assert(Number.isFinite(e.moistEnergy.itemVaporUptake)&&e.moistEnergy.itemVaporUptake>=0,'Invalid item vapor uptake ledger');
  assert(a.ok,'Conservation audit failed: '+a.currentFailed.join(',')+' historical violations='+a.violations+' last='+a.lastFailed.join(','));
  assert.equal(a.samples,Math.floor(v.stepCount/CADENCE.masterHz));
  assert.equal(v.physics.steps,2*v.stepCount);
@@ -57,7 +58,7 @@ function record(v,label,day,elapsed){
  const ratios=Object.fromEntries(ACCOUNT_NAMES.map(k=>[k,a.peaks[k]/a.accounts[k].tolerance]));
  return {kind:'day',label,day,tick:v.stepCount,date:v.calendar.date,season:v.calendar.season,weather:v.weatherName,
   elapsedSeconds:Math.round(elapsed*100)/100,accountPeaks:a.peaks,maxAuditFraction:Math.max(...Object.values(ratios)),auditSamples:a.samples,
-  water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
+  moistEnergy:e.moistEnergy,water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
   soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,surfaceTemp:e.landHeat.surfaceTemp,soilMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),soilMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),surfaceMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),surfaceMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),airTemp:v.airTemperature,soilMoisture:mean('moisture'),soilIce:e.soilIce,groundIce:e.groundIce,advectiveHeat:e.landHeat.exchange.advection,pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
   plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,refuge:e.refuge,

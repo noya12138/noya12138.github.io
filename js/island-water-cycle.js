@@ -1,6 +1,6 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=hydro-13";
-import {WORLD,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=hydro-13";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=hydro-13";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=latent-14";
+import {WORLD,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=latent-14";
+import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=latent-14";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=ecology-8";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
@@ -46,7 +46,7 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance}){
 }
 export function createVaporField(cells,airCap,initial){
   const edges=pairs(cells),base=airCap/cells.length;
-  let dew=0,transported=0;
+  let dew=0,frost=0,transported=0;
   function reset(v){for(const c of cells){c.airWater=v/cells.length;c.airCapacity=base;c.airHumidity=C(c.airWater/base);}}
   reset(initial);
   function add(q,c){if(!q)return;if(c){c.airWater+=q;}else{const each=q/cells.length;for(const x of cells)x.airWater+=each;}}
@@ -62,14 +62,14 @@ export function createVaporField(cells,airCap,initial){
       // Dew/frost is controlled by the actual exchange surface, aerodynamic
       // mass transfer and available vapor, not upper-air supersaturation.
       const target=skin(c),deposit=surfaceDeposition({airTemp:c.airTemp,surfaceTemp:target.temperature,humidity:C(c.airWater/c.airCapacity),wind:Math.hypot(c.windX||0,c.windZ||0)*VELOCITY_TO_MS,capacity:target.capacity},WORLD.fieldArea,dt);
-      const q=Math.min(c.airWater,deposit.volume);if(q>0){c.airWater-=q;dew+=q;condense(c,q,deposit.frozen);}
+      const q=Math.min(c.airWater,deposit.volume);if(q>0){c.airWater-=q;dew+=q;if(deposit.frozen)frost+=q;condense(c,q,deposit.frozen);}
       c.airHumidity=C(c.airWater/c.airCapacity);
     }
   }
-  function stats(v){return {volume:sum(cells,"airWater"),error:sum(cells,"airWater")-v,dew,transported,relativeHumidity:sum(cells,"airHumidity")/cells.length};}
-  function restore(s){if(!s){dew=transported=0;return;}if(!Number.isFinite(s.dew)||!Number.isFinite(s.transported)||s.dew<0||s.transported<0)throw Error("Invalid vapor ledger");({dew,transported}=s);}
+  function stats(v){return {volume:sum(cells,"airWater"),error:sum(cells,"airWater")-v,dew,frost,transported,relativeHumidity:sum(cells,"airHumidity")/cells.length};}
+  function restore(s){if(!s){dew=frost=transported=0;return;}if(!Number.isFinite(s.dew)||!Number.isFinite(s.transported)||s.dew<0||s.transported<0||!Number.isFinite(s.frost??0)||(s.frost??0)<0||(s.frost??0)>s.dew+1e-12)throw Error("Invalid vapor ledger");({dew,transported}=s);frost=s.frost??0;}
   function validate(v){if(cells.some(c=>!Number.isFinite(c.airWater)||c.airWater<0||!Number.isFinite(c.airCapacity)||c.airCapacity<=0||!Number.isFinite(c.airHumidity)||c.airHumidity<0||c.airHumidity>1)||Math.abs(sum(cells,"airWater")-v)>1e-8)throw Error("Invalid vapor field");}
-  return {add,take,step,stats,save:()=>({dew,transported}),restore,reset,validate};
+  return {add,take,step,stats,save:()=>({dew,frost,transported}),restore,reset,validate};
 }
 const CP=WATER_CP,F=.45;
 export function createPondColumn(volume,temp=13,oxygen=8.2){

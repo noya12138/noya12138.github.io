@@ -1,5 +1,6 @@
-import {vaporCapacityRatio} from "./island-environment.js?v=hydro-13";
-import {WORLD,CALENDAR_RATE,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=hydro-13";
+import {vaporCapacityRatio} from "./island-environment.js?v=latent-14";
+import {WORLD,CALENDAR_RATE,cloudGeometry,displayCloudHeight,physicalCloudHeight} from "./island-core.js?v=latent-14";
+import {FUSION,VAPORIZATION} from "./island-transport.js?v=latent-14";
 // Reduced-order atmospheric circulation and cloud microphysics. The calendar
 // drives boundary conditions; no weather preset deposits water directly.
 // All cloud water is liquid-equivalent m³; coefficients and height are scaled.
@@ -43,9 +44,9 @@ export function createCloudCycle(cells,airCap){
    c.airWater+=extra;vaporDelta+=extra;input+=extra;ledger.imported+=extra;
    const excess=c.airWater-cap,rate=C(.22+.9*c.cloudLift);
    const capacity=base*(.32+.22*C(c.cloudLift)),q=Math.min(c.airWater,Math.max(0,capacity-c.cloudWater),Math.max(0,excess)*Math.min(1,dt*rate));
-   c.airWater-=q;c.cloudWater+=q;vaporDelta-=q;ledger.condensed+=q;c.airPhaseHeat=(c.airPhaseHeat||0)+q*2.45e9;
+   c.airWater-=q;c.cloudWater+=q;vaporDelta-=q;ledger.condensed+=q;c.airPhaseHeat=(c.airPhaseHeat||0)+q*VAPORIZATION;
    const dry=Math.max(0,cap-c.airWater),evap=Math.min(c.cloudWater,dry*dt*(.24+.56*(1-C(c.cloudLift)))+Math.max(0,c.cloudWater-capacity)*Math.min(1,dt*.8));
-   c.cloudWater-=evap;c.airWater+=evap;vaporDelta+=evap;ledger.evaporated+=evap;c.airPhaseHeat=(c.airPhaseHeat||0)-evap*2.45e9;
+   c.cloudWater-=evap;c.airWater+=evap;vaporDelta+=evap;ledger.evaporated+=evap;c.airPhaseHeat=(c.airPhaseHeat||0)-evap*VAPORIZATION;
    c.cloudHumidity=C(c.airWater/Math.max(1e-10,cap));
    const height=cloudGeometry(warm,c.airHumidity,c.cloudLift,weather.storm||0);
    c.dewPointC=height.dewPointC;c.cloudBaseM=lerp(c.cloudBaseM,height.baseM,dt*.9);c.cloudTopM=lerp(c.cloudTopM,height.topM,dt*.9);
@@ -73,9 +74,12 @@ export function createCloudCycle(cells,airCap){
    const maxRate=manual?referenceRate:Math.min(referenceRate,precipitationVolumeRate(naturalPrecipitationMmHr(weather,front))+localRain*referenceRate);
    const fall=Math.min(c.cloudWater,dt*maxRate,dt*c.cloudWater*fallRate);
    const virga=Math.min(fall,fall*.22*C((.60-c.airHumidity)/.60));
-   c.cloudWater-=fall;c.airWater+=virga;vaporDelta+=virga;ledger.evaporated+=virga;c.airPhaseHeat=(c.airPhaseHeat||0)-virga*2.45e9;
+   c.cloudWater-=fall;c.airWater+=virga;vaporDelta+=virga;ledger.evaporated+=virga;c.airPhaseHeat=(c.airPhaseHeat||0)-virga*VAPORIZATION;
    const rain=(fall-virga)*(1-snowFraction),snow=(fall-virga)*snowFraction;
    ledger.rain+=rain;ledger.snow+=snow;
+   // Cloud condensate is liquid-equivalent; snowfall freezes at release.
+   // The fusion heat enters the atmospheric sensible ledger exactly once.
+   c.airPhaseHeat=(c.airPhaseHeat||0)+snow*FUSION;
    c.cloudRain=C(rain/(dt*RAIN));c.cloudSnow=C(snow/(dt*SNOW));
    c.airCloud=C(c.cloudWater/(base*.26));
    c.airCloud=Math.max(c.airCloud,Math.min(1,(c.cloudRain+c.cloudSnow)*.85));
