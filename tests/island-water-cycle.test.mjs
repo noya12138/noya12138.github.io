@@ -14,7 +14,7 @@ test("groundwater recharge, delayed capillary rise and pond seepage conserve wat
 test("vapor advection, redistribution, condensation and local uptake conserve the same inventory",()=>{
  const c=nodes(),air=createVaporField(c,.03,.015);let v=.015,dew=0;air.add(.004,c[0]);v+=.004;air.take(.001,v,c[1]);v-=.001;
  const before=c[2].airWater;for(let i=0;i<40;i++)air.step(.1,(_c,q)=>{v-=q;dew+=q;});assert(c[2].airWater>before);
- c[2].airTemp=-15;air.add(.015,c[2]);v+=.015;for(let i=0;i<50;i++)air.step(.1,(_c,q)=>{v-=q;dew+=q;});
+ c[2].airTemp=-15;c[2].surfaceTemp=-20;air.add(.015,c[2]);v+=.015;for(let i=0;i<50;i++)air.step(.1,(_c,q)=>{v-=q;dew+=q;});
  const e=air.stats(v);assert(dew>0&&e.transported>0&&Math.abs(e.error)<1e-12);assert(c.every(c=>c.airWater>=0&&c.airHumidity>=0&&c.airHumidity<=1));air.validate(v);
 });
 test("pond layers exchange heat and oxygen without losing matter; wind changes mixing",()=>{

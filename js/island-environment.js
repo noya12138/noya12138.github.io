@@ -1,6 +1,6 @@
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters} from "./island-core.js?v=refuge-9";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters} from "./island-core.js?v=thermal-10b";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:16,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
@@ -19,6 +19,20 @@ export function saturationVaporPa(t){return 610.94*Math.exp(17.625*C(t,-60,65)/(
 export function saturationDensity(t){return saturationVaporPa(t)/(461.5*(C(t,-60,65)+273.15));}
 export function vaporCapacityRatio(t){return C(saturationDensity(t)/saturationDensity(13),.32,2.45);}
 export function vaporDeficitPa(t,rh){return saturationVaporPa(t)*(1-C(rh));}
+// Bulk aerodynamic dew/frost flux, not precipitation from a supersaturated
+// upper atmospheric reservoir. Near-surface RH is bounded by saturation;
+// excess inventory remains available to the existing cloud condensation model.
+export function surfaceDeposition({airTemp,surfaceTemp,humidity,wind,capacity=Infinity},area,dt){
+ const frozen=surfaceTemp<0,a=frozen?22.46:17.625,b=frozen?272.62:243.04;
+ const ea=saturationVaporPa(airTemp)*C(humidity),ts=C(surfaceTemp,-60,85),es=610.94*Math.exp(a*ts/(b+ts));
+ if(ea<=es||ea<=0||dt<=0)return {volume:0,frozen};
+ const densityDifference=(ea-es)/(461.5*(C(airTemp,-60,65)+273.15));
+ const airDensity=1.2,cpAir=1005,h=12+7*C(wind,0,18),velocity=h/(airDensity*cpAir);
+ const proposed=densityDifference*velocity*area*WORLD.lengthMeters**2*CALENDAR_RATE*dt/(1000*WORLD.volumeM3);
+ const g=Math.log(ea/610.94),equilibrium=b*g/(a-g),latent=2.45e9+(frozen?334e6:0);
+ const equilibriumLimit=Math.max(0,equilibrium-surfaceTemp)*capacity/latent;
+ return {volume:Math.min(proposed,equilibriumLimit),frozen};
+}
 export function radiationBudget(solar,{cloud=0,shade=0,albedo=.20,airTemp=13,surfaceTemp=13,humidity=.55,normal=[0,1,0]}={}){
  const cos=solar.cosZenith||0,toa=ENV.solarConstant*(solar.distanceFactor||1)*cos;
  const clear=cos>0?Math.exp(-.16/Math.max(.065,cos)):0,covered=C(cloud),transmission=Math.exp(-2.2*covered*covered);

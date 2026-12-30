@@ -40,6 +40,9 @@ function validate(v){
   for(const k of massFields)assert(Number.isFinite(c[k])&&c[k]>=-1e-9,'Negative or nonfinite stock '+k+'='+c[k]+' at '+c.i+','+c.j);
   for(const k of boundedFields)assert(c[k]>=-1e-9&&c[k]<=1+1e-9,'Out of range '+k+'='+c[k]);
   assert(c.soilPH>=3&&c.soilPH<=10);
+  // Broad hard physical sanity envelope, not a temperature clamp or
+  // calibration target: reject impossible natural land temperatures.
+  if(!c.pondCell)assert(c.surfaceTemp>=-70&&c.surfaceTemp<=90&&c.soilTemp>=-65&&c.soilTemp<=65,"Nonphysical land temperature at "+c.i+","+c.j+": "+c.surfaceTemp+" / "+c.soilTemp);
  }
  assert(e.pondVolume>=0&&e.pondLiquid>=0&&e.pondIce>=0&&e.waterQuality.oxygen>=0,'Invalid pond');
  assert(v.worldItems.every(o=>!o.physics||[o.physics.y,...o.physics.quaternion,...o.physics.velocity].every(Number.isFinite)));
@@ -54,7 +57,7 @@ function record(v,label,day,elapsed){
   elapsedSeconds:Math.round(elapsed*100)/100,accountPeaks:a.peaks,maxAuditFraction:Math.max(...Object.values(ratios)),auditSamples:a.samples,
   water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
-  soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,airTemp:v.airTemperature,soilMoisture:mean('moisture'),pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
+  soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,surfaceTemp:e.landHeat.surfaceTemp,soilMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),soilMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.soilTemp)),surfaceMin:Math.min(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),surfaceMax:Math.max(...v.fieldCells.filter(c=>!c.pondCell).map(c=>c.surfaceTemp)),airTemp:v.airTemperature,soilMoisture:mean('moisture'),pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
   plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,refuge:e.refuge,
   herbs:v.worldItems.filter(o=>o.stage==="planted").map(o=>({id:o.id,species:o.species,ageDays:o.plantAge/WORLD.activeSecondsPerDay,phase:o.phase,growth:o.growth,quality:o.quality})),births:e.births,germinations:e.germinations,
   hydration:e.hydration,drinks:e.drinks,duckFuel:v.duckMetabolism.reserve,duckBody:v.duckMetabolism.body,duckGut:v.duckMetabolism.gut,duckIngested:v.duckMetabolism.ingested,duckMetabolism:v.duckMetabolism,plants:e.plants,residentHealth:e.residents.meanHealth,duckHealth:v.duckHealth,duckEnergy:v.duckEnergy,duckCoreTemp:v.duckCoreTemp,duckPos:v.duckPos,duckDecision:v.brain.decision,duckAction:v.actionText,grassShoot:total('grassShoot'),grassRoot:total('grassRoot'),grassSeedC:total('grassSeedC'),grassSeedN:total('grassSeedN'),items:v.worldItems.length,groundSnow:total('snowV'),leaf:v.treeBiomass.map(x=>x.leaf)};
@@ -67,9 +70,20 @@ async function run(label,season,checkpoint){
   validate(w.snapshot());
   for(let day=lastDay+1;day<=requested;day++){
    const startTick=w.snapshot().stepCount,target=day*stepsPerDay;
-   for(let tick=startTick;tick<target;tick++)assert.equal(w.advance(1/CADENCE.masterHz),1);
+   const envelope={samples:0,surfaceMin:Infinity,surfaceMax:-Infinity,rootMin:Infinity,rootMax:-Infinity};
+   for(let tick=startTick;tick<target;tick++){
+    assert.equal(w.advance(1/CADENCE.masterHz),1);
+    if((tick+1)%CADENCE.masterHz===0){
+     const cells=w.snapshot().fieldCells;
+     for(const c of cells){if(c.pondCell)continue;
+      assert(c.surfaceTemp>=-70&&c.surfaceTemp<=90&&c.soilTemp>=-65&&c.soilTemp<=65,"Nonphysical land temperature at tick "+(tick+1)+" cell "+c.i+","+c.j+": "+c.surfaceTemp+" / "+c.soilTemp);
+      envelope.surfaceMin=Math.min(envelope.surfaceMin,c.surfaceTemp);envelope.surfaceMax=Math.max(envelope.surfaceMax,c.surfaceTemp);envelope.rootMin=Math.min(envelope.rootMin,c.soilTemp);envelope.rootMax=Math.max(envelope.rootMax,c.soilTemp);
+     }
+     envelope.samples++;
+    }
+   }
    const v=validate(w.snapshot());
-   log(record(v,label,day,(performance.now()-started)/1000));
+   log({...record(v,label,day,(performance.now()-started)/1000),thermalEnvelope:envelope});
    if(mode==='natural'&&(day%stride===0||day===requested))atomic(ck,w.saveState());
    lastDay=day;
   }

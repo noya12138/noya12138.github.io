@@ -3,7 +3,7 @@ import {WORLD,CALENDAR_RATE,CADENCE} from '../js/island-core.js';
 import {naturalPrecipitationMmHr,precipitationVolumeRate,precipitationDepthMm,createCloudCycle} from '../js/island-cloud-cycle.js';
 import {calendarWeather,islandCalendar,DAY_SECONDS} from '../js/island-calendar.js';
 import {saturationVaporPa,solarPosition} from '../js/island-environment.js';
-import {surfaceFluxPlan,hydraulicSubsteps,createLandHeat,VAPORIZATION} from '../js/island-transport.js';
+import {surfaceFluxPlan,hydraulicSubsteps,createLandHeat,VAPORIZATION,landHeatCapacity,rootConductance} from '../js/island-transport.js';
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from '../js/island-numerics.js';
 const near=(a,b,t=1e-9)=>assert(Math.abs(a-b)<=t,a+' != '+b);
 test('precipitation SI conversion round trips a calendar-hour water equivalent and natural rate cannot exceed reference envelope',()=>{
@@ -89,12 +89,12 @@ test('two-layer heat integrator converges toward analytical closed-column heat t
   const c={p:[0,0],pondCell:false,neighbors:[],moisture:.5,wind:0,temp:13,airTemp:13,surfaceTemp:23,soilTemp:13,shortwaveWm2:0,longwaveWm2:0};
   const heat=createLandHeat([c]);c.temp=13;heat.reset(true);c.surfaceTemp=23;
   // establish true initial ledger from a 23 C surface / 13 C deep boundary
-  const state=heat.saveState();state.initial=450000*23+900000*13;heat.restoreState(state);
+  const state=heat.saveState();state.initial=landHeatCapacity.surface*23+landHeatCapacity.root*13;heat.restoreState(state);
   for(let i=0;i<Math.round(10/dt);i++){c.airTemp=c.surfaceTemp;heat.step(dt);}
   near(heat.stats().error,0,1e-6);
   return c.surfaceTemp-c.soilTemp;
  };
- const truth=10*Math.exp(-24000*(.8+.6*.5)*(1/450000+1/900000)*10);
+ const truth=10*Math.exp(-rootConductance({moisture:.5})*(1/landHeatCapacity.surface+1/landHeatCapacity.root)*10);
  const errors=[.2,.1,.05].map(dt=>Math.abs(run(dt)-truth));
  assert(errors[2]<errors[1]&&errors[1]<errors[0]&&errors[0]/errors[1]>1.8);
  console.log('Heat analytical error C',errors);

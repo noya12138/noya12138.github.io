@@ -1,21 +1,41 @@
-import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT} from "./island-core.js?v=refuge-9";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=refuge-9";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE} from "./island-core.js?v=thermal-10b";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=thermal-10b";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
 // not a calibrated weather/soil model. External reservoirs are explicit.
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export const FUSION=334e6, VAPORIZATION=2.45e9; // J / m3 water equivalent
-const Cs=450000,Cd=900000, Kdeep=24000, Klateral=7000;
+// Fixed representative loam heat capacity; the two layers have specified representative
+// dimensions, not arbitrary active-clock capacities. Moisture changes conductivity.
+const cellM2=WORLD.fieldArea*WORLD.lengthMeters**2, conversion=CALENDAR_RATE/WORLD.thermalJ;
+export const SOIL_THERMAL=Object.freeze({surfaceDepthM:.15,rootDepthM:.60,volumetricHeatCapacity:2.0e6,snowConductivity:.25});
+const {surfaceDepthM:zs,rootDepthM:zd,volumetricHeatCapacity:cv}=SOIL_THERMAL;
+const Cs=cellM2*zs*cv/WORLD.thermalJ,Cd=cellM2*zd*cv/WORLD.thermalJ;
+export const landHeatCapacity=Object.freeze({surface:Cs,root:Cd});
+const conductivity=wet=>.35+1.15*clamp(wet,0,1);
+export function rootConductance(c){
+ const depth=Math.max(0,c.snowV||0)/WORLD.fieldArea*WORLD.lengthMeters/.25;
+ return cellM2*conversion/((zs+zd)/2/conductivity(c.moisture||0)+depth/SOIL_THERMAL.snowConductivity);
+}
+// A lumped surface control volume equilibrates pure water/ice at 0 C.
+// Positive return is heat released by freezing; negative return is melt heat.
+// No phase transfer is possible without the corresponding sensible energy.
+export function equilibrateSurfacePhase(c,capacity=Cs){
+ const t=c.surfaceTemp,liquid=Math.max(0,c.surfaceV||0),snow=Math.max(0,c.snowV||0),ice=Math.max(0,c.iceV||0);
+ if(t>0&&snow+ice>0){const q=Math.min(snow+ice,capacity*t/FUSION),m=Math.min(snow,q);c.snowV=snow-m;c.iceV=ice-(q-m);c.surfaceV=liquid+q;c.surfaceTemp=Math.max(0,t-q*FUSION/capacity);return -q*FUSION;}
+ if(t<0&&liquid>0){const q=Math.min(liquid,-capacity*t/FUSION);c.surfaceV=liquid-q;c.iceV=ice+q;c.surfaceTemp=Math.min(0,t+q*FUSION/capacity);return q*FUSION;}
+ return 0;
+}
 const keys=["air","solar","longwave","building","intervention","latent"];
 export function createLandHeat(cells){
   const land=cells.filter(c=>!c.pondCell),indices=new Map(land.map((c,i)=>[c,i]));
   const edges=[];for(let i=0;i<land.length;i++)for(const n of land[i].neighbors){const j=indices.get(n);if(j!==undefined&&j>i)edges.push([i,j]);}
   const total=()=>land.reduce((s,c)=>s+Cs*c.surfaceTemp+Cd*c.soilTemp,0);
-  let initial=0,exchange={},peakError=0,correction=emptyCorrection(keys);
+  let initial=0,exchange={},peakError=0,capacityRebase=0,correction=emptyCorrection(keys);
   function reset(fromSavedAir=false){
     for(const c of cells){const t=fromSavedAir?c.temp:13;c.surfaceTemp=t;c.soilTemp=t;c.latentPending=0;}
-    initial=total();exchange=Object.fromEntries(keys.map(k=>[k,0]));correction=emptyCorrection(keys);peakError=0;
+    initial=total();exchange=Object.fromEntries(keys.map(k=>[k,0]));correction=emptyCorrection(keys);peakError=0;capacityRebase=0;
   }
   reset();
   function step(dt){
@@ -23,7 +43,7 @@ export function createLandHeat(cells){
     const ds=new Float64Array(land.length),dd=new Float64Array(land.length);
     for(let i=0;i<land.length;i++){
       const c=land[i],t=c.surfaceTemp,d=c.soilTemp;
-      const q=Kdeep*(.8+.6*c.moisture)*(t-d)*dt;ds[i]-=q;dd[i]+=q;
+      const q=rootConductance(c)*(t-d)*dt;ds[i]-=q;dd[i]+=q;
       const physical=Number.isFinite(c.shortwaveWm2)&&Number.isFinite(c.longwaveWm2),speed=Math.hypot(c.windX||0,c.windZ||0)*VELOCITY_TO_MS;
       let air=physical?dt*ENV.referenceThermalFlux*sensibleFlux(c.airTemp,t,speed):(c.airTemp-t)*(57000+54000*c.wind)*dt;
       const solar=physical?dt*ENV.referenceThermalFlux*c.shortwaveWm2:dt*165000*c.sun*(1-.70*c.snow);
@@ -32,26 +52,29 @@ export function createLandHeat(cells){
       // exchanges heat with the atmosphere rather than the soil. Carry the
       // energy through the paired air/land ledger (not lost radiation).
       if(physical){const cover=clamp((c.grassShoot||0)/.008,0,1)*(1-clamp(c.snow||0,0,1));air-=Math.max(0,solar)*.55*cover;c.airSensiblePending=(c.airSensiblePending||0)-air;}
-      const building=dt*57000*(c.buildingHeat||0);
-      const intervention=dt*80000*(c.thermal||0);
+      const building=dt*ENV.referenceThermalFlux*12*(c.buildingHeat||0);
+      const intervention=dt*ENV.referenceThermalFlux*12*(c.thermal||0);
       const latent=c.latentPending||0;c.latentPending=0;
       const flux={air,solar,longwave,building,intervention,latent};
       for(const k of keys){ds[i]+=flux[k];compensatedAdd(exchange,correction,k,flux[k]);}
     }
     for(const [i,j] of edges){
       const a=land[i],b=land[j],wet=(a.moisture+b.moisture)/2,insulation=1-.5*Math.max(a.snow,b.snow);
-      const q=dt*Klateral*(.65+.7*wet)*insulation*(a.surfaceTemp-b.surfaceTemp);
+      const k=conductivity(wet)*conversion;const q=dt*k*zs*insulation*(a.surfaceTemp-b.surfaceTemp);
       ds[i]-=q;ds[j]+=q;
-      const qd=dt*Klateral*.6*(a.soilTemp-b.soilTemp);
+      const qd=dt*k*zd*(a.soilTemp-b.soilTemp);
       dd[i]-=qd;dd[j]+=qd;
     }
-    for(let i=0;i<land.length;i++){land[i].surfaceTemp+=ds[i]/Cs;land[i].soilTemp+=dd[i]/Cd;}
+    for(let i=0;i<land.length;i++){land[i].surfaceTemp+=ds[i]/Cs;land[i].soilTemp+=dd[i]/Cd;const phase=equilibrateSurfacePhase(land[i]);if(phase)compensatedAdd(exchange,correction,"latent",phase);}
     for(const c of cells)if(c.pondCell){c.surfaceTemp=c.temp;c.soilTemp=c.temp;c.latentPending=0;}
     peakError=Math.max(peakError,Math.abs(total()-initial-stableSum(keys.map(k=>exchange[k]))));
   }
-  function stats(){const energy=total(),net=stableSum(keys.map(k=>exchange[k])),n=Math.max(1,land.length);return {energy,initial,net,exchange:{...exchange},error:energy-initial-net,peakError,surfaceTemp:land.reduce((s,c)=>s+c.surfaceTemp,0)/n,soilTemp:land.reduce((s,c)=>s+c.soilTemp,0)/n};}
-  function saveState(){return {initial,exchange:{...exchange},peakError,compensation:{...correction}};}
-  function restoreState(s){if(!s||!Number.isFinite(s.initial)||!Number.isFinite(s.peakError)||s.peakError<0||keys.some(k=>!Number.isFinite(s.exchange?.[k])))throw Error("Invalid land heat ledger");for(const c of cells)if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");initial=s.initial;exchange={...s.exchange};peakError=s.peakError;correction=restoreCorrection(s.compensation,keys);}
+  function stats(){const energy=total(),net=stableSum(keys.map(k=>exchange[k])),n=Math.max(1,land.length);return {energy,initial,net,capacityRebase,exchange:{...exchange},error:energy-initial-net,peakError,surfaceTemp:land.reduce((s,c)=>s+c.surfaceTemp,0)/n,soilTemp:land.reduce((s,c)=>s+c.soilTemp,0)/n};}
+  function saveState(){return {model:2,initial,capacityRebase,exchange:{...exchange},peakError,compensation:{...correction}};}
+  function restoreState(s){if(!s||!Number.isFinite(s.initial)||!Number.isFinite(s.peakError)||s.peakError<0||keys.some(k=>!Number.isFinite(s.exchange?.[k])))throw Error("Invalid land heat ledger");for(const c of cells)if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");if(s.model!==undefined&&s.model!==2)throw Error("Unknown land thermal model");
+   const legacy=s.model===undefined;capacityRebase=legacy?total()-land.reduce((sum,c)=>sum+450000*c.surfaceTemp+900000*c.soilTemp,0):s.capacityRebase;
+   if(!Number.isFinite(capacityRebase))throw Error("Invalid land thermal rebase");
+   initial=s.initial+(legacy?capacityRebase:0);exchange={...s.exchange};peakError=s.peakError;correction=restoreCorrection(s.compensation,keys);}
   return {step,stats,saveState,restoreState,reset};
 }
 // Donor-limited simultaneous fluxes from hydraulic head. No grid traversal
