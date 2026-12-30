@@ -1,18 +1,19 @@
-import {createSoilChemistry} from "./island-chemistry.js?v=root-flow-19";
-import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=root-flow-19";
-import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=root-flow-19";
-import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=root-flow-19";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
+import {createSoilChemistry} from "./island-chemistry.js?v=layout-20";
+import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-20";
+import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-20";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-20";
 import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=ecology-8";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=root-flow-19";
-import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=root-flow-19";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=root-flow-19";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-20";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-20";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-20";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0,refugeWater=()=>0,refugeRoofAt=()=>false,refugeIntercept=()=>{}}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=rootWaterVolume(area),wilting=rootWaterVolume(area,SOIL_PROFILE.wiltingPoint),residual=rootWaterVolume(area,SOIL_PROFILE.residualWater),fieldCapacity=rootWaterVolume(area,SOIL_PROFILE.fieldCapacity),surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
-  const airCap=5.0,duckCap=.00075;
-  let vapor=2.8,pondLiquid=terrain.capacity*.76,pondIce=0,pondN=.008,duckWater=duckCap*.82,externalIn=0,externalOut=0,rainTotal=0,evapTotal=0,runoffTotal=0,infiltrationTotal=0,nExport=0,lastRain=0,lastRunoff=0,lastEvap=0,pondSilt=0,pondSuspended=0,sedimentExport=0,sedimentIn=0;
+  const areaRatio=ACTIVE_LAYOUT.expanded?cells.length/395:1,airCap=5.0*areaRatio,duckCap=.00075;
+  let vapor=2.8*areaRatio,pondLiquid=terrain.capacity*.76,pondIce=0,pondN=.008,duckWater=duckCap*.82,externalIn=0,externalOut=0,rainTotal=0,evapTotal=0,runoffTotal=0,infiltrationTotal=0,nExport=0,lastRain=0,lastRunoff=0,lastEvap=0,pondSilt=0,pondSuspended=0,sedimentExport=0,sedimentIn=0;
   const waterBoundary=createWaterBoundary();
   const pondInKeys=["precipitation","runoff","roof","baseflow","dew","otherIn"],pondOutKeys=["evaporation","seepage","overflow","drinking","otherOut"],pondKeys=[...pondInKeys,...pondOutKeys];
   const blankPondBudget=()=>({initial:pondLiquid+pondIce,areaDays:0,...Object.fromEntries(pondKeys.map(k=>[k,0]))});

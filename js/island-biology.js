@@ -1,6 +1,7 @@
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
 // Reduced-order carbon and physiology. All carbon pools in kg C, time is
 // accelerated; the rates are illustrative, not calibrated plant/duck biology.
-import {waterLimitedCarbon} from "./island-ecology-rates.js?v=root-flow-19";
+import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-20";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const organKeys=["leaf","root","stem","reserve","fruit"];
 export const HERB_CN=15,TREE_CN=25,FOOD_CN=12;
@@ -11,7 +12,7 @@ export function checkBiomass(b){return !!b&&organKeys.every(k=>Number.isFinite(b
 export function takeBiomass(b,q,keys=["reserve","leaf","root","stem"]){let amount=0;for(const k of keys){const x=Math.min(Math.max(0,q-amount),b[k]);b[k]-=x;amount+=x;}return amount;}
 export function defaultCarbon(kind,n){return kind==="stone"?0:Math.max(0,n)*(kind==="leaf"||kind==="flower"?18:FOOD_CN);}
 export function createCarbonCycle(cells,organisms,aqueous=()=>0){
- const targetAir=5,fields=["input","output","photosynthesis","plantRespiration","soilRespiration","animalRespiration"];
+ const targetAir=5*(ACTIVE_LAYOUT.expanded?cells.length/395:1),fields=["input","output","photosynthesis","plantRespiration","soilRespiration","animalRespiration"];
  let air=targetAir,methaneAir=0,initial=0,budget={};
  const soilTotal=()=>cells.reduce((s,c)=>s+c.soilCarbon+(c.humusC||0)+(c.freshLeafC||0)+(c.agedLeafC||0),0),total=()=>air+methaneAir+soilTotal()+organisms()+aqueous();
  function reset(){air=targetAir;methaneAir=0;budget=Object.fromEntries(fields.map(k=>[k,0]));for(const c of cells)c.soilCarbon=.035+.045*c.moisture;initial=total();}

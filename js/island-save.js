@@ -1,9 +1,10 @@
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
 import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=behavior-1";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
 // last verified checkpoint separately, and never overwrite a newer tab's save.
-export const SAVE_KEY="noya.island.checkpoint.v1",BACKUP_KEY=SAVE_KEY+".backup";
-const LIMIT=3500000;
+export const SAVE_KEY="noya.island.checkpoint.v1"+(ACTIVE_LAYOUT.expanded?".expanded":""),BACKUP_KEY=SAVE_KEY+".backup";
+const LIMIT=ACTIVE_LAYOUT.expanded?6500000:3500000;
 function hash(value){let h=2166136261;for(let i=0;i<value.length;i++){h=Math.imul(h^value.charCodeAt(i),16777619);}return (h>>>0).toString(16).padStart(8,"0");}
 export function encodeCheckpoint(checkpoint,now=Date.now()){
   const payload=JSON.stringify(checkpoint);
@@ -17,7 +18,7 @@ export function decodeCheckpoint(raw){
   if(![1,2].includes(e?.format)||!Number.isFinite(e.savedAt)||typeof e.payload!=="string")throw new Error("Damaged or incompatible checkpoint");
   const plain=e.format===2&&e.codec==="lz4-block"?unpackCheckpoint(e.payload,e.size):e.format===1?e.payload:null;
   if(plain===null||plain.length>LIMIT||hash(plain)!==e.checksum)throw new Error("Damaged or incompatible checkpoint");
-  const checkpoint=JSON.parse(plain);if(e.format===2&&e.version!==checkpoint.version)throw Error("Checkpoint version mismatch");
+  const checkpoint=JSON.parse(plain);if((checkpoint.core?.layout??"compact")!==ACTIVE_LAYOUT.id)throw Error("Incompatible island layout");if(e.format===2&&e.version!==checkpoint.version)throw Error("Checkpoint version mismatch");
   if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19].includes(checkpoint?.version)||!Number.isInteger(checkpoint.seed)||checkpoint.seed<0||checkpoint.seed>0xffffffff||!checkpoint.physics)throw new Error("Unsupported checkpoint");
   return {checkpoint,savedAt:e.savedAt};
 }
@@ -53,4 +54,48 @@ export function createIslandSave(storage){
     }catch{return {ok:false,message:"Autosave failed · previous save retained"};}
   }
   return {options,accept,save};
+}
+
+
+// Expanded native Rapier checkpoints can exceed the shared localStorage
+// quota with two generations. Keep them in a separate IndexedDB database;
+// primary and backup are committed in the same transaction. Classic keys
+// and their existing synchronous behavior are not touched.
+export function createExpandedIslandSave(indexedDB){
+ const options=[];let db=null,initial=null,backup=null,blocked=false,lastGood=null,revision=-1,pending=false;
+ const ready=new Promise(resolve=>{
+  if(!indexedDB){blocked=true;resolve();return;}
+  let request;try{request=indexedDB.open("noya-island-expanded-v1",1);}catch{blocked=true;resolve();return;}
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("checkpoints"))request.result.createObjectStore("checkpoints");};
+  request.onerror=request.onblocked=()=>{blocked=true;resolve();};
+  request.onsuccess=()=>{
+   db=request.result;db.onversionchange=()=>{blocked=true;db.close();};
+   try{const tx=db.transaction("checkpoints","readonly"),store=tx.objectStore("checkpoints"),a=store.get(SAVE_KEY),b=store.get(BACKUP_KEY);
+    tx.oncomplete=()=>{initial=a.result??null;backup=b.result??null;
+     for(const [raw,isBackup] of [[initial,false],[backup,true]])if(raw!==null){try{const e=JSON.parse(raw);if(e.format>2||(e.format===2&&e.version>19)||(e.format===1&&typeof e.payload==="string"&&hash(e.payload)===e.checksum&&JSON.parse(e.payload).version>19))blocked=true;}catch{}
+      try{options.push({...decodeCheckpoint(raw),raw,isBackup});}catch{}}
+     if((initial!==null||backup!==null)&&!options.length)blocked=true;resolve();
+    };tx.onerror=tx.onabort=()=>{blocked=true;resolve();};
+   }catch{blocked=true;resolve();}
+  };
+ });
+ function accept(option,world){if(option){lastGood=option.raw;revision=world.snapshot().revision;return blocked?"Expanded restore — autosave paused":option.isBackup?"Expanded backup restored":"Expanded world restored";}if(initial!==null||backup!==null)blocked=true;return blocked?"Expanded save unavailable — earlier data retained":"Expanded autosave ready";}
+ async function save(world,{force=false}={}){
+  await ready;
+  if(blocked||!db)return {ok:false,message:"Expanded autosave paused — stored data protected"};
+  if(pending)return {ok:true,skipped:true};
+  if(!world.snapshot().physics?.enabled)return {ok:false,message:"Waiting for 3D world"};
+  const rev=world.snapshot().revision;if(!force&&rev===revision)return {ok:true,skipped:true};
+  let next;try{next=encodeCheckpoint(world.saveState());}catch{return {ok:false,message:"Expanded checkpoint failed — previous save retained"};}
+  pending=true;return new Promise(resolve=>{
+   let conflict=false,prior=lastGood;
+   const finish=result=>{pending=false;resolve(result);};
+   try{const tx=db.transaction("checkpoints","readwrite"),store=tx.objectStore("checkpoints"),existing=store.get(SAVE_KEY);
+    existing.onsuccess=()=>{if((existing.result??null)!==initial){conflict=true;blocked=true;tx.abort();return;}if(prior!==null)store.put(prior,BACKUP_KEY);store.put(next,SAVE_KEY);};
+    tx.oncomplete=()=>{lastGood=initial=next;revision=rev;finish({ok:true,message:"Expanded world saved locally"});};
+    tx.onabort=tx.onerror=()=>finish({ok:false,message:conflict?"Expanded autosave paused — another tab saved":"Expanded autosave failed — previous save retained"});
+   }catch{finish({ok:false,message:"Expanded autosave failed — previous save retained"});}
+  });
+ }
+ return {ready,options,accept,save};
 }

@@ -1,5 +1,5 @@
-import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=root-flow-19";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=root-flow-19";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=layout-20";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=layout-20";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
@@ -124,7 +124,15 @@ export function createLandHeat(cells){
    if(s.model!==undefined&&s.model!==2&&s.model!==3)throw Error("Unknown land thermal model");
    for(const c of cells){if(![c.surfaceTemp,c.soilTemp,c.latentPending].every(Number.isFinite))throw Error("Invalid land heat field");
     if(s.model!==3){c.soilIceV=c.groundIceV=c.advectivePending=0;}
-    else if(![c.soilIceV,c.groundIceV,c.advectivePending].every(Number.isFinite)||c.soilIceV<0||c.soilIceV>(c.soilV||0)+1e-12||c.groundIceV<0||c.groundIceV>(c.groundV||0)+1e-12)throw Error("Invalid pore phase state");
+    else {
+      // Older SI -> reference conversion could overdraw an almost empty
+      // liquid store by one floating-point ULP and leave the paired ice
+      // equally negative at phase equilibrium. Recognize only that exact
+      // signature below 1e-20 reference volume, preserving the combined
+      // root/ground water and ice; reject non-roundoff corruption.
+      if(c.groundV<0&&c.groundV>=-1e-20&&c.groundIceV===c.groundV&&c.soilIceV>=-c.groundV&&c.soilV>=-c.groundV){c.soilV+=c.groundV;c.soilIceV+=c.groundIceV;c.groundV=c.groundIceV=0;}
+      if(![c.soilIceV,c.groundIceV,c.advectivePending].every(Number.isFinite)||c.soilIceV<0||c.soilIceV>(c.soilV||0)+1e-12||c.groundIceV<0||c.groundIceV>(c.groundV||0)+1e-12)throw Error("Invalid pore phase state");
+    }
    }
    const legacy=s.model!==3,oldSurface=s.model===2?21600:450000,oldRoot=s.model===2?86400:900000;
    const delta=legacy?total()-land.reduce((sum,c)=>sum+oldSurface*c.surfaceTemp+oldRoot*c.soilTemp,0):0;

@@ -1,4 +1,5 @@
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=root-flow-19";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-20";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;
@@ -38,11 +39,11 @@ const rgb=hex=>{const v=parseInt(hex.slice(1),16);return [v>>16&255,v>>8&255,v&2
 export function createSoilRaster(width,height,noise,trailZ,random01,{extendTrail=false}={}){
  const n=width*height,indices=new Int16Array(n*4),weights=new Float64Array(n*4),nearest=new Int16Array(n),bases=new Float64Array(n),paths=new Float64Array(n),noiseA=new Float64Array(n),noiseB=new Float64Array(n);
  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
-  const k=j*width+i,x=(i+.5)/width*17-8.5,z=(j+.5)/height*10.2-5.1,v=noise[k];
+  const k=j*width+i,x=(i+.5)/width*ACTIVE_LAYOUT.textureBounds.width+ACTIVE_LAYOUT.textureBounds.x,z=(j+.5)/height*ACTIVE_LAYOUT.textureBounds.depth+ACTIVE_LAYOUT.textureBounds.z,v=noise[k];
   bases[k]=C(.23+.23*Math.sin(x*.32)+.18*Math.cos(z*.57)+.47*v,0,1);
   const fi=fieldFractionX(x),fj=fieldFractionZ(z),ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;
   for(let u=0;u<2;u++)for(let v2=0;v2<2;v2++){const at=k*4+u*2+v2;indices[at]=fieldIndex(ix+u,iz+v2);weights[at]=(u?dx:1-dx)*(v2?dz:1-dz);}
-  nearest[k]=fieldIndex(Math.round(fi),Math.round(fj));const path=Math.abs(x)<(extendTrail?8.55:6.05)?C((.47+.12*(v-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
+  nearest[k]=fieldIndex(Math.round(fi),Math.round(fj));const path=Math.abs(x)<(extendTrail?8.55*ACTIVE_LAYOUT.sx:6.05)?C((.47+.12*(v-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
   paths[k]=path;noiseA[k]=(v-.5)*31;noiseB[k]=(random01(i*7+j*width+316)-.5)*(path>.5?23:8);
  }
  const wet=[59,88,67],snowRGB=[230,240,236],mud=[111,84,58],fertile=[105,151,76];

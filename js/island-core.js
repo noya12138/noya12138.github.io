@@ -4,14 +4,15 @@
 // Existing inventories use reference L^3 and mass units, not calibrated SI
 // stocks of real individual organisms. A uniform similarity transform is
 // provided; chronic biological/weather coefficients remain effective rates.
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-20";
 const METERS_PER_UNIT=5,FIELD_SPACING=.60;
 export const WORLD=Object.freeze({
  lengthMeters:METERS_PER_UNIT,volumeM3:METERS_PER_UNIT**3,massKg:METERS_PER_UNIT**3,thermalJ:METERS_PER_UNIT**3,
  gravityMS2:9.81,liquidDensityKgM3:1000,
  calendarSecondsPerDay:86400,activeSecondsPerDay:30,
  mechanicalSecondsPerActiveSecond:Math.sqrt(METERS_PER_UNIT),
- fieldSpacing:FIELD_SPACING,fieldArea:FIELD_SPACING**2,fieldOrigin:Object.freeze([-8.1,-5.1]),
- fieldColumns:28,fieldRows:18,
+ fieldSpacing:FIELD_SPACING,fieldArea:FIELD_SPACING**2,fieldOrigin:ACTIVE_LAYOUT.fieldOrigin,
+ fieldColumns:ACTIVE_LAYOUT.fieldColumns,fieldRows:ACTIVE_LAYOUT.fieldRows,
  verticalDatum:"local-ground",boundaryType:"open terrestrial cutaway",
  exportDepth:-2.1,exportLimit:30
 });

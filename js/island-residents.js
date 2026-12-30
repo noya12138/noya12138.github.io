@@ -1,4 +1,4 @@
-import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=root-flow-19";
+import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=layout-20";
 // Autonomous residents share the island clock and local weather. Commutes
 // are kinematic pedestrian paths; off-island work is an explicit hidden state.
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -78,7 +78,7 @@ export function residentViews(people,plans){
 // not a bridge or a physically unsupported walk through empty space.
 export function residentLayout({outline,letters,bw,gap,startX,buildingZones,trailZ,onIsland,pondFactor},count=20){
  function road(x,lane=0){let z=trailZ(x)+lane;for(let i=0;i<8&&pondFactor([x,z])<1.18;i++)z-=.035;return z;}
- function shore(dir,lane=0){let inside=0,outside=9;for(let k=0;k<40;k++){const m=(inside+outside)/2,x=m*dir;if(onIsland([x,road(x,lane)]))inside=m;else outside=m;}return (inside-.075)*dir;}
+ function shore(dir,lane=0){let inside=0,outside=Math.max(9,Math.max(...outline.map(p=>Math.abs(p[0])))+.5);for(let k=0;k<40;k++){const m=(inside+outside)/2,x=m*dir;if(onIsland([x,road(x,lane)]))inside=m;else outside=m;}return (inside-.075)*dir;}
  const exits=[-1,1].map(dir=>{const x=shore(dir);return {x,z:road(x),dir};});
  const plans=[];
  for(let i=0;i<letters.length;i++){

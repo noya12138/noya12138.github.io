@@ -41,6 +41,7 @@ function validate(v){
   for(const k of massFields)assert(Number.isFinite(c[k])&&c[k]>=-1e-9,'Negative or nonfinite stock '+k+'='+c[k]+' at '+c.i+','+c.j);
   for(const k of boundedFields)assert(c[k]>=-1e-9&&c[k]<=1+1e-9,'Out of range '+k+'='+c[k]);
   assert(c.soilPH>=3&&c.soilPH<=10);
+  assert(c.soilV>=0&&c.groundV>=0&&c.soilIceV>=0&&c.groundIceV>=0,"Negative pore stock at "+c.i+","+c.j);
   assert(c.soilV<=rootWaterVolume()+1e-10,"Root pore capacity exceeded");
   assert(c.soilIceV<=c.soilV+1e-12&&c.groundIceV<=c.groundV+1e-12,"Pore ice exceeds total water");
   // Broad hard physical sanity envelope, not a temperature clamp or

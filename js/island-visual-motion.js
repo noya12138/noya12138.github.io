@@ -16,10 +16,10 @@ export function createCloudMotion(){
   return {x,z,time,dt};
  }};
 }
-export function cloudPlacement(baseX,baseZ,x,z){
+export function cloudPlacement(baseX,baseZ,x,z,width=19,depth=12){
  const wrap=(a,w)=>((a+w/2)%w+w)%w-w/2;
- const px=wrap(baseX+x,19),pz=wrap(baseZ+z,12);
- return {x:px,z:pz,fade:ease((9.5-Math.abs(px))/2.8)*ease((6-Math.abs(pz))/2.0)};
+ const px=wrap(baseX+x,width),pz=wrap(baseZ+z,depth);
+ return {x:px,z:pz,fade:ease((width/2-Math.abs(px))/2.8)*ease((depth/2-Math.abs(pz))/2.0)};
 }
 export function foundationProjection(t,cx,cz){
  const center=transformPoint([cx,.09,cz],t),u=rotatePoint([1.31,0,0],t.q),v=rotatePoint([0,0,.615],t.q),det=u[0]*v[2]-v[0]*u[2];

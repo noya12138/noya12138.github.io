@@ -1,4 +1,4 @@
-import {toMeters} from "./island-core.js?v=root-flow-19";
+import {toMeters} from "./island-core.js?v=layout-20";
 // Presentation-only field station. Each metric has one owner, one label and
 // a separate value/unit. The UI never changes model state.
 export const number=(v,decimals=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-decimals?0:v).toFixed(decimals):"—";
@@ -33,7 +33,7 @@ export function ecologyPages(view){
   section("Surface processes",[num("net-radiation","Net radiation",e.radiation?.net,0,"W/m²"),num("runoff-speed","Maximum flow velocity",e.hydraulics?.maxVelocityMS,3,"m/s"),num("infiltration-rate","Mean infiltration capacity",e.hydraulics?.meanInfiltrationMmHr,1,"mm/h"),num("active-erosion","Eroding cells",e.hydraulics?.erodingCells)],true)
  ],
  life:[
-  section("Vegetation",[num("herbs","Herbaceous plants",e.plants),num("grass-cover","Grass cells",s.grassCover),num("moss-cover","Moss cells",s.mossCover),mass("evergreen","Evergreen foliage",t[0]?.leaf,0),mass("deciduous","Deciduous foliage",t[1]?.leaf,0),mass("litter-fresh","Fresh litter",n.fresh),mass("litter-aged","Decaying litter",n.aged)]),
+  section("Vegetation",[num("herbs","Herbaceous plants",e.plants),num("grass-cover","Grass cells",s.grassCover),num("moss-cover","Moss cells",s.mossCover),mass("evergreen","Evergreen foliage",t[0]?.leaf,0),mass("deciduous","Deciduous foliage",t.length>1?t.slice(1).reduce((sum,tree)=>sum+(tree.leaf||0),0):undefined,0),mass("litter-fresh","Fresh litter",n.fresh),mass("litter-aged","Decaying litter",n.aged)]),
   section("Biomass & growth",[mass("grass-biomass","Grass biomass",e.grassCarbon,0),mass("tree-biomass","Tree biomass",e.treeCarbon,0),mass("herb-biomass","Herb biomass",e.plantCarbon,0),mass("seed-bank","Seed bank",s.seedC),mass("moss-biomass","Moss biomass",s.mossC),num("germinations","Germinations",e.germinations),num("plant-births","New organisms / items",e.births)],true),
   section("Leaf turnover",[mass("litter-air","Airborne leaves",n.air),mass("litter-fallen","Leaves deposited",n.fallen),mass("litter-decayed","Leaves decomposed",n.decayed),num("litter-n","Litter nitrogen",n.litterN*1000,2,"g N")],true)
  ],

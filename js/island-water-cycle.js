@@ -1,6 +1,6 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=root-flow-19";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=root-flow-19";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=root-flow-19";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=layout-20";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=layout-20";
+import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=layout-20";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=ecology-8";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
@@ -66,9 +66,9 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=n
   reset();
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
-      const V=WORLD.volumeM3,signed=rootAquiferExchange({rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0})/V,drain=Math.max(0,signed);
+      const V=WORLD.volumeM3,signed=rootAquiferExchange({rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0})/V,drain=Math.min(soilLiquid(c),Math.max(0,capacity-c.groundV),Math.max(0,signed));
       if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(soilLiquid(c),1e-12)*.18,drain*.008),load=landWater(c,"soil",drain,soilLiquid(c));addLandWater(c,"ground",load);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
-      const rise=Math.max(0,-signed);
+      const rise=Math.min(groundLiquid(c),Math.max(0,soilCap-c.soilV),Math.max(0,-signed));
       if(rise>0){const n=c.groundN*rise/groundLiquid(c),load=landWater(c,"ground",rise,groundLiquid(c));addLandWater(c,"soil",load);c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
     }
     const flows=[],out=new Float64Array(land.length);
