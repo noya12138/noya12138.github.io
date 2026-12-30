@@ -1,8 +1,8 @@
 // Coupled local human needs, indoor control volumes and animal learned risk.
 // SI indoor stocks are separate from ecosystem reference inventories; only
 // condensate crosses to the water ledger via an explicit boundary transfer.
-import {WORLD,CALENDAR_RATE} from "./island-core.js?v=layout-24";
-import {saturationDensity} from "./island-environment.js?v=layout-24";
+import {WORLD,CALENDAR_RATE} from "./island-core.js?v=layout-25";
+import {saturationDensity} from "./island-environment.js?v=layout-25";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function roomGeometry(zone,height,solid=.65){const w=(zone.x2-zone.x1)*WORLD.lengthMeters,d=(zone.z2-zone.z1)*WORLD.lengthMeters,h=height*WORLD.lengthMeters;
  const volume=Math.max(20,w*d*h*solid*.58),area=(2*(w*d+w*h+d*h))*solid;return {volume,area,capacity:volume*1200+area*40000};}
@@ -57,4 +57,4 @@ export function stepDuckWellbeing(s,dt,{night,resting,moving,humanDistance,human
 }
 export function rememberWater(s,key,risk,time){const m=s.waterMemory[key],prior=m?m.risk:.35;s.waterMemory[key]={risk:C(prior*.50+C(risk)*.50),visits:(m?.visits||0)+1,last:time};s.waterExperiences++;if(Object.keys(s.waterMemory).length>24){const old=Object.entries(s.waterMemory).sort((a,b)=>a[1].last-b[1].last)[0][0];delete s.waterMemory[old];}}
 export function waterRisk(s,key,risk,time){const m=s.waterMemory[key];return m?C(.55*risk+.45*(m.risk*Math.exp(-(time-m.last)/120)+.35*(1-Math.exp(-(time-m.last)/120)))):C(risk);}
-export function selectWater(candidates,hydration){if(!candidates.length)return null;return candidates.slice().sort((a,b)=>a.distance*(.16+.14*(1-hydration))+a.risk*(1.4+2.2*hydration)-(b.distance*(.16+.14*(1-hydration))+b.risk*(1.4+2.2*hydration)))[0];}
+export function selectWater(candidates,hydration){if(!candidates.length)return null;const score=q=>q.distance*(.16+.26*(1-hydration))+q.risk*(.8+2.8*hydration)+(Number.isFinite(q.volume)?Math.max(0,1-q.volume/.0005)*(.40+.55*(1-hydration)):0);return candidates.slice().sort((a,b)=>score(a)-score(b))[0];}

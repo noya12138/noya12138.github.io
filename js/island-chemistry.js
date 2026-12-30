@@ -5,7 +5,7 @@
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const PN=.13;
-export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","vadoseP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral","pSeed","pFungal","pMyco","pWood","pWoodSeed"]);
+export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","vadoseP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral","pSeed","pFungal","pMyco","pWood","pWoodSeed","pDetritivore","pArthropod"]);
 export const CHEM_FIELDS=Object.freeze([...P_FIELDS,"soilO2","ammoniumN","mineralNLast","soilPH","redox"]);
 const KEYS=["initialP","inputP","exportP","animalP","initialO2","oxygenIn","oxygenOut","respirationO2","nitrificationO2","nitrified","denitrified","weathered","adsorbed","desorbed","mineralized","uptake","turnover","washoff"];
 const zero=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
@@ -19,7 +19,7 @@ export function createSoilChemistry(cells,pond){
  const pTotal=()=>P_FIELDS.reduce((s,k)=>s+sum(cells,k),0)+pond.phosphorus().total+ledger.animalP;
  const oTotal=()=>sum(cells,"soilO2");
  function initialize(){
-  ledger=zero();correction=emptyCorrection(KEYS);for(const c of cells){for(const k of CHEM_FIELDS)c[k]=0;c.pSeed=PN*(c.herbSeedBank||[]).reduce((a,b)=>a+b[1]+b[3],0);c.pWoodSeed=PN*(c.woodSeedBank||[]).reduce((a,b)=>a+b[1]+b[3],0);c.soilPH=6.7;c.redox=0;
+  ledger=zero();correction=emptyCorrection(KEYS);for(const c of cells){for(const k of CHEM_FIELDS)c[k]=0;c.pSeed=PN*(c.herbSeedBank||[]).reduce((a,b)=>a+b[1]+b[3],0);c.pWoodSeed=PN*(c.woodSeedBank||[]).reduce((a,b)=>a+b[1]+b[3],0);c.pDetritivore=PN*(c.detritivoreN||0);c.pArthropod=PN*(c.arthropodN||0);c.soilPH=6.7;c.redox=0;
    if(c.pondCell)continue;
    const cover=C(c.grassHabitat||0),root=C((c.grassRoot||0)/.008);
    c.soilP=.0026+.0010*cover;c.pSorbed=.009+.006*cover;c.pOrganic=.004+.005*cover;c.pMineral=.021;

@@ -1,9 +1,9 @@
 // Functional temperate herb guilds, not calibrated individual taxa. All seed
 // quantities are actual reference C/N stocks; P is paired with seed N.
-import {PLANTS} from "./island-systems.js?v=layout-24";
-import {WORLD} from "./island-core.js?v=layout-24";
-import {HERB_CN,biomassTotal} from "./island-biology.js?v=layout-24";
-import {PN} from "./island-chemistry.js?v=layout-24";
+import {PLANTS} from "./island-systems.js?v=layout-25";
+import {WORLD} from "./island-core.js?v=layout-25";
+import {HERB_CN,biomassTotal} from "./island-biology.js?v=layout-25";
+import {PN} from "./island-chemistry.js?v=layout-25";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const HERB_SPECIES=Object.freeze(Object.keys(PLANTS));
 export const SEED_PACKET_C=.00020,SEEDLING_C=.000055;
