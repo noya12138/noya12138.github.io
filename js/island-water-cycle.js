@@ -1,5 +1,5 @@
-import {vaporCapacityRatio,darcyVolume} from "./island-environment.js?v=precision-7";
-import {WORLD} from "./island-core.js?v=behavior-1";
+import {vaporCapacityRatio,darcyVolume} from "./island-environment.js?v=refuge-9";
+import {WORLD} from "./island-core.js?v=refuge-9";
 import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=ecology-8";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.

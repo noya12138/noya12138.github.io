@@ -1,8 +1,8 @@
 // Coupled local human needs, indoor control volumes and animal learned risk.
 // SI indoor stocks are separate from ecosystem reference inventories; only
 // condensate crosses to the water ledger via an explicit boundary transfer.
-import {WORLD,CALENDAR_RATE} from "./island-core.js?v=behavior-1";
-import {saturationDensity} from "./island-environment.js?v=precision-7";
+import {WORLD,CALENDAR_RATE} from "./island-core.js?v=refuge-9";
+import {saturationDensity} from "./island-environment.js?v=refuge-9";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function roomGeometry(zone,height,solid=.65){const w=(zone.x2-zone.x1)*WORLD.lengthMeters,d=(zone.z2-zone.z1)*WORLD.lengthMeters,h=height*WORLD.lengthMeters;
  const volume=Math.max(20,w*d*h*solid*.58),area=(2*(w*d+w*h+d*h))*solid;return {volume,area,capacity:volume*1200+area*40000};}

@@ -1,21 +1,21 @@
-import {WORLD} from "./island-core.js?v=optics-1";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=precision-7";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=precision-7";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=behavior-1";
-import {surfaceWaterSample} from "./island-surface-water.js?v=behavior-1";
+import {WORLD} from "./island-core.js?v=refuge-9";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=refuge-9";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=refuge-9";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=refuge-9";
+import {surfaceWaterSample} from "./island-surface-water.js?v=refuge-9";
 import {createPeople} from "./island-people-render.js?v=behavior-1";
 import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=ecology-8";
 import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=visual-motion-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=behavior-1";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=refuge-9";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=behavior-1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=behavior-1";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=refuge-9";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=ecology-8";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=refuge-9";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -105,6 +105,12 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   for(let shape=0;shape<3;shape++){const specs=[];for(let i=shape;i<R;i+=3){if(random01(i+781)<.28)continue;const [x,y,z]=layers[2+(i%2)][i],rng=seededRandom(i+1872),size=.075+rng()*.13;specs.push({p:[x*.998,y,z*.998],r:[rng()*.9,rng()*6.28,rng()*.6],s:[size*(.7+rng()*1.4),size*(.6+rng()*.7),size*(.8+rng())],c:[0x807769,0x647063,0x938d79][i%3]});}
     instanceSet(scene,rockShapes[shape],gravelMat,specs,{shadow:true});
   }
+  // The compact insulated hut, bowl and dry tray share the simulation location.
+  const shelterMesh=tag(new THREE.Group(),{kind:"refuge"});scene.add(shelterMesh);const shelterWood=material(0x97836a,{roughness:.87}),shelterRoof=material(0x586b60,{roughness:.72}),shelterBowl=material(0x8b938e,{roughness:.42,metalness:.18}),shelterWaterMat=material(0x7faeb3,{roughness:.12}),shelterGrainMat=material(0xc5a060,{roughness:.93});
+  for(const b of REFUGE_PARTS)box(shelterMesh,b.kind==="roof"?shelterRoof:shelterWood,b.x,b.y,b.z,b.w,b.h,b.d);
+  for(const x of [-.25,.25])box(shelterMesh,shelterBowl,x,.025,-.20,.25,.050,.19);
+  const refugeSnowMesh=box(shelterMesh,material(0xe4ece8,{roughness:.78}),0,.638,0,1.17,.030,.91);
+  const refugeWaterMesh=box(shelterMesh,shelterWaterMat,-.25,.059,-.20,.215,.012,.15),refugeGrainMesh=box(shelterMesh,shelterGrainMat,.25,.059,-.20,.215,.012,.15);
   // Independently lit, closed letter buildings. Occupied bitmap cells become real solids.
   const buildings=[];
   for(let index=0;index<letters.length;index++){
@@ -392,6 +398,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function draw(shadows=true){animateVisuals();const now=performance.now()*.001;if(opticalPond){pondOptics.time(reducedMotion()?0:now);pondOptics.reflect(pool,opticalPond.extent,opticalPond.level,orbitAngle,now,reducedMotion());}renderer.shadowMap.needsUpdate=shadows;renderer.render(scene,camera);canvas.dataset.renderedFrames=String(++renderedFrames);const reflection=pondOptics.stats();canvas.dataset.reflectionPasses=String(reflection.reflectionCount);canvas.dataset.reflectionValid=String(reflection.valid);canvas.dataset.optics="rayleigh-fresnel-beer-lambert";}
   function render(v,hoverId=null,aim=null){
     if((v.terrainRevision||0)!==terrainVersion){terrainVersion=v.terrainRevision||0;terrainHeight=reliefSampler(v.fieldCells,baseTerrainHeight);const pos=surface.geometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,staticHeight(vertexPoints[i],baseVertexHeights[i]));pos.needsUpdate=true;surface.geometry.computeVertexNormals();surface.geometry.computeBoundingSphere();for(let i=0;i<groundDetails.length;i++){const e=groundDetails[i],x=e.p[0],z=e.p[2];tmp.position.set(x,e.p[1]+staticHeight([x,z],e.base)-e.base,z);tmp.rotation.set(...e.r);tmp.scale.set(...e.s);tmp.updateMatrix();groundGravel.setMatrixAt(i,tmp.matrix);}groundGravel.instanceMatrix.needsUpdate=true;lastGrass=-100;}
+    shelterMesh.position.set(REFUGE.p[0],terrainHeight(REFUGE.p),REFUGE.p[1]);const rs=v.ecology.refuge;refugeSnowMesh.visible=(rs?.roofSnow??0)>1e-6;refugeSnowMesh.scale.y=.01+.035*clamp((rs?.roofSnow??0)/REFUGE.roofSnowMax,0,1);refugeWaterMesh.visible=!!rs&&rs.water>1e-7;refugeWaterMesh.scale.y=.012+.023*(rs?.water??0)/REFUGE.waterCapacity;shelterWaterMat.color.set(rs?.ice>rs?.liquid?0xd2e5e3:0x7faeb3);refugeGrainMesh.visible=!!rs&&rs.foodC>1e-7;refugeGrainMesh.scale.y=.012+.022*(rs?.foodC??0)/REFUGE.foodCapacity;canvas.dataset.refuge=rs?[rs.temperature,rs.water,rs.foodC].join(","):"";
     if(v.fieldCells!==lastFieldCells){fieldGrid=buildFieldGrid(v.fieldCells);lastFieldCells=v.fieldCells;}
     const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};const moonState=moonGeometry(v.calendar,v.solarPhase,v.solar),light=lightingOptics({solar:v.solar,daylight:day,night,twilight:v.twilight,cloud:at.cloud??w.cloud,humidity:at.humidity??v.ecology.humidity,fog:w.fog,moon:moonState});light.altitude=v.solar?.altitudeDeg??45;atmosphereView={at,w,night,light};opticalCloud.value=at.cloud??w.cloud;
     const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",v.twilight*.32),"#142031",night*.97);if(scene.background?.isColor)scene.background.set(bg);else scene.background=new THREE.Color(bg);scene.fog.color.copy(scene.background);scene.fog.density=light.fogDensity;

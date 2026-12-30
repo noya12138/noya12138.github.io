@@ -9,7 +9,8 @@ import {precipitationDepthMm} from '../js/island-cloud-cycle.js';
 const args=process.argv.slice(2);
 function option(name,def){const i=args.indexOf('--'+name);return i<0?def:args[i+1];}
 const requested=Number(option('days','7')),seed=Number(option('seed','29571'));
-const mode=option('mode','natural');
+const mode=option('mode','natural'),onlySeason=option('season',null);
+if(onlySeason!==null&&(mode!=='windows'||!['spring','summer','autumn','winter'].includes(onlySeason)))throw Error('A single season is valid only in windows mode');
 const out=path.resolve(option('output','island-validation.ndjson'));
 const ck=out+'.checkpoint.json';
 const stride=Number(option('checkpoint-days','7'));
@@ -25,6 +26,7 @@ function atomic(filename,obj){const temp=filename+'.tmp';fs.writeFileSync(temp,J
 function validate(v){
  const e=v.ecology,a=v.core.audit;
  for(const k of ACCOUNT_NAMES){const val=a.accounts[k];assert(Number.isFinite(val.residual),k+' residual is nonfinite');assert(Number.isFinite(a.peaks[k]),k+' peak is nonfinite');}
+ assert(e.refuge.water>=0&&e.refuge.foodC>=0&&e.refuge.foodN>=0&&Math.abs(e.refuge.waterError)<1e-8&&Math.abs(e.refuge.foodCError)<1e-8&&Math.abs(e.refuge.foodNError)<1e-8&&Math.abs(e.refuge.roofError)<1e-8,'Refuge stock ledger failed');
  assert(a.ok,'Conservation audit failed: '+a.currentFailed.join(',')+' historical violations='+a.violations+' last='+a.lastFailed.join(','));
  assert.equal(a.samples,Math.floor(v.stepCount/CADENCE.masterHz));
  assert.equal(v.physics.steps,2*v.stepCount);
@@ -53,7 +55,7 @@ function record(v,label,day,elapsed){
   water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
   soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,airTemp:v.airTemperature,soilMoisture:mean('moisture'),pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
-  plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,
+  plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,refuge:e.refuge,
   herbs:v.worldItems.filter(o=>o.stage==="planted").map(o=>({id:o.id,species:o.species,ageDays:o.plantAge/WORLD.activeSecondsPerDay,phase:o.phase,growth:o.growth,quality:o.quality})),births:e.births,germinations:e.germinations,
   hydration:e.hydration,drinks:e.drinks,duckFuel:v.duckMetabolism.reserve,duckBody:v.duckMetabolism.body,duckGut:v.duckMetabolism.gut,duckIngested:v.duckMetabolism.ingested,duckMetabolism:v.duckMetabolism,plants:e.plants,residentHealth:e.residents.meanHealth,duckHealth:v.duckHealth,duckEnergy:v.duckEnergy,duckCoreTemp:v.duckCoreTemp,duckPos:v.duckPos,duckDecision:v.brain.decision,duckAction:v.actionText,grassShoot:total('grassShoot'),grassRoot:total('grassRoot'),grassSeedC:total('grassSeedC'),grassSeedN:total('grassSeedN'),items:v.worldItems.length,groundSnow:total('snowV'),leaf:v.treeBiomass.map(x=>x.leaf)};
 }
@@ -81,4 +83,4 @@ async function run(label,season,checkpoint){
 }
 log({kind:'start',mode,seed,days:requested,resume,accounts:ACCOUNT_NAMES,stepsPerDay,physics:'Rapier',startedAt:new Date().toISOString()});
 if(mode==='natural')await run('natural',null,resume?JSON.parse(fs.readFileSync(ck,'utf8')):null);
-else for(const season of ['spring','summer','autumn','winter'])await run(season,season,null);
+else for(const season of onlySeason?[onlySeason]:['spring','summer','autumn','winter'])await run(season,season,null);

@@ -1,6 +1,6 @@
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters} from "./island-core.js?v=behavior-1";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters} from "./island-core.js?v=refuge-9";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:16,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
@@ -52,20 +52,21 @@ export function infiltrationCapacity(c,area,dt,frontM,mulch=false){
 export function darcyVolume({conductivity,faceM2,gradient,dt}){return Math.max(0,conductivity*faceM2*gradient*dt*CALENDAR_RATE/WORLD.volumeM3);}
 // A sensible-heat control volume for effective air, with explicit boundary
 // forcing, cloud phase transfer and equal/opposite land-sensible coupling.
-const AKEY=["regional","cloudPhase","landSensible","pondSensible","ventilation"];
+const AKEY=["regional","cloudPhase","landSensible","pondSensible","ventilation","refugeSensible"];
 export function createAirHeat(cells){
- let initial=0,baseline=0,pondBaseline=0,ledger={},correction=emptyCorrection(AKEY);
+ let initial=0,baseline=0,pondBaseline=0,refugeBaseline=0,ledger={},correction=emptyCorrection(AKEY);
  const add=(k,q)=>compensatedAdd(ledger,correction,k,q);
  const energy=()=>cells.reduce((s,c)=>s+ENV.airHeatCapacity*c.airTemp,0);
- function reset(landAir=0,pondAir=0){initial=energy();baseline=landAir;pondBaseline=pondAir;ledger=Object.fromEntries(AKEY.map(k=>[k,0]));correction=emptyCorrection(AKEY);}
+ function reset(landAir=0,pondAir=0,refugeAir=0){initial=energy();baseline=landAir;pondBaseline=pondAir;refugeBaseline=refugeAir;ledger=Object.fromEntries(AKEY.map(k=>[k,0]));correction=emptyCorrection(AKEY);}
  reset();
  function boundary(before){add("regional",energy()-before);}
  function step(){
   for(const c of cells){const a=c.airPhaseHeat||0,l=c.airSensiblePending||0,p=c.pondSensiblePending||0;add("cloudPhase",a);add("landSensible",l);add("pondSensible",p);c.airPhaseHeat=c.airSensiblePending=c.pondSensiblePending=0;
    const proposed=c.airTemp+(a+l+p)/ENV.airHeatCapacity,next=C(proposed,-42,55);add("ventilation",(next-proposed)*ENV.airHeatCapacity);c.airTemp=next;}
  }
- function stats(landAir=0,pondAir=0){const e=energy(),net=stableSum(AKEY.map(k=>ledger[k]));return {energy:e,initial,net,exchange:{...ledger},error:e-initial-net,landPairError:ledger.landSensible+landAir-baseline,pondPairError:ledger.pondSensible+pondAir-pondBaseline};}
- function save(){return {initial,baseline,pondBaseline,exchange:{...ledger},compensation:{...correction}};}
- function restore(raw,version,landAir,pondAir){if(version<17){reset(landAir,pondAir);return;}if(!raw||![raw.initial,raw.baseline,raw.pondBaseline,...AKEY.map(k=>raw.exchange?.[k])].every(Number.isFinite))throw Error("Invalid atmospheric energy ledger");({initial,baseline,pondBaseline}=raw);ledger={...raw.exchange};correction=restoreCorrection(raw.compensation,AKEY);}
- return {energy,boundary,step,stats,save,restore};
+ function refugeExchange(c,q){add("refugeSensible",q);const proposed=c.airTemp+q/ENV.airHeatCapacity,next=C(proposed,-42,55);add("ventilation",(next-proposed)*ENV.airHeatCapacity);c.airTemp=next;}
+ function stats(landAir=0,pondAir=0,refugeAir=0){const e=energy(),net=stableSum(AKEY.map(k=>ledger[k]));return {energy:e,initial,net,exchange:{...ledger},error:e-initial-net,landPairError:ledger.landSensible+landAir-baseline,pondPairError:ledger.pondSensible+pondAir-pondBaseline,refugePairError:ledger.refugeSensible+refugeAir-refugeBaseline};}
+ function save(){return {initial,baseline,pondBaseline,refugeBaseline,exchange:{...ledger},compensation:{...correction}};}
+ function restore(raw,version,landAir,pondAir,refugeAir=0){if(version<17){reset(landAir,pondAir,refugeAir);return;}if(!raw||![raw.initial,raw.baseline,raw.pondBaseline,...AKEY.map(k=>k==="refugeSensible"?(raw.exchange?.[k]??0):raw.exchange?.[k]),raw.refugeBaseline??0].every(Number.isFinite))throw Error("Invalid atmospheric energy ledger");({initial,baseline,pondBaseline}=raw);refugeBaseline=raw.refugeBaseline??0;ledger=Object.fromEntries(AKEY.map(k=>[k,raw.exchange?.[k]??0]));correction=restoreCorrection(raw.compensation?{refugeSensible:0,...raw.compensation}:undefined,AKEY);}
+ return {energy,boundary,step,refugeExchange,stats,save,restore};
 }

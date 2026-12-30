@@ -75,19 +75,19 @@ export function displayCloudHeight(altitudeM){return 5.45+1.45*Math.log1p(Math.m
 export function physicalCloudHeight(display){return Math.max(0,400*Math.expm1((display-5.45)*Math.log1p(3500/400)/1.45));}
 // A tagged boundary ledger is an attribution of existing conserved transfers,
 // never a second external transfer. Pre-v16 historic flows stay unclassified.
-export const WATER_ROUTES=Object.freeze(["legacy","regionalVapor","localMoisture","cloudOutflow","evapOverflow","surfaceRunoff","groundwater","pondOverflow","roofOutflow","carriedItem","indoorCondensate"]);
+export const WATER_ROUTES=Object.freeze(["legacy","regionalVapor","localMoisture","cloudOutflow","evapOverflow","surfaceRunoff","groundwater","pondOverflow","roofOutflow","carriedItem","indoorCondensate","residentSupply"]);
 const blankRoutes=()=>Object.fromEntries(WATER_ROUTES.map(k=>[k,{in:0,out:0}]));
 export function createWaterBoundary(){
  let routes=blankRoutes();
  const add=(route,side,q)=>{if(!Object.hasOwn(routes,route)||!["in","out"].includes(side)||!Number.isFinite(q)||q<0)throw Error("Invalid boundary flux");routes[route][side]+=q;};
  function stats(input,output){const i=WATER_ROUTES.reduce((s,k)=>s+routes[k].in,0),o=WATER_ROUTES.reduce((s,k)=>s+routes[k].out,0);return {routes:structuredClone(routes),input:i,output:o,errorIn:i-input,errorOut:o-output};}
- function restore(saved,version,input,output){routes=blankRoutes();if(version<16){routes.legacy={in:input,out:output};return;}if(!saved||WATER_ROUTES.filter(k=>version>=19||k!=="indoorCondensate").some(k=>!saved[k]||!["in","out"].every(s=>Number.isFinite(saved[k][s])&&saved[k][s]>=0)))throw Error("Invalid boundary checkpoint");routes={...blankRoutes(),...structuredClone(saved)};const r=stats(input,output);if(Math.max(Math.abs(r.errorIn),Math.abs(r.errorOut))>1e-7)throw Error("Boundary totals do not match water ledger");}
+ function restore(saved,version,input,output){routes=blankRoutes();if(version<16){routes.legacy={in:input,out:output};return;}if(!saved||WATER_ROUTES.filter(k=>k!=="residentSupply"||saved[k]!==undefined).filter(k=>version>=19||k!=="indoorCondensate").some(k=>!saved[k]||!["in","out"].every(s=>Number.isFinite(saved[k][s])&&saved[k][s]>=0)))throw Error("Invalid boundary checkpoint");routes={...blankRoutes(),...structuredClone(saved)};const r=stats(input,output);if(Math.max(Math.abs(r.errorIn),Math.abs(r.errorOut))>1e-7)throw Error("Boundary totals do not match water ledger");}
  return {add,stats,restore,save:()=>structuredClone(routes)};
 }
 // Independent audit of existing budgets. Internal pools (cloud, vapor, pond)
 // are diagnostic subaccounts, not added a second time to world water/energy.
 export function conservationAccounts(e){
- const c=e.carbon||{},l=e.landHeat||{},p=e.waterQuality||{},v=e.vaporField||{},q=e.cloudCycle||{},b=e.waterBoundary||{},a=e.airHeat||{},pe=e.pondEnergy||{},ch=e.chemistry||{},room=e.indoor||{};
+ const c=e.carbon||{},l=e.landHeat||{},p=e.waterQuality||{},v=e.vaporField||{},q=e.cloudCycle||{},b=e.waterBoundary||{},a=e.airHeat||{},pe=e.pondEnergy||{},ch=e.chemistry||{},room=e.indoor||{},refuge=e.refuge||{};
  const full=(stock,initial,input,output,error,unit,tol)=>({stock,initial,input,output,residual:error,recomputed:stock-initial-input+output,unit,tolerance:tol});
  const sub=(error,unit,tol)=>({residual:error,unit,tolerance:tol});
  return {
@@ -98,16 +98,16 @@ export function conservationAccounts(e){
  boundaryIn:sub(b.errorIn,"m3-ref",1e-7),boundaryOut:sub(b.errorOut,"m3-ref",1e-7),
  landHeat:full(l.energy,l.initial,Math.max(0,l.net),Math.max(0,-l.net),l.error,"J-ref",.02),
  pondHeat:sub(p.heatError,"J-ref",.02),pondOxygen:sub(p.oxygenError,"g-O2-ref",1e-8),
- airHeat:full(a.energy,a.initial,Math.max(0,a.net),Math.max(0,-a.net),a.error,"J-ref",.08),airLand:sub(a.landPairError,"J-ref",.02),airPond:sub(a.pondPairError,"J-ref",.02),pondSurface:sub(pe.error,"J-ref",.02),phosphorus:full(ch.total,ch.initialP,ch.inputP,ch.exportP,ch.error,"kg-P-ref",1e-8),soilOxygen:full(ch.oxygen,ch.initialO2,ch.oxygenIn,ch.oxygenOut+ch.respirationO2+ch.nitrificationO2,ch.oxygenError,"g-O2-ref",1e-7),indoorHeat:sub(room.heatError,"J",.10),indoorVapor:sub(room.vaporError,"kg-H2O",1e-8),indoorCO2:sub(room.co2Error,"kg-CO2",1e-8)
+ airHeat:full(a.energy,a.initial,Math.max(0,a.net),Math.max(0,-a.net),a.error,"J-ref",.08),airLand:sub(a.landPairError,"J-ref",.02),airPond:sub(a.pondPairError,"J-ref",.02),pondSurface:sub(pe.error,"J-ref",.02),phosphorus:full(ch.total,ch.initialP,ch.inputP,ch.exportP,ch.error,"kg-P-ref",1e-8),soilOxygen:full(ch.oxygen,ch.initialO2,ch.oxygenIn,ch.oxygenOut+ch.respirationO2+ch.nitrificationO2,ch.oxygenError,"g-O2-ref",1e-7),indoorHeat:sub(room.heatError,"J",.10),indoorVapor:sub(room.vaporError,"kg-H2O",1e-8),indoorCO2:sub(room.co2Error,"kg-CO2",1e-8),refugeHeat:sub(refuge.heatError??0,"J-ref",.02),airRefuge:sub(a.refugePairError??0,"J-ref",.02)
  };
 }
-export const ACCOUNT_NAMES=Object.freeze(["water","carbon","nitrogen","sediment","vapor","cloud","boundaryIn","boundaryOut","landHeat","pondHeat","pondOxygen","airHeat","airLand","airPond","pondSurface","phosphorus","soilOxygen","indoorHeat","indoorVapor","indoorCO2"]);
+export const ACCOUNT_NAMES=Object.freeze(["water","carbon","nitrogen","sediment","vapor","cloud","boundaryIn","boundaryOut","landHeat","pondHeat","pondOxygen","airHeat","airLand","airPond","pondSurface","phosphorus","soilOxygen","indoorHeat","indoorVapor","indoorCO2","refugeHeat","airRefuge"]);
 const zeroPeaks=()=>Object.fromEntries(ACCOUNT_NAMES.map(k=>[k,0]));
 export function createConservationAudit(){
  let samples=0,lastTick=0,violations=0,peaks=zeroPeaks(),lastFailed=[];
  function inspect(accounts){const failed=[];for(const k of ACCOUNT_NAMES){const a=accounts[k];if(!a||!Number.isFinite(a.residual)||Math.abs(a.residual)>a.tolerance||("recomputed" in a&&(!Number.isFinite(a.recomputed)||Math.abs(a.recomputed-a.residual)>a.tolerance)))failed.push(k);}return failed;}
  function sample(tick,accounts){if(!Number.isSafeInteger(tick)||tick<=lastTick)return;lastTick=tick;samples++;lastFailed=inspect(accounts);if(lastFailed.length)violations++;for(const k of ACCOUNT_NAMES){const n=Math.abs(accounts[k]?.residual);if(Number.isFinite(n))peaks[k]=Math.max(peaks[k],n);}}
  function save(){return {samples,lastTick,violations,peaks:{...peaks},lastFailed:lastFailed.slice()};}
- function restore(s,version,tick){if(version<16){samples=violations=0;lastTick=tick;peaks=zeroPeaks();lastFailed=[];return;}if(!s||![s.samples,s.lastTick,s.violations].every(n=>Number.isSafeInteger(n)&&n>=0)||s.lastTick>tick||s.violations>s.samples||(version<17?ACCOUNT_NAMES.slice(0,11):version<18?ACCOUNT_NAMES.slice(0,15):version<19?ACCOUNT_NAMES.slice(0,17):ACCOUNT_NAMES).some(k=>!Number.isFinite(s.peaks?.[k])||s.peaks[k]<0)||!Array.isArray(s.lastFailed)||s.lastFailed.some(k=>!ACCOUNT_NAMES.includes(k)))throw Error("Invalid conservation audit");({samples,lastTick,violations}=s);peaks={...zeroPeaks(),...s.peaks};lastFailed=s.lastFailed.slice();}
+ function restore(s,version,tick){if(version<16){samples=violations=0;lastTick=tick;peaks=zeroPeaks();lastFailed=[];return;}if(!s||![s.samples,s.lastTick,s.violations].every(n=>Number.isSafeInteger(n)&&n>=0)||s.lastTick>tick||s.violations>s.samples||(version<17?ACCOUNT_NAMES.slice(0,11):version<18?ACCOUNT_NAMES.slice(0,15):version<19?ACCOUNT_NAMES.slice(0,17):ACCOUNT_NAMES.filter(k=>!["refugeHeat","airRefuge"].includes(k)||s.peaks?.[k]!==undefined)).some(k=>!Number.isFinite(s.peaks?.[k])||s.peaks[k]<0)||!Array.isArray(s.lastFailed)||s.lastFailed.some(k=>!ACCOUNT_NAMES.includes(k)))throw Error("Invalid conservation audit");({samples,lastTick,violations}=s);peaks={...zeroPeaks(),...s.peaks};lastFailed=s.lastFailed.slice();}
  return {sample,save,restore,view(accounts){const currentFailed=inspect(accounts);return {...save(),currentFailed,ok:!currentFailed.length&&!violations,accounts};}};
 }
