@@ -149,13 +149,16 @@ export function initLandCarbon(c){
 const map={dic:"DIC",doc:"DOC",ch4:"CH4",don:"DON",alk:"Alk",ca:"Ca",poc:"POC",pon:"PON",dip:"P",pop:"POP"};
 export function landWater(c,from,q,volume,particulate=false){
  const load=empty(),f=C(q/Math.max(volume,1e-12));
- for(const k of particulate?keys:dissolved){const name=from+map[k];if(!Number.isFinite(c[name]))continue;load[k]=c[name]*f;c[name]-=load[k];}return load;
+ for(const k of particulate?keys:dissolved){const name=from+map[k];if(!Number.isFinite(c[name]))continue;load[k]=c[name]*f;
+  // Soil labile P includes sorbed/exchangeable material; only the dissolved
+  // fraction travels with water. Ground and surface pools are already mobile.
+  if(from==="soil"&&k==="dip")load[k]=Math.min(load[k],q*.0005);c[name]-=load[k];}return load;
 }
 export function addLandWater(c,to,load){for(const k of keys){const name=to+map[k],q=load[k]||0;if(!q)continue;if(Number.isFinite(c[name]))c[name]+=q;else if(k==="poc")c.soilCarbon+=q;else if(k==="pon")c.nMass+=q;else if(k==="pop"&&Number.isFinite(c.pOrganic))c.pOrganic+=q;else if(k==="dip"&&Number.isFinite(c.soilP))c.soilP+=q;}}
 export const carbonLoad=cMass,organicNitrogenLoad=nMass;
 export function scaleLoad(load,f){return Object.fromEntries(keys.map(k=>[k,(load[k]||0)*f]));}
 export function soilCarbonTransform(c,dt,carbon){
- if(c.pondCell)return;const source=Math.min(c.soilCarbon,dt*c.soilCarbon*.0012*(.2+c.moisture)*C((c.soilTemp+5)/25));c.soilCarbon-=source;c.soilDOC+=source*.55;c.soilDIC+=source*.45;
+ if(c.pondCell)return;const source=Math.min(c.soilCarbon,dt*c.soilCarbon*.00010*(.2+c.moisture)*C((c.soilTemp+5)/25));c.soilCarbon-=source;c.soilDOC+=source*.55;c.soilDIC+=source*.45;
  const ox=C(c.rootOxygen),doc=Math.min(c.soilDOC,dt*c.soilDOC*.009*ox),don=c.soilDOC>0?c.soilDON*doc/c.soilDOC:0;c.soilDOC-=doc;c.soilDIC+=doc;c.soilDON-=don;c.nMass+=don;
  const gdoc=Math.min(c.groundDOC,dt*c.groundDOC*.002),gdon=c.groundDOC>0?c.groundDON*gdoc/c.groundDOC:0;c.groundDOC-=gdoc;c.groundDIC+=gdoc;c.groundDON-=gdon;c.groundN+=gdon;
  const flux=Math.min(c.soilDIC,dt*c.soilDIC*.014*(1-c.moisture*.8));c.soilDIC-=flux;carbon.giveAir(flux);

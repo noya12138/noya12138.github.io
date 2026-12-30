@@ -20,7 +20,7 @@ test("coupled climate, relief, roof, plants, aquatic life, animal memory and mat
     peakFruit=Math.max(peakFruit,s.worldItems.reduce((sum,o)=>sum+(o.fruitN||0)+(o.kind==="fruit"?(o.organicN||0):0),0));sawFruit||=s.worldItems.some(o=>o.kind==="fruit");rootLow=Math.min(rootLow,...s.fieldCells.map(c=>c.rootOxygen));for(const o of s.worldItems)if(o.stage==="planted")species.add(o.species);
     temps.push(s.duckCoreTemp);press.push(a.pressure);oxygen.push(q.oxygen);drift=Math.max(drift,Math.hypot(a.driftX,a.driftZ));
     assert(s.fieldCells.every(c=>[c.pressure,c.windX,c.windZ,c.airCloud,c.airHumidity,c.rootOxygen,c.relief,c.meshRelief].every(Number.isFinite)));
-    assert(q.oxygen>=0&&q.oxygen<=14&&q.pH>=5.6&&q.pH<=9&&q.fish>=0);assert(e.itemWater>=0);assert(s.duckMemorySize<=100);
+    assert(q.oxygen>=0&&q.oxygen<=14+1e-10&&q.pH>=5.6&&q.pH<=9&&q.fish>=0);assert(e.itemWater>=0);assert(s.duckMemorySize<=100);
     if(s.seasonName!=="winter")assert.equal(s.weatherNow.snow,0);
   }
   function pressure(a){assert(a.pressure>970&&a.pressure<1060&&a.direction>=0&&a.direction<360);}

@@ -27,7 +27,7 @@ test("microbial growth/death, moss spread, seed colonization share conserved car
  const total=()=>air+cells.reduce((s,c)=>s+c.soilCarbon+turfCarbon(c)+soilLifeC(c),0),nitrogen=()=>cells.reduce((s,c)=>s+c.nMass+c.grassN+soilLifeN(c),0),C0=total(),N0=nitrogen();
  cells.forEach(c=>initSoilLife(c,hydro));a.mossC+=b.mossC;a.mossN+=b.mossN;b.mossC=b.mossN=0;a.grassSeedC+=b.grassSeedC;a.grassSeedN+=b.grassSeedN;b.grassSeedC=b.grassSeedN=0;
  const initial=a.microbeC;
- for(let i=0;i<350;i++){for(const c of cells)advanceSoilLife(c,.2,1,hydro,carbon);spreadGroundLife(cells,.2,i,hydro,carbon);}
+ for(let i=0;i<1050;i++){for(const c of cells)advanceSoilLife(c,.2,1,hydro,carbon);spreadGroundLife(cells,.2,i,hydro,carbon);}
  assert(b.grassShoot>.0002&&b.mossC>0&&a.microbeC!==initial);assert(Math.abs(total()-C0)<1e-10&&Math.abs(nitrogen()-N0)<1e-10);console.log("Colonized bare soil",b.grassShoot,b.mossC,"Microbes",a.microbeC);
 });
 test("hydraulic water mesh responds to new irregular hollows only when storage exists",()=>{

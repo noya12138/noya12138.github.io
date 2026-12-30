@@ -35,7 +35,7 @@ export function createSoilChemistry(cells,pond){
  function addP(c,q){if(!enabled)return;const p=Math.max(0,q);if(c.pondCell)pond.addPhosphate(p);else c.soilP+=p;ledger.inputP+=p;}
  function exportP(load){if(enabled)ledger.exportP+=Math.max(0,(load?.dip||0)+(load?.pop||0));}
  function wash(c,water,sediment){if(!enabled||c.pondCell)return {dip:0,pop:0};
-  const dip=Math.min(c.soilP,c.soilP*C(.10*water/Math.max(.01,c.soilV+water))),pop=Math.min(c.pSorbed,c.pSorbed*C(sediment/.14));c.soilP-=dip;c.pSorbed-=pop;ledger.washoff+=dip+pop;return {dip,pop};}
+  const dip=Math.min(c.soilP,c.soilP*C(.10*water/Math.max(.01,c.soilV+water)),water*.0005),pop=Math.min(c.pSorbed,c.pSorbed*C(sediment/.14));c.soilP-=dip;c.pSorbed-=pop;ledger.washoff+=dip+pop;return {dip,pop};}
  function drink(load){if(enabled)ledger.animalP+=(load?.dip||0)+(load?.pop||0);}
  function excrete(c,water){if(!enabled)return;const q=Math.min(ledger.animalP,ledger.animalP*C(water/.00075));ledger.animalP-=q;if(c.pondCell)pond.addPhosphate(q);else c.pOrganic+=q;}
  function step(c,dt){
@@ -56,7 +56,7 @@ export function createSoilChemistry(cells,pond){
   c.ammoniumN=C(c.ammoniumN,0,now);
   const oxidized=Math.min(c.ammoniumN,dt*.010*c.ammoniumN*w*ox,c.soilO2/4570);
   c.ammoniumN-=oxidized;c.soilO2-=oxidized*4570;ledger.nitrified+=oxidized;add("nitrificationO2",oxidized*4570);
-  ox=C(c.soilO2/Math.max(.001,airCap));const reduced=Math.min(c.nMass-c.ammoniumN,dt*.0018*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
+  ox=C(c.soilO2/Math.max(.001,airCap));const reduced=Math.min(c.nMass-c.ammoniumN,dt*.00010*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
   c.nMass-=reduced;ledger.denitrified+=reduced;c.mineralNLast=c.nMass;
   c.redox=ox;c.rootOxygen=C(.80*c.rootOxygen+.20*ox,.01,1);
   // Buffered soil pH; nitrification acidifies, weathering/reserves buffer.

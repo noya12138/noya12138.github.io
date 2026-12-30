@@ -7,9 +7,10 @@ const fixture=()=>({p:[0,0],grassHabitat:1,grassShoot:0,grassRoot:0,grassN:0,nMa
 test("turf fixes carbon, consumes nitrogen and returns litter; roots survive cold, regrowth follows spring",()=>{
  const c=fixture(),air={c:1},hydro={takeN:(p,q)=>{const n=Math.min(c.nMass,q);c.nMass-=n;return n;},depositN:(p,q)=>{c.nMass+=q;},transpire:()=>{}},carbon={fix:q=>{const n=Math.min(air.c,q);air.c-=n;return n;},deposit:(p,q)=>p.soilCarbon+=q,respire:q=>air.c+=q};
  const beforeC=air.c+c.soilCarbon,beforeN=c.nMass;initTurf(c,hydro);const initial=c.grassShoot,step=(sec,light)=>{for(let i=0;i<sec*5;i++)advanceTurf(c,.2,light,hydro,carbon);};
- step(40,1);const lush=c.grassShoot;assert(lush>initial*1.25);const lushVisual=turfAppearance(c);
- Object.assign(c,{soilTemp:-4,snow:.8,water:.7,rootOxygen:.3,sun:.1});step(65,.1);const winter=c.grassShoot,root=c.grassRoot;assert(winter<lush*.55&&root>0);assert(turfAppearance(c).height<lushVisual.height*.4);
- Object.assign(c,{soilTemp:22,snow:0,water:0,rootOxygen:.95,sun:.9});step(70,1);assert(c.grassShoot>winter*2);assert(Math.abs(air.c+c.soilCarbon+turfCarbon(c)-beforeC)<1e-10);assert(Math.abs(c.nMass+c.grassN-beforeN)<1e-10);console.log({initial,lush,winter,regrowth:c.grassShoot,root});
+ // Calibrated growth and turnover occur across calendar weeks, not two days.
+ step(270,1);const lush=c.grassShoot;assert(lush>initial*1.25);const lushVisual=turfAppearance(c);
+ Object.assign(c,{soilTemp:-4,snow:.8,water:.7,rootOxygen:.3,sun:.1});step(435,.1);const winter=c.grassShoot,root=c.grassRoot;assert(winter<lush*.55&&root>0);assert(turfAppearance(c).height<lushVisual.height*.4);
+ Object.assign(c,{soilTemp:22,snow:0,water:0,rootOxygen:.95,sun:.9});step(470,1);assert(c.grassShoot>winter*2);assert(Math.abs(air.c+c.soilCarbon+turfCarbon(c)-beforeC)<1e-10);assert(Math.abs(c.nMass+c.grassN-beforeN)<1e-10);console.log({initial,lush,winter,regrowth:c.grassShoot,root});
 });
 test("live world conserves water, N and C including grass and migrates old grass-less checkpoint",()=>{
  const w=createIslandWorld({seed:109});w.configure({season:"spring",weather:"clear",time:"day"},{immediate:true});const first=w.snapshot(),before=first.ecology.grassCarbon;for(let i=0;i<900;i++)w.advance(1/30);const end=w.snapshot();assert(end.ecology.grassCarbon!==before);assert(end.treeBiomass.length===2);assert(Math.abs(end.ecology.waterError)<1e-8&&Math.abs(end.ecology.nError)<1e-8&&Math.abs(end.ecology.carbon.error)<1e-8);

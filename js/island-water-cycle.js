@@ -1,6 +1,6 @@
 import {vaporCapacityRatio,darcyVolume} from "./island-environment.js?v=precision-7";
 import {WORLD} from "./island-core.js?v=behavior-1";
-import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=behavior-1";
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=ecology-8";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -16,7 +16,7 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance}){
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
       const drain=Math.min(c.soilV,capacity-c.groundV,dt*.04*Math.max(0,c.soilV-soilCap*.64)*(1-.65*c.compaction));
-      if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(c.soilV,1e-12)*.18),load=landWater(c,"soil",drain,c.soilV);addLandWater(c,"ground",load);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
+      if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(c.soilV,1e-12)*.18,drain*.008),load=landWater(c,"soil",drain,c.soilV);addLandWater(c,"ground",load);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
       const rise=Math.min(c.groundV,dt*.06*Math.max(0,soilCap*.51-c.soilV)*Math.sqrt(c.groundV/capacity));
       if(rise>0){const n=c.groundN*rise/c.groundV,load=landWater(c,"ground",rise,c.groundV);addLandWater(c,"soil",load);c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
     }

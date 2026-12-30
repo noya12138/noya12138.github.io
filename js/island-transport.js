@@ -25,10 +25,13 @@ export function createLandHeat(cells){
       const c=land[i],t=c.surfaceTemp,d=c.soilTemp;
       const q=Kdeep*(.8+.6*c.moisture)*(t-d)*dt;ds[i]-=q;dd[i]+=q;
       const physical=Number.isFinite(c.shortwaveWm2)&&Number.isFinite(c.longwaveWm2),speed=Math.hypot(c.windX||0,c.windZ||0)*VELOCITY_TO_MS;
-      const air=physical?dt*ENV.referenceThermalFlux*sensibleFlux(c.airTemp,t,speed):(c.airTemp-t)*(57000+54000*c.wind)*dt;
+      let air=physical?dt*ENV.referenceThermalFlux*sensibleFlux(c.airTemp,t,speed):(c.airTemp-t)*(57000+54000*c.wind)*dt;
       const solar=physical?dt*ENV.referenceThermalFlux*c.shortwaveWm2:dt*165000*c.sun*(1-.70*c.snow);
       const longwave=physical?dt*ENV.referenceThermalFlux*c.longwaveWm2:-dt*(11000+22000*(1-c.sun))*(1-.55*c.airCloud);
-      if(physical)c.airSensiblePending=(c.airSensiblePending||0)-air;
+      // Canopy interception: the turf absorbs a portion of shortwave and
+      // exchanges heat with the atmosphere rather than the soil. Carry the
+      // energy through the paired air/land ledger (not lost radiation).
+      if(physical){const cover=clamp((c.grassShoot||0)/.008,0,1)*(1-clamp(c.snow||0,0,1));air-=Math.max(0,solar)*.55*cover;c.airSensiblePending=(c.airSensiblePending||0)-air;}
       const building=dt*57000*(c.buildingHeat||0);
       const intervention=dt*80000*(c.thermal||0);
       const latent=c.latentPending||0;c.latentPending=0;

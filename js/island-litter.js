@@ -40,7 +40,7 @@ export function advanceNutrient(c,dt,activity,hydro,carbon,s){
  move("freshLeaf","agedLeaf",Math.min(c.freshLeafC,dt*c.freshLeafC*.013*rate));
  const decay=Math.min(c.agedLeafC,dt*c.agedLeafC*.009*rate);
  if(decay>0){const n=c.agedLeafN*decay/c.agedLeafC;c.agedLeafC-=decay;c.agedLeafN-=n;c.humusC+=decay*.62;c.humusN+=n*.62;carbon.deposit(c,decay*.38);hydro.depositN(c.p,n*.38);s.decayed+=decay;}
- const mineral=Math.min(c.humusC,dt*c.humusC*.00065*rate);
+ const mineral=Math.min(c.humusC,dt*c.humusC*.000008*rate);
  if(mineral>0){const n=c.humusN*mineral/c.humusC;c.humusC-=mineral;c.humusN-=n;carbon.deposit(c,mineral);hydro.depositN(c.p,n);}
 }
 export function driftLitter(cells,dt,roofAt,hydro){

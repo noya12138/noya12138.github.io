@@ -31,8 +31,8 @@ export function createCarbonCycle(cells,organisms,aqueous=()=>0){
 }
 export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,dormancy=0,soilCell=null},cycle){
  const light=sun<=0?0:C(1.22*sun/(sun+.22)),thermal=C(1-Math.abs(temp-22)/27),hydraulic=C(moistureFit)*C(rootAeration);
- const storageCap=.012+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),.15,1),rate=tree?.105*(1-.35*dormancy):.22,photosynthesis=cycle.fix(dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor());b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
- const q10=C(Math.pow(1.6,(temp-18)/10),.25,3),demand=dt*q10*(.004*b.leaf+.0026*b.root+.0016*b.stem+.0018*b.reserve)*(tree?.64*(1-.72*C(dormancy)):1);
+ const storageCap=.012+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),.15,1),rate=tree?.015*(1-.35*dormancy):.075,photosynthesis=cycle.fix(dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor());b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
+ const q10=C(Math.pow(1.6,(temp-18)/10),.25,3),demand=dt*q10*(.004*b.leaf+.0026*b.root+.0016*b.stem+.0018*b.reserve)*(tree?.22*(1-.86*C(dormancy)):.65*(1-.85*C(dormancy)));
  const respiration=takeBiomass(b,demand);cycle.respire(respiration);
  return {photosynthesis,respiration,shortfall:demand>1e-12?C(1-respiration/demand):0};
 }
@@ -43,16 +43,28 @@ export function allocateGrowth(b,n,ratio,{moistureFit,rootAeration,sun,growth}){
 }
 export function allocateFruit(b,n,ratio=HERB_CN){const amount=Math.min(b.reserve,Math.max(0,n*ratio));b.reserve-=amount;b.fruit+=amount;return amount/ratio;}
 export const GUT_CAP=.048;
-export function initDuckMetabolism(full=.76){return {gut:GUT_CAP*C(full),reserve:.035,body:.22,feces:0,ingested:0,digested:0,spent:0,assimilated:0};}
+export const DUCK_RESERVE_TARGET=.035;
+const DUCK_COUNTERS=["required","unmet","grazed","grazedN","walkingSeconds","swimSeconds","restSeconds","snowWater","snowMeltCarbon","seedGrazed"];
+export function normalizeDuckCounters(m){for(const k of DUCK_COUNTERS)m[k]??=0;return m;}
+export function initDuckMetabolism(full=.76){return normalizeDuckCounters({gut:GUT_CAP*C(full),reserve:.035,body:.22,feces:0,ingested:0,digested:0,spent:0,assimilated:0});}
 export function duckCarbon(m){return m.gut+m.reserve+m.body+m.feces;}
-export function checkDuck(m){return m&&["gut","reserve","body","feces","ingested","digested","spent","assimilated"].every(k=>Number.isFinite(m[k])&&m[k]>=0);}
+export function checkDuck(m){return m&&["gut","reserve","body","feces","ingested","digested","spent","assimilated"].every(k=>Number.isFinite(m[k])&&m[k]>=0)&&DUCK_COUNTERS.every(k=>m[k]===undefined||Number.isFinite(m[k])&&m[k]>=0);}
 export function metabolizeDuck(m,dt,{walking,swim,coldStress,heatStress,health,hydration},cycle){
- const digest=Math.min(m.gut,dt*(.00017+.00010*(walking?1:0))*(.70+.30*health)*(1-.32*coldStress));m.gut-=digest;m.digested+=digest;
+ normalizeDuckCounters(m);
+ const active=C(walking?1:0),aquatic=C(swim),cold=C(coldStress),heat=C(heatStress);
+ // Reference-equivalent energy rate per active second; 30 active seconds/day.
+ // Absorption is sufficient for moderate movement given adequate food, but
+ // cold, prolonged activity and depleted stocks can still cause real shortfall.
+ const demand=dt*(.000025+.000016*active+.000010*aquatic+.000025*cold+.000008*heat)*(1+.25*(1-hydration));
+ const digest=Math.min(m.gut,dt*.000095*(.70+.30*C(health))*(1-.25*cold)*(.55+.45*C(1-m.reserve/(DUCK_RESERVE_TARGET*2))));m.gut-=digest;m.digested+=digest;
  const assimilated=digest*.72;m.reserve+=assimilated;m.assimilated+=assimilated;m.feces+=digest*.12;cycle.respire(digest*.16,"animalRespiration");
- const demand=dt*(.00012+.00015*(walking?1:0)+.00012*swim+.00020*coldStress+.00006*heatStress)*(1+.25*(1-hydration));
+ const repair=Math.min(Math.max(0,m.reserve-DUCK_RESERVE_TARGET*.8),Math.max(0,.22-m.body),dt*.000012);m.reserve-=repair;m.body+=repair;
  const fromReserve=Math.min(m.reserve,demand);m.reserve-=fromReserve;const fromBody=Math.min(Math.max(0,m.body-.15),Math.max(0,demand-fromReserve));m.body-=fromBody;
- const spent=fromReserve+fromBody;m.spent+=spent;cycle.respire(spent,"animalRespiration");
- return {full:C(m.gut/GUT_CAP),fuel:C(m.reserve/.035),adequacy:demand>0?C(spent/demand):1};
+ const spent=fromReserve+fromBody;m.spent+=spent;m.required+=demand;m.unmet+=Math.max(0,demand-spent);cycle.respire(spent,"animalRespiration");
+ // Once reserve capacity is reached extra assimilated carbon is respired, not stockpiled indefinitely.
+ const surplus=Math.max(0,m.reserve-DUCK_RESERVE_TARGET*1.5);m.reserve-=surplus;cycle.respire(surplus,"animalRespiration");
+ m.walkingSeconds+=dt*active;m.swimSeconds+=dt*aquatic;m.restSeconds+=dt*(1-Math.max(active,aquatic));
+ return {full:C(m.gut/GUT_CAP),fuel:C(m.reserve/DUCK_RESERVE_TARGET),adequacy:demand>1e-12?C(spent/demand):1};
 }
 export function initBrain(){return {food:{},visible:[],range:0,at:-100,lastDecision:-100,decision:"roam",reason:"Exploring",score:0,switches:0,scores:{}};}
 export function senseItems({items,pos,yaw,daylight,fog,rain,occluded,canSee,seconds,brain}){
@@ -65,9 +77,9 @@ export function senseItems({items,pos,yaw,daylight,fog,rain,occluded,canSee,seco
  const remembered=Object.values(brain.food).sort((a,b)=>b.seenAt-a.seenAt);for(const m of remembered.slice(24))delete brain.food[m.id];
  return brain.visible;
 }
-export function chooseDuckAction({hydration,energy,full,alarm,feels,wet,waterAvailable,food,curiosity,localRisk=0,sleepPressure=0,waterRisk=0}){
+export function chooseDuckAction({hydration,energy,full,alarm,feels,wet,waterAvailable,food,curiosity,localRisk=0,sleepPressure=0,waterRisk=0,fuel=1}){
  const hunger=C((.73-full)/.73),thirst=C((.73-hydration)/.73),fatigue=C((.68-energy)/.68),discomfort=C(Math.max(0,6-feels)/16+Math.max(0,feels-30)/14+wet*.22+localRisk*.35);
- const scores={drink:waterAvailable?1.65*thirst*(1-.34*waterRisk*(1-thirst)):0,rest:1.40*fatigue+.58*sleepPressure,forage:food?Math.max(0,1.53*hunger+.10*food.quality-.035*food.distance-.12*(food.remembered?1:0)):0,shelter:.88*discomfort+.65*alarm,curiosity:curiosity?.39*(1-.65*Math.max(hunger,thirst,fatigue))*(1-alarm):0,roam:.34+.13*(food?0:hunger)};
+ const scores={drink:waterAvailable?1.65*thirst*(1-.34*waterRisk*(1-thirst))+.95*C((.30-hydration)/.30):0,rest:1.40*fatigue+.58*sleepPressure,forage:food?Math.max(0,1.53*hunger+.85*C((.55-fuel)/.55)*Math.max(hunger,.40)+.10*food.quality-.035*food.distance-.12*(food.remembered?1:0)):0,shelter:.88*discomfort+.65*alarm,curiosity:curiosity?.39*(1-.65*Math.max(hunger,thirst,fatigue))*(1-alarm):0,roam:.34+.13*(food?0:hunger)};
  const priority=["drink","rest","forage","shelter","curiosity","roam"];const action=priority.reduce((a,b)=>scores[b]>scores[a]+1e-12?b:a,"roam");
  return {action,score:scores[action],scores,reason:({drink:"Hydration",rest:"Fatigue",forage:"Hunger / food memory",shelter:"Thermal comfort / safety",curiosity:"Visible object",roam:"Exploration"})[action]};
 }
@@ -86,4 +98,39 @@ export function treePhenology(b,dt,{needle=false,winter=0,autumn=0,temp=14,stres
  // never creates carbon, and retains the structural minimum.
  if(dormant<.15&&warm>.25&&b.leaf<desired*.42&&b.reserve<.065){const available=Math.max(0,b.stem-.15)+Math.max(0,b.root-.17),transfer=Math.min(available,dt*.006*warm);const fromStem=Math.min(Math.max(0,b.stem-.15),transfer*.55),fromRoot=Math.min(Math.max(0,b.root-.17),transfer-fromStem);b.stem-=fromStem;b.root-=fromRoot;b.reserve+=fromStem+fromRoot;}
  return {litter,flush};
+}
+// Standing perennial roots and reserves survive seasonal shoot senescence.
+export function herbPhenology(b,dt,{dormancy,temp,stress=0}){
+ const target=Math.max(.006,Math.min(.11,b.root*.80+b.stem*.50)),desired=target*(1-.91*C(dormancy));
+ const shed=Math.min(b.leaf,dt*.008*Math.max(0,b.leaf-desired)*(.30+.70*C(dormancy)));
+ b.leaf-=shed;b.reserve+=shed*.50;
+ const flush=Math.min(Math.max(0,b.reserve-.002),dt*.06*Math.max(0,desired-b.leaf)*C((temp-2)/12)*(1-C(stress))*(1-C(dormancy)));
+ b.reserve-=flush;b.leaf+=flush;
+ return {litter:shed*.50,flush};
+}
+// Take a real bite, retaining basal shoots and transferring N in proportion to
+// the living grass pool. Nothing is created if no accessible food is present.
+// Seeds in the exposed surface bank are a real winter food pool; access falls with snow depth.
+export function accessibleTurfFood(c){if(c.pondCell||c.water>.72||c.ice>.5)return 0;const exposure=C(1-c.snow/.35);return exposure*(Math.max(0,(c.grassShoot||0)-.0012*(c.grassHabitat||1))+.65*(c.grassSeedC||0));}
+// Melt only as much snow as the animal can actually pay for; 40 MJ/kg C is
+// an effective oxidative energy equivalent, with fusion and warming ice to 0 C.
+export function snowMeltCarbonPerVolume(temp){return (334e6+2.1e6*Math.max(0,-temp))/40e6;}
+export function affordableSnowWater(m,temp){return (m.reserve+Math.max(0,m.body-.15))/snowMeltCarbonPerVolume(temp);}
+export function paySnowMelt(m,q,temp,cycle){normalizeDuckCounters(m);const cost=q*snowMeltCarbonPerVolume(temp);if(cost>m.reserve+Math.max(0,m.body-.15)+1e-12)throw Error("Unaffordable snow melt");const reserve=Math.min(m.reserve,cost);m.reserve-=reserve;m.body-=Math.min(Math.max(0,m.body-.15),cost-reserve);m.snowWater+=q;m.snowMeltCarbon+=cost;m.required+=cost;m.spent+=cost;cycle.respire(cost,"animalRespiration");return cost;}
+export function grazeTurf(c,m,dt){
+ normalizeDuckCounters(m);
+ const total=(c.grassShoot||0)+(c.grassRoot||0);
+ if(!(total>0||c.grassSeedC>0)||c.snow>.35||c.water>.72||c.ice>.5||c.pondCell)return {carbon:0,nitrogen:0};
+ const exposure=C(1-c.snow/.35),capacity=Math.max(0,GUT_CAP-m.gut),bite=Math.min(Math.max(0,c.grassShoot-.0012*(c.grassHabitat||1)),capacity,dt*.00020*exposure);
+ const n=Math.min(c.grassN||0,(c.grassN||0)*bite/Math.max(total,1e-12));c.grassShoot-=bite;c.grassN-=n;
+ const seed=Math.min(c.grassSeedC||0,Math.max(0,capacity-bite),dt*.00012*exposure),seedN=(c.grassSeedC||0)>0?Math.min(c.grassSeedN||0,(c.grassSeedN||0)*(seed/c.grassSeedC)):0;if(seed>0){c.grassSeedC-=seed;c.grassSeedN-=seedN;}
+ m.gut+=bite+seed;m.ingested+=bite+seed;m.grazed+=bite+seed;m.grazedN+=n+seedN;m.seedGrazed+=seed;return {carbon:bite+seed,nitrogen:n+seedN};
+}
+
+// Normal thirst is not illness. Sustained severe dehydration, thermal stress
+// and unmet metabolic demand cause injury; adequate resources permit gradual
+// recovery, never a reset or an artificial health floor.
+export function advanceDuckHealth(health,dt,{hydration,coldStress,heatStress,fuel,adequacy}){
+ const severeDry=C((.40-hydration)/.40),severeCold=C((coldStress-.65)/.35);
+ return C(health+dt*(.0035*C(adequacy)*C(fuel)*C(hydration)*(1-C(coldStress))*(1-health)-.0018*C(heatStress)-.0012*severeCold-.0025*severeDry-.006*(1-C(adequacy))));
 }

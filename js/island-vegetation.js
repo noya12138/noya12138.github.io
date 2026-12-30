@@ -14,14 +14,14 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  const total=turfCarbon(c),warm=C((c.soilTemp+2)/14)*C((38-c.soilTemp)/12),water=C((c.moisture-.13)/.30)*C((.98-c.moisture)/.27+.20),oxygen=C(c.rootOxygen),trample=C(c.compaction),flood=C(c.water),snow=C(c.snow);
  const stress=C((1-water)*.55+(1-oxygen)*.45+flood*.65+trample*.80);
  const light=C(c.sun)*C(daylight*2)*(1-.92*snow),capacity=.020*c.grassHabitat;
- const demand=Math.min(Math.max(0,capacity-total),dt*.145*(c.grassShoot+.32*c.grassRoot)*light*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006)),(hydro.availableN?.(c.p)??c.nMass)*TURF_CN);
+ const demand=Math.min(Math.max(0,capacity-total),dt*.022*(c.grassShoot+.32*c.grassRoot)*light*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006)),(hydro.availableN?.(c.p)??c.nMass)*TURF_CN);
  const fixed=carbon.fix(demand),n=hydro.takeN(c.p,fixed/TURF_CN);c.grassN+=n;
  const rootShare=.30+.26*(1-water)+.12*trample;
  c.grassShoot+=fixed*(1-rootShare);c.grassRoot+=fixed*rootShare;
  // Shoots senesce faster in cold/drought/traffic. Surviving roots support
  // regrowth; litter carbon and nitrogen return to soil, respiration to air.
- const shootLoss=Math.min(c.grassShoot,dt*c.grassShoot*(.002+.037*stress+.020*(1-warm)+.012*snow));
- const rootLoss=Math.min(c.grassRoot,dt*c.grassRoot*(.0008+.006*stress));
+ const shootLoss=Math.min(c.grassShoot,dt*c.grassShoot*(.00030+.0056*stress+.0030*(1-warm)+.0018*snow));
+ const rootLoss=Math.min(c.grassRoot,dt*c.grassRoot*(.00012+.00090*stress));
  const pre=turfCarbon(c),loss=shootLoss+rootLoss,returned=pre>0?c.grassN*loss/pre:0;
  c.grassShoot-=shootLoss;c.grassRoot-=rootLoss;c.grassN-=returned;
  hydro.depositN(c.p,returned);carbon.deposit(c,loss*.86);carbon.respire(loss*.14);

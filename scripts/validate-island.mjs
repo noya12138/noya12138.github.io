@@ -53,7 +53,9 @@ function record(v,label,day,elapsed){
   water:e.waterTotal,waterIn:e.waterIn,waterOut:e.waterOut,pond:e.pondVolume,ice:e.iceCover,precipitation:e.precipitation,precipitationMm:precipitationDepthMm(e.precipitation,v.fieldCells.length),evaporation:e.evaporation,
   carbon:e.carbon.total,nitrogen:e.nTotal,phosphorus:e.chemistry.total,grassCarbon:e.grassCarbon,treeCarbon:e.treeCarbon,
   soilOxygen:e.chemistry.oxygen,soilTemp:e.landHeat.soilTemp,airTemp:v.airTemperature,soilMoisture:mean('moisture'),pH:e.waterQuality.pH,pondOxygen:e.waterQuality.oxygen,
-  plants:e.plants,residentHealth:e.residents.meanHealth,duckHealth:v.duckHealth,items:v.worldItems.length,groundSnow:total('snowV'),leaf:v.treeBiomass.map(x=>x.leaf)};
+  plantCarbon:e.plantCarbon,humus:e.nutrients.humusC,soilCarbon:e.carbon.soil,carbonIn:e.carbon.input,carbonOut:e.carbon.output,soilRespiration:e.carbon.soilRespiration,nInput:e.nInput,nExport:e.nOutput,pExport:e.chemistry.exportP,ecosystemInputs:e.ecosystemInputs,
+  herbs:v.worldItems.filter(o=>o.stage==="planted").map(o=>({id:o.id,species:o.species,ageDays:o.plantAge/WORLD.activeSecondsPerDay,phase:o.phase,growth:o.growth,quality:o.quality})),births:e.births,germinations:e.germinations,
+  hydration:e.hydration,drinks:e.drinks,duckFuel:v.duckMetabolism.reserve,duckBody:v.duckMetabolism.body,duckGut:v.duckMetabolism.gut,duckIngested:v.duckMetabolism.ingested,duckMetabolism:v.duckMetabolism,plants:e.plants,residentHealth:e.residents.meanHealth,duckHealth:v.duckHealth,duckEnergy:v.duckEnergy,duckCoreTemp:v.duckCoreTemp,duckPos:v.duckPos,duckDecision:v.brain.decision,duckAction:v.actionText,grassShoot:total('grassShoot'),grassRoot:total('grassRoot'),grassSeedC:total('grassSeedC'),grassSeedN:total('grassSeedN'),items:v.worldItems.length,groundSnow:total('snowV'),leaf:v.treeBiomass.map(x=>x.leaf)};
 }
 async function run(label,season,checkpoint){
  const physics=await createIslandPhysics(),w=createIslandWorld({seed,physics,checkpoint});
