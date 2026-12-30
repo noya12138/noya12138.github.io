@@ -1,14 +1,14 @@
 import {createSoilChemistry} from "./island-chemistry.js?v=ecology-8";
-import {ENV,vaporCapacityRatio,radiationBudget,sensibleFlux,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=pore-12";
-import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=pore-12";
-import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=pore-12";
+import {ENV,vaporCapacityRatio,radiationBudget,sensibleFlux,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=hydro-13";
+import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=hydro-13";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=hydro-13";
 import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=ecology-8";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=pore-12";
-import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=pore-12";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=pore-12";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=hydro-13";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=hydro-13";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=hydro-13";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0,refugeWater=()=>0,refugeRoofAt=()=>false,refugeIntercept=()=>{}}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=rootWaterVolume(area),wilting=rootWaterVolume(area,SOIL_PROFILE.wiltingPoint),residual=rootWaterVolume(area,SOIL_PROFILE.residualWater),fieldCapacity=rootWaterVolume(area,SOIL_PROFILE.fieldCapacity),surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const airCap=5.0,duckCap=.00075;
@@ -79,7 +79,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       // this step. Legacy subgrid pond-bed stores retain their old proxy.
       const melt=c.pondCell?Math.min(c.snowV,dt*area*(warm*.00019+c.sun*.00042+c.rain*.00035)):0;c.snowV-=melt;c.surfaceV+=melt;
       const freeze=c.pondCell?Math.min(c.surfaceV,dt*area*cold*.00022):0,thaw=c.pondCell?Math.min(c.iceV,dt*area*(warm*.00032+c.sun*.0003)):0;c.surfaceV+=thaw-freeze;c.iceV+=freeze-thaw;
-      const potentialIn=infiltrationCapacity(c,area,dt,c.infiltrationDepthM||0,mulch),infiltration=Math.max(0,Math.min(c.surfaceV,soilCap-c.soilV,potentialIn.volume));c.infiltrationRateMmHr=infiltration/area*WORLD.lengthMeters*3.6e6/(dt*CALENDAR_RATE);c.infiltrationDepthM=C((c.infiltrationDepthM||0)+infiltration/area*WORLD.lengthMeters,0,3);if(c.surfaceV<.00001)c.infiltrationDepthM*=Math.exp(-dt*.07);if(infiltration>0){addLandWater(c,"soil",landWater(c,"surface",infiltration,c.surfaceV));const t=c.surfaceTemp;changeLandWater(c,"surfaceV",-infiltration);changeLandWater(c,"soilV",infiltration,t);infiltrationTotal+=infiltration;}
+      c.infiltrationRateMmHr=0;
       const demand=dt*area*(.00008+warm*.000014+c.sun*.00032)*(.55+c.wind*.95)*(1-(c.airHumidity??humidity)*.55)*(1-c.rain*.70),potential=evaporationLimit({airTemp:c.airTemp,surfaceTemp:c.pondCell?groundTemp:c.surfaceTemp,humidity:c.airHumidity??humidity,wind:Math.hypot(c.windX,c.windZ)*VELOCITY_TO_MS,netRadiation:c.netRadiationWm2||0},area,dt),e=Math.min(demand,potential.volume);
       const a=Math.min(c.surfaceV,e);changeLandWater(c,"surfaceV",-a);const b=Math.min(Math.max(0,soilLiquid(c)-residual),Math.max(0,e-a)*C((soilLiquid(c)-residual)/(fieldCapacity-residual))**2*(mulch?.42:1)*(1-.25*C((c.mossC||0)/.004))*(c.surfaceV>.002?.25:1));changeLandWater(c,"soilV",-b);evap(a+b,c);if(!c.pondCell)c.latentPending-=VAPORIZATION*(a+b);
       c.compaction=C(c.compaction-dt*(.006+c.moisture*.012+thaw*.8),0,1);c.erosion=C(c.erosion-dt*.0006,0,1);c.rootOxygen=C(c.rootOxygen+dt*.45*(C(1-.67*c.water-.35*(c.soilV/soilCap)-.30*c.compaction)-c.rootOxygen),.01,1);
@@ -110,9 +110,25 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       const a=delta>0?c:n,b=delta>0?n:c,q=Math.min(Math.abs(delta)*dt*.052*unfrozenFraction(a)**3,soilLiquid(a),soilCap-b.soilV);if(q>0){addLandWater(b,"soil",landWater(a,"soil",q,soilLiquid(a)));const t=a.soilTemp;changeLandWater(a,"soilV",-q);changeLandWater(b,"soilV",q,t);}
     }
     groundwater.step(dt,{pondLevel:pondSurface(),pondIn:(q,n,t,load)=>{pondAdd(q,t,5,load,"deep","baseflow");pondN+=n;},pondOut:req=>{const q=Math.min(req,pondLiquid),n=Math.min(pondN,pondN*q/Math.max(pondLiquid,1e-12)*.80);pondN-=n;let temp=0;const load=pondRemove(q,"seepage","deep",h=>{temp=h/(WATER_CP*q);});return {q,n,load,temp};},exportOut:(q,n,load)=>{exportWater(q,"groundwater");nExport+=n;exportCarbon(load);}});
-    // Fixed hydrology substeps with synchronized donor/receiver transfers.
-    // Maximum 0.10 model seconds per transport step, independently of render FPS.
-    const substeps=hydraulicSubsteps(cells,{dt,area,pondLevel:pondSurface(),edgeDistance:p=>terrain.edgeDistance(p)});for(let i=0;i<substeps;i++)flowStep(dt/substeps);
+    // Infiltration and surface routing share the calendar-scaled transport
+    // interval. Incoming runoff is available to infiltrate in the next
+    // substep instead of bypassing an entire forcing interval.
+    const substeps=hydraulicSubsteps(cells,{dt,area,pondLevel:pondSurface(),edgeDistance:p=>terrain.edgeDistance(p)}),subDt=dt/substeps;
+    for(let i=0;i<substeps;i++){
+      for(const c of cells){
+        if(c.pondCell||c.surfaceV<=1e-12||c.soilV>=soilCap)continue;
+        const potentialIn=infiltrationCapacity(c,area,subDt,c.infiltrationDepthM||0,mulchAt(c.p));
+        const infiltration=Math.max(0,Math.min(c.surfaceV,soilCap-c.soilV,potentialIn.volume));
+        if(infiltration>0){
+          c.infiltrationRateMmHr+=infiltration/area*WORLD.lengthMeters*3.6e6/(dt*CALENDAR_RATE);
+          c.infiltrationDepthM=C((c.infiltrationDepthM||0)+infiltration/area*WORLD.lengthMeters,0,3);
+          addLandWater(c,"soil",landWater(c,"surface",infiltration,c.surfaceV));
+          const t=c.surfaceTemp;changeLandWater(c,"surfaceV",-infiltration);changeLandWater(c,"soilV",infiltration,t);infiltrationTotal+=infiltration;
+        }
+      }
+      flowStep(subDt);
+    }
+    for(const c of cells)if(c.surfaceV<.00001)c.infiltrationDepthM*=Math.exp(-dt*.07);
     // Pond liquid/ice and vapor use the same volume ledger.
     const total=pondLiquid+pondIce,level=pondSurface(),pondArea=terrain.pondArea(level);
     // A shared air/pond sensible transfer and energy-limited phase transitions.

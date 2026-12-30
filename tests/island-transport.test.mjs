@@ -1,15 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {surfaceFluxPlan,createLandHeat,FUSION,VAPORIZATION} from "../js/island-transport.js";
+import {surfaceFluxPlan,hydraulicSubsteps,createLandHeat,FUSION,VAPORIZATION} from "../js/island-transport.js";
 import {createIslandWorld} from "../js/island-world.js";
+import {WORLD,CALENDAR_RATE} from "../js/island-core.js";
+import {ENV,manningFlow,soilRoughness} from "../js/island-environment.js";
 const make=(temp=13)=>Array.from({length:3},(_,i)=>({i,j:0,p:[i*.6,0],height:.25-i*.06,surfaceV:i===0?.014:0,temp,airTemp:temp,moisture:.4,wind:.1,sun:.5,snow:0,airCloud:.2,pondCell:false,neighbors:[]}));
 function connect(c){for(let i=0;i<c.length;i++)c[i].neighbors=c.filter((_,j)=>Math.abs(i-j)===1);return c;}
 const params=dt=>({dt,area:.36,pondLevel:0,edgeDistance:()=>5});
-function simulate(dt,reverse=false){const c=connect(make()),initial=c.reduce((s,c)=>s+c.surfaceV,0);for(let t=0;t<Math.round(1/dt);t++){const book=surfaceFluxPlan(reverse?[...c].reverse():c,params(dt));for(const d of book){assert(d.total<=d.src.surfaceV+1e-14);d.src.surfaceV-=d.total;}for(const d of book)for(const {dst,q} of d.targets)dst.surfaceV+=q;}assert(Math.abs(c.reduce((s,c)=>s+c.surfaceV,0)-initial)<1e-12);assert(c.every(c=>c.surfaceV>=-1e-12));return c.map(c=>c.surfaceV);}
+function simulate(dt,reverse=false){const c=connect(make()),initial=c.reduce((s,c)=>s+c.surfaceV,0);for(let t=0;t<Math.round(1/dt);t++){const book=surfaceFluxPlan(reverse?[...c].reverse():c,params(dt*16/CALENDAR_RATE));for(const d of book){assert(d.total<=d.src.surfaceV+1e-14);d.src.surfaceV-=d.total;}for(const d of book)for(const {dst,q} of d.targets)dst.surfaceV+=q;}assert(Math.abs(c.reduce((s,c)=>s+c.surfaceV,0)-initial)<1e-12);assert(c.every(c=>c.surfaceV>=-1e-12));return c.map(c=>c.surfaceV);}
 test("synchronized hydraulic flux is donor-limited, conservative and independent of traversal order",()=>{
   assert.deepEqual(simulate(.1),simulate(.1,true));
   const a=simulate(.2),b=simulate(.1),c=simulate(.05),err=(x,y)=>x.reduce((s,v,i)=>s+Math.abs(v-y[i]),0);
   assert(c[2]>0);assert(err(b,c)<err(a,c));console.log("Surface timestep refinement L1 m3",{coarse:err(a,c),refined:err(b,c)});
+});
+test("runoff and infiltration use the same calendar time, and fast flow remains head bounded",()=>{
+  assert.equal(ENV.hydraulicSecondsPerActiveSecond,CALENDAR_RATE);
+  const cell={surfaceV:.014,height:.25,pondCell:false,p:[0,0],neighbors:[]};
+  const sink={surfaceV:0,height:.19,pondCell:false,p:[.6,0],neighbors:[cell]};
+  cell.neighbors=[sink];
+  const dt=1e-7,depth=cell.surfaceV/WORLD.fieldArea;
+  const flow=manningFlow({depthM:depth*WORLD.lengthMeters,slope:(cell.height+depth-sink.height)/WORLD.fieldSpacing,widthM:WORLD.fieldSpacing*WORLD.lengthMeters,roughness:soilRoughness(cell)});
+  const demand=flow.discharge*dt*CALENDAR_RATE/WORLD.volumeM3;
+  const actual=surfaceFluxPlan([cell,sink],{...params(dt),area:WORLD.fieldArea})[0].total;
+  const expected=cell.surfaceV*(-Math.expm1(-1.5*Math.log1p(2*demand/cell.surfaceV/3)));
+  assert(Math.abs(actual-expected)/expected<1e-10);
+  const central={...cell,height:0,surfaceV:.014,neighbors:[]};
+  const surrounding=Array.from({length:4},(_,i)=>({...sink,height:0,neighbors:[central],p:[i,1]}));central.neighbors=surrounding;
+  const cells=[central,...surrounding],total=central.surfaceV;
+  assert(hydraulicSubsteps(cells,params(.2))>2);
+  for(let t=0;t<80;t++){const plan=surfaceFluxPlan(cells,params(.2));const min=Math.min(...cells.map(c=>c.surfaceV)),max=Math.max(...cells.map(c=>c.surfaceV));for(const e of plan)e.src.surfaceV-=e.total;for(const e of plan)for(const {dst,q} of e.targets)dst.surfaceV+=q;
+    assert(cells.every(c=>c.surfaceV>=min-1e-12&&c.surfaceV<=max+1e-12));assert(Math.abs(cells.reduce((s,c)=>s+c.surfaceV,0)-total)<1e-12);}
+  assert(cells.every(c=>Math.abs(c.surfaceV-total/5)<1e-6));
 });
 test("paired conduction, radiation and latent heat balance without creating energy",()=>{
   const c=connect(make()),heat=createLandHeat(c);c[0].surfaceTemp=22; // reset the test ledger to this explicit initial state

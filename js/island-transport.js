@@ -1,5 +1,5 @@
-import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=pore-12";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=pore-12";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=hydro-13";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=hydro-13";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
@@ -141,11 +141,12 @@ export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance,spacing=WO
   const result=[],L=WORLD.lengthMeters,width=spacing*L,seconds=dt*ENV.hydraulicSecondsPerActiveSecond;
   for(const c of cells){const volume=c.surfaceV;if(volume<1e-12)continue;if(c.pondCell){result.push({src:c,targets:[{dst:c,q:volume,velocity:0,shearPa:0}],total:volume});continue;}
     const head=c.height+volume/area,depth=volume/area,rough=soilRoughness(c),targets=[];
-    function route(dst,difference,face){if(difference<=1e-7)return;const slope=difference/spacing,n=dst&&!dst.pondCell?.5*(rough+soilRoughness(dst)):rough;const flow=manningFlow({depthM:depth*L,slope,widthM:width*face,roughness:n});const q=flow.discharge*seconds/WORLD.volumeM3,headLimit=area*difference*(dst&&!dst.pondCell?.45:.85);if(q>1e-12)targets.push({dst,q,headLimit,velocity:flow.velocity,shearPa:flow.shearPa});}
+    function route(dst,difference,face){if(difference<=1e-7)return;const slope=difference/spacing,n=dst&&!dst.pondCell?.5*(rough+soilRoughness(dst)):rough;const flow=manningFlow({depthM:depth*L,slope,widthM:width*face,roughness:n});const q=flow.discharge*seconds/WORLD.volumeM3,headLimit=area*difference*Math.min(.45,1/Math.max(c.neighbors.length+1,dst&&!dst.pondCell?dst.neighbors.length+1:1));if(q>1e-12)targets.push({dst,q,headLimit,velocity:flow.velocity,shearPa:flow.shearPa});}
     for(const n of c.neighbors)route(n,head-(n.pondCell?Math.max(n.height,pondLevel):n.height+n.surfaceV/area),1);
     if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&volume>.00001)route(null,depth+.020,Math.max(1,4-c.neighbors.length));
     // Integrate dV/dt = -K*V^(5/3) over the flux interval while holding hydraulic gradients fixed.
-    // The analytic donor limiter avoids one-step emptying at high Courant number; head caps prevent overshoot.
+    // The analytic donor limiter avoids one-step emptying at high Courant number.
+    // Symmetric degree-aware head caps prevent a multi-face exchange from overstepping local head bounds.
     const demand=targets.reduce((s,e)=>s+e.q,0);if(demand>0){const ratio=demand/volume,drained=-Math.expm1(-1.5*Math.log1p(2*ratio/3)),scale=drained/ratio;for(const e of targets){e.q=Math.min(e.q*scale,e.headLimit);delete e.headLimit;}const total=targets.reduce((s,e)=>s+e.q,0);if(total>1e-12)result.push({src:c,targets,total});}
   }return result;
 }
@@ -153,6 +154,8 @@ export function surfaceFluxPlan(cells,{dt,area,pondLevel,edgeDistance,spacing=WO
 // A Courant-like transport constraint uses the current water head and local
 // Manning velocity. Keep the former 0.10 s cap in calm conditions; subdivide
 // wet, steep flow without changing the master clock or visual cadence.
+// The work cap makes this a bounded reduced-order diffusive-wave solver;
+// a capped interval may exceed the target Courant number, not a full SWE solver.
 export function hydraulicSubsteps(cells,{dt,area,pondLevel,edgeDistance,spacing=WORLD.fieldSpacing,maxSteps=16,targetCourant=.25}){
  let maxVelocity=0;const L=WORLD.lengthMeters;
  for(const c of cells){if(c.pondCell||c.surfaceV<1e-8)continue;
