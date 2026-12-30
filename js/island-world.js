@@ -1,23 +1,23 @@
-import {initRoom,validRoom,stepRoom,roomStats,serviceBuilding,initResidentNeeds,validNeeds,initDuckWellbeing,validDuckWellbeing,stepDuckWellbeing,rememberWater,waterRisk,selectWater} from "./island-behavior.js?v=thermal-10b";
+import {initRoom,validRoom,stepRoom,roomStats,serviceBuilding,initResidentNeeds,validNeeds,initDuckWellbeing,validDuckWellbeing,stepDuckWellbeing,rememberWater,waterRisk,selectWater} from "./island-behavior.js?v=enthalpy-11b";
 import {CHEM_FIELDS} from "./island-chemistry.js?v=ecology-8";
-import {ENV,solarPosition,radiationBudget,terrainNormal,createAirHeat} from "./island-environment.js?v=thermal-10b";
-import {WORLD,CADENCE,MASTER_DT,FIELD_DT,FIELD_STRIDE,regionGeometry,createSimulationKernel,conservationAccounts,createConservationAudit,toPascal,timeDomains} from "./island-core.js?v=thermal-10b";
-import {DAY_SECONDS,INITIAL_PHASE,SEASONS,islandCalendar,seasonOffset,migrateCalendar,climateProfile,seasonalBlend,calendarWeather} from "./island-calendar.js?v=thermal-10b";
-import {wetLandCells,WATER_VISIBLE} from "./island-surface-water.js?v=thermal-10b";
+import {ENV,solarPosition,radiationBudget,terrainNormal,createAirHeat} from "./island-environment.js?v=enthalpy-11b";
+import {WORLD,CADENCE,MASTER_DT,FIELD_DT,FIELD_STRIDE,regionGeometry,createSimulationKernel,conservationAccounts,createConservationAudit,toPascal,timeDomains} from "./island-core.js?v=enthalpy-11b";
+import {DAY_SECONDS,INITIAL_PHASE,SEASONS,islandCalendar,seasonOffset,migrateCalendar,climateProfile,seasonalBlend,calendarWeather} from "./island-calendar.js?v=enthalpy-11b";
+import {wetLandCells,WATER_VISIBLE} from "./island-surface-water.js?v=enthalpy-11b";
 import {initNutrient,validNutrient,nutrientN,newLitter,validLitter,litterAir,shedLeaf,advanceLitter,advanceNutrient,driftLitter,nutrientStats} from "./island-litter.js?v=ecology-8";
 import {initSoilLife,checkSoilLife,soilLifeC,soilLifeN,soilLifeStats,advanceSoilLife,spreadGroundLife,soilMicrobialActivity} from "./island-soil-life.js?v=ecology-8";
-import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidents,residentViews,checkResidents,residentPosition} from "./island-residents.js?v=thermal-10b";
+import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidents,residentViews,checkResidents,residentPosition} from "./island-residents.js?v=enthalpy-11b";
 import {initTurf,advanceTurf,checkTurf,turfCarbon} from "./island-vegetation.js?v=ecology-8";
-import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=thermal-10b";
+import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=enthalpy-11b";
 import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=behavior-1";
-import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,herbPhenology,grazeTurf,accessibleTurfFood,affordableSnowWater,paySnowMelt,normalizeDuckCounters,advanceDuckHealth,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=thermal-10b";
-import {createLandHeat} from "./island-transport.js?v=thermal-10b";
+import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,herbPhenology,grazeTurf,accessibleTurfFood,affordableSnowWater,paySnowMelt,normalizeDuckCounters,advanceDuckHealth,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=enthalpy-11b";
+import {createLandHeat} from "./island-transport.js?v=enthalpy-11b";
 import {createTerrain} from "./island-terrain.js";
-import {cloudFields,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=thermal-10b";
-import {regionalNutrientDeposition,cloverFixation} from "./island-ecology-rates.js?v=thermal-10b";
-import {REFUGE,REFUGE_PARTS,initRefuge,validRefuge,refugePhase,refugeView,serviceRefuge,stepRefuge,interceptRefugeRoof,drinkRefuge as transferRefugeDrink,eatRefuge} from "./island-refuge.js?v=thermal-10b";
-import {createHydrology} from "./island-hydrology.js?v=thermal-10b";
-import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=thermal-10b";
+import {cloudFields,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=enthalpy-11b";
+import {regionalNutrientDeposition,cloverFixation} from "./island-ecology-rates.js?v=enthalpy-11b";
+import {REFUGE,REFUGE_PARTS,initRefuge,validRefuge,refugePhase,refugeView,serviceRefuge,stepRefuge,interceptRefugeRoof,drinkRefuge as transferRefugeDrink,eatRefuge} from "./island-refuge.js?v=enthalpy-11b";
+import {createHydrology} from "./island-hydrology.js?v=enthalpy-11b";
+import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=enthalpy-11b";
 // Pure simulation. No DOM, canvas, or browser scheduling dependencies.
       const forceLabels={rain:"Local rain",wind:"Wind gust",heat:"Warm air",cold:"Cold air",shade:"Shade",nutrient:"Nutrient deposit",seed:"Scattered seed",stone:"Dropped pebbles",leaf:"Falling leaves"};
       const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -403,7 +403,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
       }
       function drinkFromPond(volume){const quality=hydro.view().waterQuality,q=hydro.drink(volume,(c,n)=>{duckMetabolism.feces+=c;duckN+=n;});if(q>0){const penalty=clamp(quality.turbidity*.4+Math.abs(quality.pH-7.2)*.08+Math.max(0,4-quality.oxygen)*.08,0,1);duckHealth=clamp(duckHealth-q/.00075*penalty*.0015,0,1);rememberWater(duckWellbeing,"pond",penalty,seconds);}return q;}
       function drinkAtRefuge(q){const n=transferRefugeDrink(refuge,q,hydro.acceptRefugeWater);if(n>0)rememberWater(duckWellbeing,"refuge",0,seconds);return n;}
-      function maintainRefuge(dt){const c=localEnv(REFUGE.p),day=Math.floor(seconds/DAY_SECONDS);stepRefuge(refuge,dt,{ambient:c.airTemp,day,sun:daylight,heatEnabled:c.airTemp<12,exchangeAir:q=>airHeat.refugeExchange(c,q),roofDrain:(rain,snow)=>{const d=refugeOutlet();d.surfaceV+=rain;d.snowV+=snow;hydro.normalize(d);},evaporate:q=>hydro.releaseItemWater(q,false,REFUGE.p),spoil:(c,n)=>{carbon.deposit(localEnv(REFUGE.p),c);hydro.depositN(REFUGE.p,n);}});}
+      function maintainRefuge(dt){const c=localEnv(REFUGE.p),day=Math.floor(seconds/DAY_SECONDS);stepRefuge(refuge,dt,{ambient:c.airTemp,day,sun:daylight,heatEnabled:c.airTemp<12,exchangeAir:q=>airHeat.refugeExchange(c,q),roofDrain:(rain,snow)=>{const d=refugeOutlet();hydro.addSurfaceWater(d,rain,snow,c.airTemp);},evaporate:q=>hydro.releaseItemWater(q,false,REFUGE.p),spoil:(c,n)=>{carbon.deposit(localEnv(REFUGE.p),c);hydro.depositN(REFUGE.p,n);}});}
       function residentRefugeService(){const day=Math.floor(seconds/DAY_SECONDS),cold=airTemperature<8||seasonName==="winter";serviceRefuge(refuge,{returns:residents.reduce((s,r)=>s+r.returns,0),day,cold,waterInput:hydro.importRefugeWater,foodInput:(c,n)=>{carbon.input(c);nInput+=n;}});}
       function advanceLife(dt){
         const w=weatherNow,swim=swimmingAt(duckPos),warm=Math.max(0,airTemperature),dryRate=.008+daylight*.011+w.wind*.017+warm*.00055,local=localEnv(duckPos),sheltered=inRefuge(),c=sheltered?{...local,temp:refugePhase(refuge).temperature,wind:local.wind*.14,rain:local.rain*.04,water:local.water*.10}:local;

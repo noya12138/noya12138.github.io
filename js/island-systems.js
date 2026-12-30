@@ -1,6 +1,6 @@
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=thermal-10b";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=thermal-10b";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=thermal-10b";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=enthalpy-11b";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=enthalpy-11b";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=enthalpy-11b";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.

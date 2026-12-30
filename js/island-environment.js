@@ -1,6 +1,6 @@
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters} from "./island-core.js?v=thermal-10b";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters} from "./island-core.js?v=enthalpy-11b";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:16,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
@@ -58,8 +58,8 @@ export function soilRoughness(c){const roots=C((c.grassRoot||0)/.008),moss=C((c.
 export function manningFlow({depthM,slope,widthM,roughness}){if(depthM<=0||slope<=0||widthM<=0||roughness<=0)return {velocity:0,discharge:0,shearPa:0};const v=depthM**(2/3)*Math.sqrt(slope)/roughness;return {velocity:v,discharge:widthM*depthM*v,shearPa:ENV.waterDensity*WORLD.gravityMS2*depthM*slope};}
 export function criticalShear(c){const roots=C((c.grassRoot||0)/.008),moss=C((c.mossC||0)/.004);return 1.6+12*roots+7*moss+5*C(c.compaction||0)+9*C(c.ice||0);}
 export function infiltrationCapacity(c,area,dt,frontM,mulch=false){
- const dry=1-C(c.moisture||0),roots=C((c.grassRoot||0)/.008),moss=C((c.mossC||0)/.004);
- const k=2.9e-6*(1-.65*C(c.compaction||0))*(1-.90*C(c.ice||0))*(1+.35*roots+.24*moss+(mulch?.18:0));
+ const dry=1-C(c.soilSaturation??c.moisture??0),roots=C((c.grassRoot||0)/.008),moss=C((c.mossC||0)/.004);
+ const k=2.9e-6*(1-.65*C(c.compaction||0))*(1-.90*C(c.ice||0))*((c.soilV||0)>0?Math.max(0,1-(c.soilIceV||0)/c.soilV)**3:1)*(1+.35*roots+.24*moss+(mulch?.18:0));
  const rate=k*C(1+.11*dry*.35/Math.max(.018,frontM),1,5.5);
  return {volume:rate*area*WORLD.lengthMeters**2*CALENDAR_RATE*dt/WORLD.volumeM3,rateMmHr:rate*3.6e6};
 }

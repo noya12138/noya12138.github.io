@@ -8,7 +8,7 @@ import {WORLD} from "../js/island-core.js";
 import {spreadGroundLife} from "../js/island-soil-life.js";
 import {createPondColumn} from "../js/island-water-cycle.js";
 import {createIslandWorld,free} from "../js/island-world.js";
-import {createLandHeat} from "../js/island-transport.js";
+import {createLandHeat,landEnthalpy} from "../js/island-transport.js";
 
 const healthy={walking:false,swim:0,coldStress:0,heatStress:0,health:1,hydration:1};
 test("full-gut control supplies ordinary rest, walking, swimming; fasting depletes actual reserves",()=>{
@@ -82,7 +82,12 @@ test("depleted energy stores prioritize reachable food over indefinite rest",()=
 test("frozen pond and local snow trigger conserved autonomous winter hydration",()=>{
  const a=createIslandWorld({seed:17}),cp=a.saveState(),c=cp.field.filter(c=>!c.pondCell&&free(c.p)).sort((a,b)=>Math.hypot(a.p[0]-cp.state.duckPos[0],a.p[1]-cp.state.duckPos[1])-Math.hypot(b.p[0]-cp.state.duckPos[0],b.p[1]-cp.state.duckPos[1]))[0];
  const water=cp.hydrology,oldVolume=water.pondLiquid,column=createPondColumn(oldVolume);column.restore(water.column,oldVolume);const frozen=oldVolume*.95;column.remove(frozen);water.pondLiquid-=frozen;water.pondIce+=frozen;water.column=column.save();
- cp.state.iceCover=.95;const delta=water.duckWater-.00005;water.duckWater-=delta;c.snowV+=delta+.006;c.soilV-=.006;c.snow=Math.min(1,c.snowV/(WORLD.fieldArea*.085));c.moisture=c.soilV/(WORLD.fieldArea*.15);
+ // Construct the cold initial condition explicitly. Repartitioning liquid
+ // into snow and setting the skin temperature changes initial enthalpy;
+ // book the initialization difference instead of fabricating a live heat flux.
+ const initialH=landEnthalpy(c);
+ cp.state.iceCover=.95;const delta=water.duckWater-.00005;water.duckWater-=delta;c.snowV+=delta+.006;c.soilV-=.006;c.surfaceTemp=-5;c.snow=Math.min(1,c.snowV/(WORLD.fieldArea*.085));c.moisture=c.soilV/(WORLD.fieldArea*.15);c.soilSaturation=c.moisture;
+ cp.thermal.initial+=landEnthalpy(c)-initialH;
  cp.state.duckPos=c.p.slice();cp.state.pause=0;cp.state.route=[];cp.state.routeAt=0;cp.state.destination=null;
  const w=createIslandWorld({seed:17,checkpoint:cp});w.configure({season:"winter",weather:"snow",intensity:"strong",time:"day"},{immediate:true});
  for(let i=0;i<180&&!w.snapshot().duckMetabolism.snowWater;i++)w.advance(1/30);

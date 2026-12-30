@@ -1,4 +1,4 @@
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=thermal-10b";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=enthalpy-11b";
 // Sample real routed surface storage and hydraulic head on the rendered
 // terrain. Dry or inaccessible points do not create decorative puddles.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
