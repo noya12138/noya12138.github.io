@@ -89,7 +89,7 @@ export function mergeStatic(parent,filter=()=>true){
 export function brickFinish(material,seed=0){
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 islandBrickPos; varying vec3 islandBrickNormal;");
-    shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvec4 detailP=vec4(position,1.0);\n#ifdef USE_INSTANCING\n detailP=instanceMatrix*detailP;\n#endif\n islandBrickPos=(modelMatrix*detailP).xyz;islandBrickNormal=normal;");
+    shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvec4 detailP=vec4(position,1.0);\n#ifdef USE_INSTANCING\n detailP=instanceMatrix*detailP;\n#endif\n islandBrickPos=detailP.xyz;islandBrickNormal=normal;");
     shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 islandBrickPos; varying vec3 islandBrickNormal;");
     shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
       if(abs(islandBrickNormal.y)<0.5){
@@ -97,12 +97,15 @@ export function brickFinish(material,seed=0){
        float row=floor(m.y/0.092);
        vec2 grid=vec2(m.x/0.225+mod(row,2.0)*0.5,m.y/0.092);
        vec2 f=fract(grid);vec2 edge=min(f,1.0-f);
-       float mortar=1.0-smoothstep(0.012,0.040,min(edge.x,edge.y));
+       float mortar=1.0-smoothstep(0.015,0.041,min(edge.x,edge.y));
        float variation=fract(sin(dot(floor(grid),vec2(12.9898,78.233))+float(${seed})) * 43758.5453);
-       diffuseColor.rgb*=mix(0.91+variation*0.12,0.77,mortar*0.75);
+       float stain=0.5+0.5*sin(m.x*19.0+sin(m.y*6.0)*1.8)*sin(m.y*13.0+m.x*3.0);
+       float weather=0.91+variation*0.15-0.045*stain;
+       float lower=0.90+0.10*smoothstep(0.08,0.52,m.y);
+       diffuseColor.rgb*=mix(weather*lower,0.74,mortar*0.80);
       }`);
   };
-  material.customProgramCacheKey=()=> "island-brick-v1-"+seed;return material;
+  material.customProgramCacheKey=()=> "island-brick-v2-"+seed;return material;
 }
 export function grassWind(material){
   const time={value:0},wind={value:0};material.onBeforeCompile=shader=>{

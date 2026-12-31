@@ -1,4 +1,4 @@
-# noya12138.github.io - 0.0.4.0
+# noya12138.github.io - 0.1.4.0
 
 A self-contained 2D homepage and accelerated miniature 3D ecological sandbox.
 
@@ -329,3 +329,7 @@ Site JavaScript modules live in `js/`, tests in `tests/`, and third-party render
 The original compact island remains 395 environmental cells at 3 m spacing; the expansive experimental branch is separate. Detailed grass is built from 24 independent naturally curved, folded and tapered leaves per tuft instead of six, with nine deterministic morphology variants and the existing soil, rain, snow and biomass responses. No viewport-dependent deletion of vegetation geometry. The duck retains its physical size and behavior with refined feather, bill, eye and web-foot geometry; the timber refuge is now on the accessible east bank of the pond, fitted to the common navigation/collider geometry, with straw bedding, finite drinking water and grain.
 
 Local wind speed and direction drive pressure-dependent flexible foliage, grass, reed stems, cloth, umbrellas and duck feather components. Rooted stem bending uses a damped visual compliance and matching depth-pass deformation. The local wind field is interpolated from float rendering data. Physical loose-item forces and torques use the existing open ambient air boundary; wind abrasion of stone and windward masonry returns removed material through the existing sediment ledger. Airborne particulate supply and mechanical wind work are reduced-order open-boundary forcings, not independently resolved dust transport or a fully closed mechanical-energy model. Material wear coefficients and flexibility are representative, not field-calibrated.
+
+## Compact architectural finish 0.1.4.0
+
+The four original letter masks, foundations, door locations, Y transfer girders and their physical envelope are unchanged. Each building gains coordinated natural masonry and roofing colors, recessed glazed front/rear windows, exposed-side casements, stone jambs, lintels, drip sills, timber panel doors, metalwork, lanterns and fine staggered roof courses. Fascias, gutters and downpipes follow occupied wall segments. Existing building settlement, wetness, corrosion, snow, window illumination and roof-drip state still drive the finish. Decorative elements are finer than the existing coarse collider model; this is an architectural visualization refinement, not a new structural or hydraulic solver.

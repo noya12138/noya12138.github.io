@@ -1,4 +1,4 @@
-import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.0.4.0";
+import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.4.0";
 import * as THREE from "../vendor/three/three.module.js";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=C(v);return v*v*(3-2*v);};

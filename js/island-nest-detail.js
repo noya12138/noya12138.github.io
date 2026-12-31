@@ -1,7 +1,7 @@
 // Native geometry for the pond-bank refuge. Structural bounds come from the
 // same immutable components used by navigation, drainage and Rapier. Bedding
 // and tableware are furnishings, not new renewable food or water inventories.
-import {REFUGE,REFUGE_PARTS} from "./island-refuge.js?v=0.0.4.0";
+import {REFUGE,REFUGE_PARTS} from "./island-refuge.js?v=0.1.4.0";
 
 export function createNestDetail(THREE){
   const group=new THREE.Group();

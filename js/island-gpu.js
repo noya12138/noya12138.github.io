@@ -1,26 +1,27 @@
-import {createDetailedDuck} from "./island-duck-detail.js?v=0.0.4.0";
-import {createNestDetail} from "./island-nest-detail.js?v=0.0.4.0";
-import {createSoftWind,rootedGroupWind} from "./island-soft-wind.js?v=0.0.4.0";
-import {windVector,airDensity} from "./island-wind-physics.js?v=0.0.4.0";
-import {WORLD} from "./island-core.js?v=0.0.4.0";
-import {grassTuftDetailed} from "./island-grass-detail.js?v=0.0.4.0";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=0.0.4.0";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=0.0.4.0";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.0.4.0";
-import {surfaceWaterSample} from "./island-surface-water.js?v=0.0.4.0";
-import {createPeople} from "./island-people-render.js?v=0.0.4.0";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=0.0.4.0";
-import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=0.0.4.0";
-import {createRoofDrips} from "./island-drips.js?v=0.0.4.0";
-import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=0.0.4.0";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=0.0.4.0";
-import {materialResponse,buildingTransform} from "./island-materials.js?v=0.0.4.0";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=0.0.4.0";
-import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,needleSprig,instanceSet,mergeStatic,brickFinish,leafFlutter} from "./island-detail.js?v=0.0.4.0";
+import {buildingPalettes,buildFacade,facadeCrack} from "./island-architecture.js?v=0.1.4.0";
+import {createDetailedDuck} from "./island-duck-detail.js?v=0.1.4.0";
+import {createNestDetail} from "./island-nest-detail.js?v=0.1.4.0";
+import {createSoftWind,rootedGroupWind} from "./island-soft-wind.js?v=0.1.4.0";
+import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.4.0";
+import {WORLD} from "./island-core.js?v=0.1.4.0";
+import {grassTuftDetailed} from "./island-grass-detail.js?v=0.1.4.0";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=0.1.4.0";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=0.1.4.0";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.4.0";
+import {surfaceWaterSample} from "./island-surface-water.js?v=0.1.4.0";
+import {createPeople} from "./island-people-render.js?v=0.1.4.0";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=0.1.4.0";
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=0.1.4.0";
+import {createRoofDrips} from "./island-drips.js?v=0.1.4.0";
+import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=0.1.4.0";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=0.1.4.0";
+import {materialResponse,buildingTransform} from "./island-materials.js?v=0.1.4.0";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=0.1.4.0";
+import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,needleSprig,instanceSet,mergeStatic,brickFinish,leafFlutter} from "./island-detail.js?v=0.1.4.0";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=0.0.4.0";
+import {REFUGE,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=0.1.4.0";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -116,50 +117,23 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const buildings=[];
   for(let index=0;index<letters.length;index++){
     const grid=letters[index],b=buildingZones[index],cx=(b.x1+b.x2)/2,z=(b.z1+b.z2)/2,group=tag(new THREE.Group(),{kind:"building",index});scene.add(group);
-    const wall=brickFinish(physical([0xe3d6b1,0xcbd9c0,0xe6c18e,0xd9d5c7][index],{map:plasterMicro.map,normalMap:plasterMicro.normalMap,normalScale:new THREE.Vector2(.34,.34)}),index+1),roof=physical(0xb7b19d,{map:plasterMicro.map,normalMap:plasterMicro.normalMap}),frame=material(0xb7b5a1),glass=physical(0x486c76,{roughness:.16,metalness:0,ior:1.52,clearcoat:.18,emissive:0xffb862,emissiveIntensity:0}),door=material(0x59766d,{normalMap:barkMicro.normalMap,normalScale:new THREE.Vector2(.20,.20)}),plinth=material(0x798779,{map:stoneMicro.map,normalMap:stoneMicro.normalMap}),trim=material(0xebe3cb),metal=material(0x647979,{metalness:.45,roughness:.46}),brass=material(0xcaa75d,{metalness:.55,roughness:.4}),grime=material(0x9a9c8b);
-    const doorLeaves=[],interior=material(0x43504a);const hasDoor=(r,c)=>r===grid.length-1&&(c+index)%4===0&&grid[r][c]==="1";const occupied=(r,c)=>r>=0&&r<grid.length&&c>=0&&c<5&&grid[r][c]==="1";
-    box(group,plinth,cx,.045,z,2.62,.09,1.23);for(let j=0;j<10;j++)box(group,trim,cx-1.19+j*.265,.086,z+.60,.249,.028,.095);
-    for(let r=0;r<grid.length;r++){
-      for(let c=0;c<5;){
-        if(!occupied(r,c)){c++;continue;}if(hasDoor(r,c)){const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09;box(group,wall,x,y,z-.065,bw,bh,.91);box(group,wall,x-bw*.375,y,z+.474,bw*.25,bh,.13);box(group,wall,x+bw*.375,y,z+.474,bw*.25,bh,.13);box(group,wall,x,.572,z+.474,bw*.50,.116,.13);box(group,interior,x,.29,z+.392,.225,.40,.014);c++;continue;}let end=c+1;while(end<5&&occupied(r,end)&&!hasDoor(r,end))end++;
-        const x=startX+index*(5*bw+gap)+(c+end)*bw/2,y=(grid.length-r-.5)*bh+.09;
-        box(group,wall,x,y,z,(end-c)*bw,bh,1.04);
-        c=end;
-      }
-      for(let c=0;c<5;c++){if(!occupied(r,c))continue;const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09;
-        if(!occupied(r-1,c)){
-          box(group,roof,x,y+bh*.5+.035,z,bw+.032,.07,1.10);
-          box(group,trim,x,y+bh*.5-.016,z+.552,bw+.02,.035,.045);
-          box(group,metal,x,y+bh*.5+.025,z+.573,bw+.014,.018,.034);
-          for(let k=0;k<4;k++)box(group,metal,x-bw*.42+k*bw*.25,y+bh*.5+.073,z,.014,.012,1.06);
-          if(!occupied(r,c+1)){box(group,metal,x+bw*.48,y+bh*.5-.28,z+.563,.025,.53,.027);box(group,metal,x+bw*.48,y+bh*.5-.55,z+.585,.03,.04,.06);}
-        }
-        if(r===grid.length-1&&((c+index)%4===0)){
-          for(const side of [-1,1]){box(group,trim,x+side*.144,.31,z+.533,.038,.43,.048);box(group,frame,x+side*.114,.30,z+.560,.018,.39,.026);}box(group,trim,x,.525,z+.533,.32,.038,.048);box(group,frame,x,.490,z+.560,.25,.035,.026);const doorLeaf=new THREE.Group();doorLeaf.position.set(x-.105,.30,z+.581);group.add(doorLeaf);box(doorLeaf,door,.105,0,0,.21,.345,.021);doorLeaves.push({c,leaf:doorLeaf,angle:0,last:null});
-          box(group,trim,x,.515,z+.575,.32,.032,.051);box(group,plinth,x,.091,z+.60,.34,.075,.18);box(group,plinth,x,.047,z+.69,.38,.04,.15);
-          for(let j=0;j<3;j++)box(doorLeaf,frame,.037+j*.067,0,.013,.008,.315,.008);
-          box(doorLeaf,brass,.177,0,.022,.022,.025,.027);
-        }else if((r+c)%2===1){
-          const ww=.275+random01(index*79+r*7+c)*.035,hh=.20+random01(index*111+r*11+c)*.038;
-          box(group,trim,x,y,z+.53,ww+.035,hh+.045,.055);box(group,frame,x,y,z+.561,ww,hh,.026);box(group,glass,x,y,z+.579,ww-.047,hh-.037,.014);
-          box(group,frame,x,y,z+.591,.016,hh-.009,.013);box(group,frame,x,y+.015,z+.592,ww-.018,.013,.014);
-          box(group,trim,x,y-hh*.54,z+.585,ww+.07,.033,.116);box(group,plinth,x,y+hh*.56,z+.561,ww+.07,.029,.06);
-          if(random01(index*29+r*9+c)>.72){box(group,grime,x-ww*.32,y-hh*.77,z+.522,.020,.11,.002);}
-        }
-        if(c===4&&!occupied(r,c+1)&&r%2===0){box(group,trim,x+bw*.51,y,z,.04,.26,.32);box(group,frame,x+bw*.55,y,z,.024,.22,.28);box(group,glass,x+bw*.58,y,z,.014,.17,.24);box(group,trim,x+bw*.60,y-.115,z,.07,.027,.35);box(group,frame,x+bw*.59,y,z,.017,.18,.017);}
-      }
-    }
+    const palette=buildingPalettes[index];
+    const wall=brickFinish(physical(palette.wall,{map:plasterMicro.map,normalMap:plasterMicro.normalMap,normalScale:new THREE.Vector2(.45,.45)}),index+1),roof=physical(palette.roof,{map:plasterMicro.map,normalMap:plasterMicro.normalMap,normalScale:new THREE.Vector2(.30,.30)}),frame=material(palette.joinery),glass=physical(0x486c76,{roughness:.16,metalness:0,ior:1.52,clearcoat:.18,emissive:0xffb862,emissiveIntensity:0}),door=material(palette.joinery,{normalMap:barkMicro.normalMap,normalScale:new THREE.Vector2(.25,.25)}),plinth=material(0x797e73,{map:stoneMicro.map,normalMap:stoneMicro.normalMap}),trim=material(palette.trim),metal=material(0x647979,{metalness:.45,roughness:.46}),brass=material(0xcaa75d,{metalness:.55,roughness:.4}),interior=material(0x43504a);
+    const occupied=(r,c)=>r>=0&&r<grid.length&&c>=0&&c<5&&grid[r][c]==="1";
+    box(group,plinth,cx,.045,z,2.62,.09,1.23);
+    for(let j=0;j<10;j++){const o=box(group,trim,cx-1.19+j*.265,.086,z+.60,.249,.028,.095);o.userData.tint=.89+.10*random01(index*53+j);}
+    const detail=buildFacade(THREE,{group,box,materials:{wall,roof,frame,glass,door,plinth,trim,metal,brass,interior},grid,index,bw,bh,x0:startX+index*(5*bw+gap),z});
+    const {doorLeaves,eaves}=detail;
     // Steel transfer girders are recessed from the façade and anchored in the right core.
      if(index===2)for(const beam of yTransferBeams)box(group,metal,beam.x,beam.y,beam.z,beam.w,beam.h,beam.d);
      // Batch the static letter blocks, window frames and roof pieces by material.
-    const batches=new Map();for(const part of [...group.children]){if(part.geometry!==cube)continue;let batch=batches.get(part.material);if(!batch){batch=[];batches.set(part.material,batch);}part.updateMatrix();batch.push(part.matrix.clone());group.remove(part);}
-    for(const [mat,matrices] of batches){const batch=new THREE.InstancedMesh(cube,mat,matrices.length);matrices.forEach((m,i)=>batch.setMatrixAt(i,m));batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;group.add(batch);}
+    const batches=new Map();for(const part of [...group.children]){if(part.geometry!==cube)continue;let batch=batches.get(part.material);if(!batch){batch=[];batches.set(part.material,batch);}part.updateMatrix();batch.push({matrix:part.matrix.clone(),tint:part.userData.tint??1});group.remove(part);}
+    for(const [mat,matrices] of batches){const batch=new THREE.InstancedMesh(cube,mat,matrices.length);const tinted=matrices.some(q=>q.tint!==1);matrices.forEach((m,i)=>{batch.setMatrixAt(i,m.matrix);if(tinted)batch.setColorAt(i,new THREE.Color(m.tint,m.tint,m.tint));});batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;group.add(batch);}
     // Cracks are procedural line segments on occupied masonry cells; the
     // cumulative damage budget determines the count, not a looping animation.
-    const crackPoints=[];for(let r=0;r<grid.length;r++)for(let c=0;c<5;c++){if(!occupied(r,c)||random01(index*217+r*17+c*7)>.58)continue;const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09,seed=index*117+r*17+c,xx=x+(random01(seed+111)-.5)*bw*.42,zz=z+.524;const points=[[xx,y+bh*.41,zz],[xx+bw*.13,y+bh*.12,zz],[xx-bw*.12,y-bh*.05,zz],[xx+bw*.05,y-bh*.40,zz]];for(let k=0;k<points.length-1;k++)crackPoints.push(...points[k],...points[k+1]);}
+    const crackPoints=[];for(let r=0;r<grid.length;r++)for(let c=0;c<5;c++){if(!occupied(r,c)||random01(index*217+r*17+c*7)>.58)continue;const x=startX+index*(5*bw+gap)+(c+.5)*bw,y=(grid.length-r-.5)*bh+.09,seed=index*117+r*17+c,points=facadeCrack({x,y,z,bw,bh,seed});for(let k=0;k<points.length-1;k++)crackPoints.push(...points[k],...points[k+1]);}
     const crackGeo=new THREE.BufferGeometry();crackGeo.setAttribute("position",new THREE.Float32BufferAttribute(crackPoints,3));crackGeo.setDrawRange(0,0);const cracks=new THREE.LineSegments(crackGeo,new THREE.LineBasicMaterial({color:0x5e5147,transparent:true,opacity:.72,depthWrite:false}));cracks.visible=false;group.add(cracks);
-    const eaves=[];for(let c=0;c<5;c++){const r=grid.findIndex(row=>row[c]==="1");if(r>=0)eaves.push({x:startX+index*(5*bw+gap)+(c+.5)*bw,y:(grid.length-r)*bh+.12,z:z+.615});}
-    buildings.push({group,cx,z,eaves,doorLeaves,drips:createRoofDrips(),wall,roof,glass,metal,metalBase:metal.color.clone(),crackGeo,cracks,segments:crackPoints.length/6,wallBase:wall.color.clone(),transformKey:null});
+    buildings.push({group,cx,z,eaves,doorLeaves,detail:detail.stats,roofBase:roof.color.clone(),drips:createRoofDrips(),wall,roof,glass,metal,metalBase:metal.color.clone(),crackGeo,cracks,segments:crackPoints.length/6,wallBase:wall.color.clone(),transformKey:null});
   }
   const people=createPeople(scene,islandResidents);people.models.forEach((p,index)=>tag(p.root,{kind:"resident",index}));
   // Multiple branch orders and individually oriented instanced needles/leaves:
@@ -386,7 +360,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);updateLitterGround(v);lastGrass=t;}
     turfSide.color.set(p.rim);
-    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*.85));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.cracks.material.opacity=.20+.44*damage;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.wall.clearcoat=.01+.30*clamp(s.wallWater/.028)*(1-clamp(s.wallIce/.028));b.wall.clearcoatRoughness=.25+.20*corrosion;b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.roof.clearcoat=.01+.42*clamp(s.roofWater/.026+s.wet*.4)*(1-clamp(s.snow));b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);const occupants=v.residents?.filter(person=>person.building===i)||[],home=occupants.filter(person=>person.mode==="home"||person.mode==="sheltering").length;
+    for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*.85));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.cracks.material.opacity=.20+.44*damage;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.wall.clearcoat=.01+.30*clamp(s.wallWater/.028)*(1-clamp(s.wallIce/.028));b.wall.clearcoatRoughness=.25+.20*corrosion;b.roof.color.copy(b.roofBase).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.roof.clearcoat=.01+.42*clamp(s.roofWater/.026+s.wet*.4)*(1-clamp(s.snow));b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);const occupants=v.residents?.filter(person=>person.building===i)||[],home=occupants.filter(person=>person.mode==="home"||person.mode==="sheltering").length;
       const dew=windowDew(s.room,s.wallTemp);b.glass.color.lerp(scratch.set(0xbfcac5),dew*.62);b.glass.roughness=clamp(.12+.57*dew,.12,.69);b.glass.emissiveIntensity=s.light*(.35+night*1.6)*(occupants.length?.16+.84*home/occupants.length:1);
       for(const door of b.doorLeaves){const distance=Math.min(10,...occupants.filter(person=>person.door===door.c&&person.visible).map(person=>person.distance)),open=distance<.55?smooth(1-distance/.55):0;const dt=door.last===null?0:clamp(t-door.last,0,.25);door.last=t;door.angle=reducedMotion()?open*1.43:door.angle+(open*1.43-door.angle)*(1-Math.exp(-dt/.09));door.leaf.rotation.y=-door.angle;}}
     for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),stress=v.shakeStress[i],vital=v.treeVital[i],grown=crownAppearance(v.treeBiomass?.[i],p,vital,stress,i===0);
@@ -423,7 +397,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     for(let i=0;i<4;i++){const m=ripples[41+i],phase=(t*.23+i*.27)%1,r=.08+phase*.23;m.visible=v.iceCover<.4&&eco.pondVolume>.01;m.position.set(pond.x+.40*Math.sin(i*2.4)*extent,level+.012,pond.z+.23*Math.cos(i*2.4)*extent);m.scale.set(r,r*.66,1);m.material.opacity=.14*(1-phase);}
     footprints.count=Math.min(95,v.footprints.length);for(let i=0;i<footprints.count;i++){const f=v.footprints[i];tmp.position.set(f.p[0],terrainHeight(f.p)+.026,f.p[1]);tmp.rotation.set(-Math.PI/2,0,-f.yaw);const s=.075*DUCK_SCALE*(.6+.4*f.strength);tmp.scale.set(s,s*.65,1);tmp.updateMatrix();footprints.setMatrixAt(i,tmp.matrix);color.set(f.snow?0x829a99:0x526b44);footprints.setColorAt(i,color);}footprints.instanceMatrix.needsUpdate=true;if(footprints.instanceColor)footprints.instanceColor.needsUpdate=true;
     let flowCount=0;for(const c of v.fieldCells){if(!c.flowTo||c.flowRate<.00025||flowCount>=395)continue;const [x,z]=c.p,[a,b]=c.flowTo,k=flowCount*6,phase=(t*1.7+c.i*.31+c.j*.13)%1,dx=a-x,dz=b-z;const p1=[x+dx*phase,z+dz*phase],p2=[x+dx*Math.min(1,phase+.38),z+dz*Math.min(1,phase+.38)];flowArray.set([p1[0],terrainHeight(p1)+.035,p1[1],p2[0],terrainHeight(p2)+.035,p2[1]],k);flowCount++;}flowGeo.setDrawRange(0,flowCount*2);flowGeo.attributes.position.needsUpdate=true;flowLines.visible=flowCount>0&&!reducedMotion();weather(v);draw(true);
-    canvas.dataset.backend="three-webgl2";canvas.dataset.coreSchema=String(v.core?.schema||0);canvas.dataset.auditPassed=String(v.core?.audit?.ok??false);canvas.dataset.auditSamples=String(v.core?.audit?.samples||0);canvas.dataset.cloudBaseMeters=String(v.atmosphere?.cloudBaseM??"");canvas.dataset.regionWidthMeters=String(v.core?.region?.widthM||0);canvas.dataset.physics=v.physics?.enabled?"rapier-"+v.physics.version:"none";canvas.dataset.physicsBodies=String(v.physics?.bodies||0);canvas.dataset.physicsSteps=String(v.physics?.steps||0);canvas.dataset.physicsContacts=String(v.physics?.contacts||0);canvas.dataset.pondFill=String(eco.pondFill);canvas.dataset.waterBalance=String(eco.waterError);canvas.dataset.heatBalance=String(eco.landHeat?.error??0);canvas.dataset.vaporBalance=String(eco.vaporField?.error??0);canvas.dataset.pondHeatBalance=String(eco.waterQuality?.heatError??0);canvas.dataset.pondOxygenBalance=String(eco.waterQuality?.oxygenError??0);canvas.dataset.groundwaterVolume=String(eco.groundwater?.volume??0);canvas.dataset.carbonBalance=String(eco.carbon?.error??0);canvas.dataset.buildingTransforms=buildings.map(b=>b.transformKey).join("|");canvas.dataset.physicsBuildingTransforms=(v.physics?.buildingKeys||[]).join("|");canvas.dataset.materialDamage=String(eco.materials?.maxDamage??0);canvas.dataset.buildingDamage=String(eco.materials?.buildingDamage??0);canvas.dataset.duckDecision=String(v.brain?.decision??"roam");canvas.dataset.duckLifecycle=String(v.duckLifecycle?.phase??"alive");canvas.dataset.duckVisible=String(duck.visible);canvas.dataset.treeLifecycle=(v.treeLifecycle||[]).map(t=>t.phase).join("|");canvas.dataset.nutrientBalance=String(eco.nError);canvas.dataset.sedimentBalance=String(eco.sedimentError??0);canvas.dataset.terrainRevision=String(v.terrainRevision??0);canvas.dataset.fishCount=String(eco.waterQuality?.fishCount??0);canvas.dataset.roofStorage=String(eco.roofStorage??0);canvas.dataset.duckMemory=String(v.duckMemorySize??0);canvas.dataset.plants=String(eco.plants);canvas.dataset.revision=String(THREE.REVISION);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.visualDetail="compact-detail-0.0.4.0";canvas.dataset.grassTufts=String(grasses.reduce((sum,g)=>sum+g.mesh.count,0));canvas.dataset.grassBlades=String(grasses.reduce((sum,g)=>sum+g.mesh.count*24,0));canvas.dataset.foliageElements=String(trees.reduce((sum,tree)=>sum+tree.foliage.count,0));
+    canvas.dataset.backend="three-webgl2";canvas.dataset.coreSchema=String(v.core?.schema||0);canvas.dataset.auditPassed=String(v.core?.audit?.ok??false);canvas.dataset.auditSamples=String(v.core?.audit?.samples||0);canvas.dataset.cloudBaseMeters=String(v.atmosphere?.cloudBaseM??"");canvas.dataset.regionWidthMeters=String(v.core?.region?.widthM||0);canvas.dataset.physics=v.physics?.enabled?"rapier-"+v.physics.version:"none";canvas.dataset.physicsBodies=String(v.physics?.bodies||0);canvas.dataset.physicsSteps=String(v.physics?.steps||0);canvas.dataset.physicsContacts=String(v.physics?.contacts||0);canvas.dataset.pondFill=String(eco.pondFill);canvas.dataset.waterBalance=String(eco.waterError);canvas.dataset.heatBalance=String(eco.landHeat?.error??0);canvas.dataset.vaporBalance=String(eco.vaporField?.error??0);canvas.dataset.pondHeatBalance=String(eco.waterQuality?.heatError??0);canvas.dataset.pondOxygenBalance=String(eco.waterQuality?.oxygenError??0);canvas.dataset.groundwaterVolume=String(eco.groundwater?.volume??0);canvas.dataset.carbonBalance=String(eco.carbon?.error??0);canvas.dataset.buildingTransforms=buildings.map(b=>b.transformKey).join("|");canvas.dataset.physicsBuildingTransforms=(v.physics?.buildingKeys||[]).join("|");canvas.dataset.materialDamage=String(eco.materials?.maxDamage??0);canvas.dataset.buildingDamage=String(eco.materials?.buildingDamage??0);canvas.dataset.duckDecision=String(v.brain?.decision??"roam");canvas.dataset.duckLifecycle=String(v.duckLifecycle?.phase??"alive");canvas.dataset.duckVisible=String(duck.visible);canvas.dataset.treeLifecycle=(v.treeLifecycle||[]).map(t=>t.phase).join("|");canvas.dataset.nutrientBalance=String(eco.nError);canvas.dataset.sedimentBalance=String(eco.sedimentError??0);canvas.dataset.terrainRevision=String(v.terrainRevision??0);canvas.dataset.fishCount=String(eco.waterQuality?.fishCount??0);canvas.dataset.roofStorage=String(eco.roofStorage??0);canvas.dataset.duckMemory=String(v.duckMemorySize??0);canvas.dataset.plants=String(eco.plants);canvas.dataset.revision=String(THREE.REVISION);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.visualDetail="compact-detail-0.1.4.0";canvas.dataset.architectureDetails=JSON.stringify(buildings.map(b=>b.detail));canvas.dataset.grassTufts=String(grasses.reduce((sum,g)=>sum+g.mesh.count,0));canvas.dataset.grassBlades=String(grasses.reduce((sum,g)=>sum+g.mesh.count*24,0));canvas.dataset.foliageElements=String(trees.reduce((sum,tree)=>sum+tree.foliage.count,0));
   }
   // Absolute azimuth: 0° faces the long building frontage from +Z.
   // Fit the full allowed range once, not the current angle. The same orthographic
