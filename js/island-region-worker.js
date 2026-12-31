@@ -1,22 +1,25 @@
-import {createRegionalWorld} from "./island-regional-world.js?v=0.0.2.1";
-import {regionWeather,regionalSettings,regionalForcing,REGION_DEFAULTS} from "./island-region-weather.js?v=0.0.2.1";
-import {regionStatic,regionSnapshot,transferRegion} from "./island-region-snapshot.js?v=0.0.2.1";
-import {COLUMN_SCHEMA} from "./island-column.js?v=0.0.2.1";
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
-import {openRegionStore} from "./island-region-save.js?v=0.0.2.1";
-let world,settings={...REGION_DEFAULTS},store=null,saveStatus="Local storage unavailable",lastSaved=-1,busy=false;
+import {createRegionalWorld} from "./island-regional-world.js?v=0.0.3.0";
+import {regionWeather,regionalSettings,parallelRegionalForcing,REGION_DEFAULTS} from "./island-region-weather.js?v=0.0.3.0";
+import {regionStatic,regionSnapshot,transferRegion} from "./island-region-snapshot.js?v=0.0.3.0";
+import {COLUMN_SCHEMA} from "./island-column.js?v=0.0.3.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
+import {openRegionStore} from "./island-region-save.js?v=0.0.3.0";
+import {createPhysicalPool} from "./island-region-parallel.js?v=0.0.3.0";
+let pool=null,world,settings={...REGION_DEFAULTS},store=null,saveStatus="Local storage unavailable",lastSaved=-1,busy=false;
 const send=(kind,data={},arrays=[])=>postMessage({kind,...data},arrays);
-function snapshot(kind="snapshot"){const snap=regionSnapshot(world,regionWeather(world.time,settings,world.terrain.seed));send(kind,{snapshot:snap},transferRegion(snap));}
+function measuredSnapshot(){const start=performance.now(),snap=regionSnapshot(world,regionWeather(world.time,settings,world.terrain.seed)),buffers=transferRegion(snap);snap.performance={...(snap.performance??{}),...pool?.stats(),snapshotMs:performance.now()-start,transferBytes:buffers.reduce((sum,b)=>sum+b.byteLength,0)};return {snap,buffers};}
+function snapshot(kind="snapshot"){const {snap,buffers}=measuredSnapshot();send(kind,{snapshot:snap},buffers);}
 async function save(){if(!world||!store)return;try{const r=await store.save(world.save({typed:true}),settings);if(r.ok)lastSaved=world.time;saveStatus=r.message;send("save",{...r});}catch(e){send("save",{ok:false,message:"Regional save failed; previous save retained"});}}
 self.onmessage=async({data:m})=>{
  if(busy){send("busy",{id:m.id});return;}busy=true;
  try{
   if(m.kind==="init"){
+   const requested=m.parallelWorkers??(navigator.hardwareConcurrency>=32?16:navigator.hardwareConcurrency>=16?8:navigator.hardwareConcurrency>=8?4:0);pool=createPhysicalPool({workers:requested});
    let recovered=null;try{store=await openRegionStore();recovered=await store.load();saveStatus=recovered.message;}catch(e){saveStatus="Local storage unavailable";}
    try{world=createRegionalWorld({checkpoint:recovered?.checkpoint??null,seed:recovered?.checkpoint?.seed??12138});settings=regionalSettings({...REGION_DEFAULTS,...recovered?.settings},{},world.time);if(recovered?.checkpoint)lastSaved=world.time;}catch(e){store?.close();store=null;saveStatus="Existing regional save retained; incompatible checkpoint";world=createRegionalWorld();}
-   const terrain=regionStatic(world.terrain),snap=regionSnapshot(world,regionWeather(world.time,settings,world.terrain.seed));send("ready",{terrain,snapshot:snap,saveStatus},[...transferRegion(terrain),...transferRegion(snap)]);
+   const terrain=regionStatic(world.terrain),{snap,buffers}=measuredSnapshot();send("ready",{terrain,snapshot:snap,saveStatus},[...transferRegion(terrain),...buffers]);
   }else if(m.kind==="step"){
-   if(!world)throw Error("World not initialized");const dt=m.dt??60;if(Array.isArray(settings.shades))settings={...settings,shades:settings.shades.filter(q=>q.until>world.time)};const w=regionWeather(world.time+dt*.5,settings,world.terrain.seed);world.advance(dt,regionalForcing(world,w),{surfaceSubsteps:Math.max(1,Math.ceil(dt/Number(settings.hydraulicStep)))});snapshot();
+   if(!world)throw Error("World not initialized");const dt=m.dt??60;if(Array.isArray(settings.shades))settings={...settings,shades:settings.shades.filter(q=>q.until>world.time)};const w=regionWeather(world.time+dt*.5,settings,world.terrain.seed);pool.resetStats();const forcingBegin=performance.now(),forcing=await parallelRegionalForcing(world,w,pool),forcingMs=performance.now()-forcingBegin;const result=await world.advanceParallel(dt,forcing,{surfaceSubsteps:Math.max(1,Math.ceil(dt/Number(settings.hydraulicStep)))},pool);result.performance.forcingMs=forcingMs;snapshot();
    if(world.time-lastSaved>=600)await save();
   }else if(m.kind==="configure"){settings=regionalSettings(settings,m.settings,world.time);snapshot();}
   else if(m.kind==="save"){await save();}

@@ -2,7 +2,7 @@
 // buffers, ledger metadata and clock; no array-to-JSON expansion. gzip when
 // available. The checksum covers metadata and all field bytes. IndexedDB uses
 // atomic transactions and protects concurrent-tab updates and recoverable saves.
-import {ISLAND_VERSION} from "./island-version.js?v=0.0.2.1";
+import {ISLAND_VERSION} from "./island-version.js?v=0.0.3.0";
 const DB_NAME="noya-island-"+ISLAND_VERSION,STORE="state",MAGIC=0x4e595231,MAX=512*1024*1024;
 const table=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0;});
 function crc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++)c=(c>>>8)^table[(c^bytes[i])&255];return (c^0xffffffff)>>>0;}

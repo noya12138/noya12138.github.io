@@ -1,4 +1,4 @@
-# noya island - 0.0.2.1
+# noya island - 0.0.3.0
 
 A static personal homepage (2D duck included) and one interactive 3D terrestrial cutaway. Click 3D or open ?view=3d. There is only one 3D island: 109,991 square metres, 109,991 real 1 x 1 m control volumes, 219,219 shared faces. No former layout selector or alternate solver.
 
@@ -6,7 +6,7 @@ A static personal homepage (2D duck included) and one interactive 3D terrestrial
 Use Major.Minor.Build.Revision (four unsigned integers), centralized in js/island-version.js. Major 0 is pre-release; Minor represents major subsystem evolution, Build an integrated feature build, Revision a fix. The exact application version selects the local checkpoint namespace and must match the checkpoint version. No old checkpoint migration or compatibility code while Major is 0; former browser databases are not erased automatically. Source history remains in Git, not in runtime files. Updating the version also updates module cache keys.
 
 ## Model
-The single Worker advances explicit SI physical seconds and a deterministic Gregorian calendar. The 109,991 control volumes retain 1 m physical resolution. One extensive ledger includes water, energy (latent, chemical, mechanical, capillary free energy and gravitational), carbon, oxygen, nitrogen, phosphorus, solids, calcium, alkalinity and horizontal momentum; plant allocation is a separate dimensionless accounting coordinate. The open boundary has explicit actual exchanges. There is no forced restoration of biodiversity, water, nutrients or energy.
+The coordinator Worker advances explicit SI physical seconds with a deterministic pool of independent proposal Workers and a deterministic Gregorian calendar. The 109,991 control volumes retain 1 m physical resolution. One extensive ledger includes water, energy (latent, chemical, mechanical, capillary free energy and gravitational), carbon, oxygen, nitrogen, phosphorus, solids, calcium, alkalinity and horizontal momentum; plant allocation is a separate dimensionless accounting coordinate. The open boundary has explicit actual exchanges. There is no forced restoration of biodiversity, water, nutrients or energy.
 
 - Dynamic landforms: two grain classes, bed and suspended stocks, organic/nutrient transfer, shear stress and actual accepted face discharge, settling, porous sediments, freeze/thaw, weathering of known mineral fragments, real elevation and surface permeability.
 - Coupled hydrology: Green-Ampt wetting memory, van Genuchten-Mualem matric head and its independently integrated free energy; bidirectional root/vadose/aquifer exchanges, lake-bed resistance and real groundwater baseflow.
@@ -20,6 +20,9 @@ The GPU scene independently plays only verified chronological motion (normal int
 
 ## Revision 0.0.2.1
 Lake organic sediment fluxes are checked as separate simultaneous gross exchanges, preventing round-off from nearly cancelling phosphorus flows. No audit tolerances or physical spatial/temporal resolution are changed. The previous revision reproducibly stopped at cell 99342 after 40 s under default weather (phosphorus residual -1.1583759750010173e-24 kg). The regression reproduces the cancellation on a shallow lake cell and checks individual physical transfers. The corrected revision passed all 10 consecutive 10 s intervals (100 s) in the full region with default weather in a hardware-accelerated browser.
+
+## Build 0.0.3.0
+Precision-preserving spatial proposal parallelism and GPU rendering optimizations. The coordinator chooses up to 16 workers based on browser-reported hardware concurrency; the optional URL parameter `?workers=0`, `4`, `8` or `16` selects a reproducible benchmark configuration. The physical grid, state precision, time steps, ledger checks and visual details are unchanged. See PERFORMANCE.md for architecture and measured results.
 
 ## Validation
 Run `node --test --test-concurrency=2`. The only runtime is the current regional dependency closure plus the original 2D homepage. Tests cover controlled physical budgets, old-feature restoration, seasonal changes, actual complete region and version-only persistence. See PRECISION-RESTORATION.md for measurements and remaining scope; REGION-UNIFIED.md is the historical 0.0.1.0 baseline.

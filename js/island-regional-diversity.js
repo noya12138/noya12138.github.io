@@ -1,7 +1,7 @@
 // Sparse ecological cohorts at real 1 m cells; wild stocks are single ledger
 // fields, not a dense 110k x species x nutrient allocation. Each cohort
 // records actual C, water-equivalent, N/P, chemical/sensible/gravity energy.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
 // Saturation calculation supplied by the physical column to avoid a module cycle.
 const saturationKg=(T,v)=>{const C=clamp(T,-70,75),p=C<0?611.15*Math.exp(22.452*C/(272.55+C)):610.94*Math.exp(17.625*C/(243.04+C));return v*p/(461.5*(C+273.15));};
 const DAY=86400,J=39e6,CP=4186,LV=2450000,CV=1850,OX=32/12,G=9.81;

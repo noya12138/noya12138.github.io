@@ -3,19 +3,20 @@
 // as an unrelated state. Liquid water at 0 C is the common enthalpy datum.
 // No empirical energy resets. Air is an effective fixed-depth local column;
 // its boundary exchange is an explicit external flux, not closed atmosphere CFD.
-import {createVolumeLedger,createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
-import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-biochemical.js?v=0.0.2.1";
-import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=0.0.2.1";
-import {GRAVITY_FIELDS,geometryPotential,createTerrainEnergy} from "./island-terrain-energy.js?v=0.0.2.1";
-import {BUILD_FIELDS} from "./island-regional-buildings.js?v=0.0.2.1";
-import {AGENT_FIELDS} from "./island-regional-agents.js?v=0.0.2.1";
-import {FOODWEB_FIELDS} from "./island-regional-foodweb.js?v=0.0.2.1";
-import {ITEM_FIELDS} from "./island-regional-items.js?v=0.0.2.1";
-import {TREE_FIELDS} from "./island-region-trees.js?v=0.0.2.1";
-import {WILD_FIELDS} from "./island-regional-diversity.js?v=0.0.2.1";
-import {LAKE_FIELDS} from "./island-regional-lake.js?v=0.0.2.1";
-import {MATRIC_FIELDS,initialMatric,createMatricEnergy} from "./island-soil-hydraulics.js?v=0.0.2.1";
-import {EROSION_FIELDS} from "./island-regional-erosion.js?v=0.0.2.1";
+import {runPhysicalStages} from "./island-region-parallel.js?v=0.0.3.0";
+import {createVolumeLedger,createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
+import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-biochemical.js?v=0.0.3.0";
+import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=0.0.3.0";
+import {GRAVITY_FIELDS,geometryPotential,createTerrainEnergy} from "./island-terrain-energy.js?v=0.0.3.0";
+import {BUILD_FIELDS} from "./island-regional-buildings.js?v=0.0.3.0";
+import {AGENT_FIELDS} from "./island-regional-agents.js?v=0.0.3.0";
+import {FOODWEB_FIELDS} from "./island-regional-foodweb.js?v=0.0.3.0";
+import {ITEM_FIELDS} from "./island-regional-items.js?v=0.0.3.0";
+import {TREE_FIELDS} from "./island-region-trees.js?v=0.0.3.0";
+import {WILD_FIELDS} from "./island-regional-diversity.js?v=0.0.3.0";
+import {LAKE_FIELDS} from "./island-regional-lake.js?v=0.0.3.0";
+import {MATRIC_FIELDS,initialMatric,createMatricEnergy} from "./island-soil-hydraulics.js?v=0.0.3.0";
+import {EROSION_FIELDS} from "./island-regional-erosion.js?v=0.0.3.0";
 export const THERMO=Object.freeze({water:4186,ice:2100,dryAir:1005,vapor:1850,fusion:333700,vaporization:2450000,gravity:9.81});
 export const MEDIA=Object.freeze(["surface","root","vadose","aquifer","pool"]);
 export const COLUMN_SCHEMA=Object.freeze([
@@ -124,11 +125,16 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  const reaction4=(i,k1,k2,k3,k4,m,h)=>{if(m===0)return;quad[0]=k1;quad[1]=k2;quad[2]=k3;quad[3]=k4;quadQ[0]=-m;quadQ[1]=m;quadQ[2]=-h;quadQ[3]=h;batch.add(i,i,quad,quadQ);};
  function commit(){if(batch.view().size)ledger.stepBatch(batch);batch.reset();}
  function phaseBatch(cells=null){const N=cells?.length??count;if(gravitationalGeometry)for(let j=0;j<N;j++){const i=cells?cells[j]:j;const m=f.roofWater[i]+f.roofIce[i];if(m>0){const d=clamp(-f.roofH[i]/LF,0,m)-f.roofIce[i];reaction2(i,indexes.roofWater,indexes.roofIce,d);}}for(let j=0;j<N;j++){const i=cells?cells[j]:j,m=f.cloud[i]+f.cloudIce[i],h=f.cloudH[i];if(m>0){const d=clamp(-h/LF,0,m)-f.cloudIce[i];reaction2(i,indexes.cloud,indexes.cloudIce,d);}}for(const p of MEDIA){if(p==="root"||p==="vadose")continue;const liq=f[p+"Water"],ice=f[p+"Ice"],H=f[p+"H"];for(let j=0;j<N;j++){const i=cells?cells[j]:j,m=liq[i]+ice[i],h=H[i];if(ice[i]===0&&h>=0||liq[i]===0&&h<=-LF*m)continue;const d=clamp(-h/LF,0,m)-ice[i];reaction2(i,waterKeys[p],iceKeys[p],d);}}commit();matric.reconcile(cells);}
- function advanceBatch(dt,forcing={},geometry={}){
+ function* advanceBatchStages(dt,forcing={},geometry={}){
   if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid physical interval");roofShortwave.fill(0);
   const value=(k,i,defaultValue)=>{const v=forcing[k],n=v===undefined?defaultValue:typeof v==="number"?v:v[i];if(!Number.isFinite(n))throw Error("Nonfinite forcing "+k);return n;};
   const geo=(k,i,defaultValue)=>{const v=geometry[k],n=v===undefined?defaultValue:typeof v==="number"?v:v[i];if(!Number.isFinite(n))throw Error("Nonfinite geometry "+k);return n;};
   const absorption=i=>geo("surfaceOnly",i,0)>.5?"surface":geo("poolCover",i,0)>.5?"pool":"surface";
+  function cloudTask(kind){
+   const fields={dryAir:f.dryAir,co2C:f.co2C,co2O:f.co2O,o2:f.o2,vapor:f.vapor,airH:f.airH,cloud:f.cloud,cloudIce:f.cloudIce,cloudH:f.cloudH},scalar={};
+   for(const key of ["cloudHeight","cloudLift","precipitationMaxRate"]){const q=forcing[key];if(q!==undefined){if(typeof q==="number")scalar[key]=q;else fields[key]=q;}}
+   return {kind,count,fields,params:{dt,area,airVolume,scalar}};
+  }
   // Boundary radiation in W/m² (net reflected shortwave and longwave supplied
   // by renderer-independent atmosphere). External advective exchange is tied
   // to a physical renewal timescale, with signed sensible/vapor energy.
@@ -175,42 +181,34 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
   // Saturated near-ground air and the finite lifted fraction both feed
   // condensate. A rising parcel cools approximately adiabatically; its
   // water/latent heat and gravitational lifting work remain real ledger terms.
-  for(let i=0;i<count;i++){
-    const T=airTemp(i),v=get("vapor",i),excess=v-saturationKg(T,airVolume),height=value("cloudHeight",i,0),lift=value("cloudLift",i,0),cloudT=height>0?Math.max(-60,T-.0065*height):T,cloudSpecific=cloudT<0?CI*cloudT-LF:CP*cloudT;let ground=0;
-    if(excess>0){const dry=CA*dryMass(i),H=get("airH",i);let lo=0,hi=Math.min(v,excess);for(let n=0;n<32;n++){const m=(lo+hi)*.5,t=(H-cloudSpecific*m-LV*(v-m))/(dry+CV*(v-m));if(v-m>saturationKg(t,airVolume))lo=m;else hi=m;}ground=lo*(-Math.expm1(-dt/180));}
-    const lifted=height>0?Math.max(0,v-ground-saturationKg(cloudT,airVolume*Math.exp(height/8500)))*(-Math.expm1(-Math.max(0,lift)*dt/Math.max(50,height))):0,m=Math.min(v,ground+lifted);
-    if(m>0)reaction4(i,indexes.vapor,cloudT<0?indexes.cloudIce:indexes.cloud,indexes.airH,indexes.cloudH,m,cloudSpecific*m);
-   }
+  {
+   const c=yield cloudTask("cloud-condense");
+   for(let i=0;i<count;i++)if(c.mass[i]>0)reaction4(i,indexes.vapor,c.frozen[i]?indexes.cloudIce:indexes.cloud,indexes.airH,indexes.cloudH,c.mass[i],c.energy[i]);
+  }
   commit();gravity?.reconcile({heat:"airH",only:["air","cloud"]});phaseBatch();
   if(forcing.cloudHeight!==undefined){for(let i=0;i<count;i++){const m=f.cloud[i]+f.cloudIce[i];if(m<=0)continue;const targetT=Math.max(-60,airTemp(i)-.0065*value("cloudHeight",i,0)),targetH=m*(targetT<0?CI*targetT-LF:CP*targetT),q=(targetH-f.cloudH[i])*(-Math.expm1(-dt/300));reaction2(i,indexes.airH,indexes.cloudH,q);}commit();phaseBatch();}
   // Subsaturated air evaporates cloud even in the absence of rain. The
   // effective exposed condensate fraction is bounded by uplift and actual
   // moist-air equilibrium; its latent cooling is not a prescribed fade.
-  for(let i=0;i<count;i++){const liquid=f.cloud[i],ice=f.cloudIce[i],m=liquid+ice;if(m<=0)continue;const T=airTemp(i),v=f.vapor[i],deficit=saturationKg(T,airVolume)-v;if(deficit<=0)continue;
-   const specific=f.cloudH[i]/m,dry=CA*dryMass(i),H=f.airH[i],lift=value("cloudLift",i,0);let a=0,b=Math.min(m,deficit*(-Math.expm1(-dt/600))/(1+Math.max(0,lift)/.15));for(let j=0;j<24;j++){const q=(a+b)*.5,t=(H+specific*q-LV*(v+q))/(dry+CV*(v+q));if(v+q<=saturationKg(t,airVolume))a=q;else b=q;}
-   if(a>1e-15){const q=a*(liquid/m),r=a-q;batch.add(i,i,[indexes.cloud,indexes.cloudIce,indexes.cloudH,indexes.vapor,indexes.airH],[-q,-r,-specific*a,a,specific*a]);}
+  {
+   const c=yield cloudTask("cloud-evaporate");
+   for(let i=0;i<count;i++)if(c.vaporMass[i]>1e-15)batch.add(i,i,[indexes.cloud,indexes.cloudIce,indexes.cloudH,indexes.vapor,indexes.airH],[-c.mass[i],-c.secondMass[i],-c.energy[i],c.vaporMass[i],c.energy[i]]);
   }
   commit();gravity?.reconcile({heat:"airH",only:["air","cloud"]});phaseBatch();
   airMechanics?.snapshot();
-  const fall=-Math.expm1(-dt/1200);precipitationLiquid.fill(0);precipitationIce.fill(0);
-  for(let i=0;i<count;i++){
-    const p=absorption(i),liquid=get("cloud",i),ice=get("cloudIce",i);
-    if(liquid+ice>0){
-      const stock=liquid+ice,limit=forcing.precipitationMaxRate===undefined?Infinity:Math.max(0,value("precipitationMaxRate",i,0))*area*dt,fallen=Math.min(stock*fall,limit),specific=get("cloudH",i)/stock,mixLiquid=liquid/stock;
-      if(fallen<=1e-15)continue;
-      // Falling droplets/crystals first encounter the unsaturated lower column.
-      // Evaporation/sublimation transfers cloud enthalpy into moist air, whose
-      // larger vapor latent enthalpy cools it. Bound by the cooled saturation
-      // equilibrium; neither evaporation nor precipitation invents water.
-      const v=get("vapor",i),dry=CA*dryMass(i),H=get("airH",i);let lo=0,hi=fallen;
-      if(v<saturationKg(airTemp(i),airVolume))for(let j=0;j<28;j++){const m=(lo+hi)*.5,T=(H+specific*m-LV*(v+m))/(dry+CV*(v+m));if(v+m<=saturationKg(T,airVolume))lo=m;else hi=m;}
-      const virga=lo,ground=fallen-virga,rawL=ground*mixLiquid,rawIce=ground-rawL,meltingHeat=Math.max(LF,-specific),warm=airTemp(i),melt=warm>0?Math.min(rawIce*(1-Math.exp(-warm*Math.max(1,value("cloudHeight",i,0))/160)),Math.max(0,(CA*dryMass(i)+CV*v)*warm)/meltingHeat):0,l=rawL+melt,s=rawIce-melt,h=specific*ground+melt*meltingHeat,roof=geo("roofCover",i,0)>.5;
-      precipitationLiquid[i]=l;precipitationIce[i]=s;
-      batch.add(i,i,[indexes.cloud,roof?indexes.roofWater:waterKeys[p],indexes.cloudIce,roof?indexes.roofIce:iceKeys[p],indexes.cloudH,roof?indexes.roofH:heatKeys[p],indexes.vapor,indexes.airH],[-fallen*mixLiquid,l,-(fallen-fallen*mixLiquid),s,-specific*fallen,h,virga,specific*virga-melt*meltingHeat]);
-    }
+  precipitationLiquid.fill(0);precipitationIce.fill(0);
+  {
+   const c=yield cloudTask("cloud-precipitate");
+   for(let i=0;i<count;i++){
+    if(!(c.mass[i]+c.fallenIce[i]>0))continue;
+    const p=absorption(i),roof=geo("roofCover",i,0)>.5;
+    precipitationLiquid[i]=c.groundWater[i];precipitationIce[i]=c.groundIce[i];
+    batch.add(i,i,[indexes.cloud,roof?indexes.roofWater:waterKeys[p],indexes.cloudIce,roof?indexes.roofIce:iceKeys[p],indexes.cloudH,roof?indexes.roofH:heatKeys[p],indexes.vapor,indexes.airH],[-c.mass[i],c.groundWater[i],-c.fallenIce[i],c.groundIce[i],-c.energy[i],c.groundEnergy[i],c.secondMass[i],c.airEnergy[i]]);
+   }
   }
   commit();airMechanics?.massExchange();gravity?.reconcile({heat:"surfaceH",only:["air","cloud","surface","pool","roof"]});phaseBatch();bio.turnover(dt,{seasonStress:forcing.seasonStress??0,calendar:forcing.calendar,porosity:terrainGeometry?.porosity});airMechanics?.snapshot();bio.respire(dt,{includeLitter:!foodWeb,calendar:forcing.calendar,porosity:terrainGeometry?.porosity});airMechanics?.massExchange();gravity?.reconcile({heat:"rootH",only:["air","root","vadose","plant","litter","mineral","microbe","vadoseSolute"]});phaseBatch();
  }
+ function advanceBatch(dt,forcing,geometry){return runPhysicalStages(advanceBatchStages(dt,forcing,geometry));}
  function domainCheck(){for(let i=0;i<count;i++){if(!Number.isFinite(airTemp(i)))throw Error("Invalid air temperature");for(const p of MEDIA)if(!Number.isFinite(local(p,i).T))throw Error("Invalid "+p+" temperature");}}
- return {ledger,mat,matrixCapacity,area,airVolume,airTemp,saturationKg:T=>saturationKg(T,airVolume),local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,domainCheck,bio,dryMass,airMechanics,gravity,matric,precipitationLiquid,precipitationIce,roofShortwave};
+ return {ledger,mat,matrixCapacity,area,airVolume,airTemp,saturationKg:T=>saturationKg(T,airVolume),local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,advanceBatchStages,domainCheck,bio,dryMass,airMechanics,gravity,matric,precipitationLiquid,precipitationIce,roofShortwave};
 }

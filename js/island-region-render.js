@@ -2,11 +2,11 @@
 // worker snapshots. A shared-corner mesh preserves all 1 m land cells. LOD is
 // visual (instancing and texture); never reduces the simulation resolution.
 import * as THREE from "../vendor/three/three.module.js";
-import {microSurface,textureRepeat,rockShape,grassTuft,leafShape,needleSprig,organicVolume,webbedFoot,brickFinish,windFlex,seededRandom,wildlifeGeometry} from "./island-region-detail.js?v=0.0.2.1";
-import {createRegionalOptics} from "./island-region-optics.js?v=0.0.2.1";
-import {createDetailedRegionalVegetation} from "./island-region-vegetation-visual.js?v=0.0.2.1";
-import {createRegionalResidentVisual} from "./island-region-people-detail.js?v=0.0.2.1";
-import {createMotionPlayback,pathPose} from "./island-region-playback.js?v=0.0.2.1";
+import {microSurface,textureRepeat,rockShape,grassTuft,leafShape,needleSprig,organicVolume,webbedFoot,brickFinish,windFlex,seededRandom,wildlifeGeometry} from "./island-region-detail.js?v=0.0.3.0";
+import {createRegionalOptics} from "./island-region-optics.js?v=0.0.3.0";
+import {createDetailedRegionalVegetation} from "./island-region-vegetation-visual.js?v=0.0.3.0";
+import {createRegionalResidentVisual} from "./island-region-people-detail.js?v=0.0.3.0";
+import {createMotionPlayback,pathPose} from "./island-region-playback.js?v=0.0.3.0";
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),random=(i,s=1)=>{let n=Math.imul(i+17,2654435761)^s;n=Math.imul(n^(n>>>15),1597334677);return ((n^(n>>>16))>>>0)/4294967296;};
 const palette=[0x6d9654,0x436f45,0xaba370,0x54896a,0x83a075,0x497683,0x969486,0xa7ac88,0xc8b68b].map(c=>new THREE.Color(c));
 const waterColor=new THREE.Color(0x4b8592),iceColor=new THREE.Color(0xd7e7e6),brown=new THREE.Color(0x927b51);
@@ -50,11 +50,41 @@ export function smoothWaterNormals(positions){
  for(let i=0;i<n.length;i+=3){const q=groups.get(keys[i/3]),d=Math.hypot(...q);n.set(d?q.map(v=>v/d):[0,1,0],i);}
  return n;
 }
+// Group exactly identical rigid boxes, never simplify dimensions, vertices,
+// UVs, normals, materials or shadows. Translation-only instance matrices
+// preserve each original model geometry and allow per-pass frustum culling.
+export function batchRepeatedBoxes(parent,objects){
+ const groups=new Map(),matrix=new THREE.Matrix4(),result=[];
+ for(const o of objects){
+  if(!o.isMesh||o.isInstancedMesh||o.geometry?.type!=="BoxGeometry"||Array.isArray(o.material)||!o.visible){result.push(o);continue;}
+  const p=o.geometry.parameters,key=[o.material.uuid,p.width,p.height,p.depth,p.widthSegments,p.heightSegments,p.depthSegments,o.castShadow,o.receiveShadow].join(":");
+  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
+ }
+ for(const members of groups.values()){
+  if(members.length===1){result.push(members[0]);continue;}
+  const first=members[0],batch=new THREE.InstancedMesh(first.geometry,first.material,members.length);batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
+  for(let i=0;i<members.length;i++){const o=members[i];o.updateMatrix();matrix.copy(o.matrix);batch.setMatrixAt(i,matrix);parent.remove(o);if(o.geometry!==first.geometry)o.geometry.dispose();}
+  batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();parent.add(batch);result.push(batch);
+ }
+ return result;
+}
+// Numeric field equality compares the actual renderer inputs, not a rounded
+// threshold. A no-op configure/save snapshot cannot trigger redundant work.
+export function exactFieldEqual(a,b){if(a===b)return true;if(!a||!b||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return false;return true;}
+// Surface probes at the centre and +/- 0.4 m stay inside one 1 m
+// terrain cell. Invalidate a cached turf slope iff one of its four exact
+// reconstructed corner elevations changed.
+export function changedCornerCells(t,before,after){
+ const result=new Uint8Array(t.count),w=t.width+1;
+ for(let i=0;i<t.count;i++){const cell=t.cellGrid[i],r=Math.floor(cell/t.width),c=cell%t.width,a=(r*w+c)*3+1,b=a+3,d=a+w*3,e=d+3;
+  if(!Object.is(before[a],after[a])||!Object.is(before[b],after[b])||!Object.is(before[d],after[d])||!Object.is(before[e],after[e]))result[i]=1;
+ }return result;
+}
 function meshGeometry(p,idx,uv){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(p,3));if(uv)g.setAttribute("uv",new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();return g;}
 export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(1.6,devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
  const gl=renderer.getContext(),debug=gl.getExtension("WEBGL_debug_renderer_info"),device=debug?String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)):"";canvas.dataset.gpuAcceleration=device?(/swiftshader|llvmpipe|software|warp|basic render/i.test(device)?"software":"hardware"):"unknown";canvas.dataset.islandLayout="regional";canvas.dataset.environmentCells=String(t.count);
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  const scene=new THREE.Scene(),bg=new THREE.Color("#e7ece2"),nightBg=new THREE.Color("#273845");scene.background=bg.clone();const camera=new THREE.OrthographicCamera(-300,300,200,-200,.1,2800),center=new THREE.Vector3(0,8,0),cameraOffset=new THREE.Vector3();
  const hemi=new THREE.HemisphereLight(0xe9f2e6,0x726550,2.5),sun=new THREE.DirectionalLight(0xffedcb,3.0);sun.position.set(200,400,150);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-300,right:300,top:300,bottom:-300,near:1,far:1000});sun.shadow.bias=-.0003;scene.add(hemi,sun,sun.target);
  // A full-region shadow map is expensive at 1 m scale; terrain normals
@@ -75,6 +105,7 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
   for(let y=1.4;y<b.height-.5;y+=2.3)for(let x=-2;x<=2;x+=2){for(const side of [-1,1]){box(house,.85,1,.055,x,y,side*(b.depth/2+.034),edgeMaterial);box(house,.68,.8,.065,x,y,side*(b.depth/2+.075),windowMat);box(house,.04,.80,.082,x,y,side*(b.depth/2+.084),edgeMaterial);box(house,.68,.04,.082,x,y,side*(b.depth/2+.084),edgeMaterial);box(house,.96,.10,.18,x,y-.54,side*(b.depth/2+.088),edgeMaterial);}}
   box(house,1,2.1,.10,0,1.05,b.depth/2+.12,roofMat);box(house,.86,.13,.22,0,2.2,b.depth/2+.11,edgeMaterial);box(house,.08,.08,.045,.35,1.05,b.depth/2+.19,edgeMaterial);
   for(const side of [-1,1]){box(house,b.width+.35,.14,.12,0,b.height+.02,side*(b.depth/2+.19),roofMat);box(house,.10,b.height,.12,side*(b.width/2-.13),b.height/2,b.depth/2+.18,roofMat);for(let y=1.4;y<b.height-.5;y+=2.3)for(let z=-2;z<=2;z+=2){box(house,.06,1,.84,side*(b.width/2+.04),y,z,edgeMaterial);box(house,.08,.80,.65,side*(b.width/2+.08),y,z,windowMat);box(house,.08,.8,.04,side*(b.width/2+.086),y,z,edgeMaterial);box(house,.08,.04,.65,side*(b.width/2+.086),y,z,edgeMaterial);}}
+  batchRepeatedBoxes(house,house.children.slice());
   const cracks=[],fractureMaterial=new THREE.LineBasicMaterial({color:0x665a4d,transparent:true,opacity:.8});for(let j=0;j<12;j++){
    const side=j%2?1:-1,x=(random(index*23+j,13)-.5)*(b.width-.3),z=side*(b.depth/2+.009),y=b.height*(.2+.65*random(index*23+j,17)),vertices=[];let ax=x,ay=y;
    for(let k=0;k<8;k++){const bx=clamp(ax+(random(index*149+j*8+k,24)-.5)*.23,-b.width/2+.02,b.width/2-.02),by=clamp(ay-.16-random(index*149+j*8+k,73)*.13,.05,b.height-.02);vertices.push(ax,ay,z,bx,by,z);ax=bx;ay=by;}
@@ -84,7 +115,7 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
   houseViews.push({house,wall:houseMaterial,roof:roofMat,window:windowMat,cracks,snow,panels:[],base:b});
  }
  function updateBuildings(s){for(const [j,v] of houseViews.entries()){const q=s.buildingStates?.[j];if(!q)continue;const {house,wall,roof,window,cracks,snow,base}=v;
-  if(!v.panels.length&&q.panelOffsets?.length){const panelMaterial=new THREE.MeshStandardMaterial({color:0x283d56,metalness:.58,roughness:.25});for(const [x,z] of q.panelOffsets)v.panels.push(box(house,.9,.016,.9,x,base.height+.308,z,panelMaterial));}
+  if(!v.panels.length&&q.panelOffsets?.length){const panelMaterial=new THREE.MeshStandardMaterial({color:0x283d56,metalness:.58,roughness:.25});for(const [x,z] of q.panelOffsets)v.panels.push(box(house,.9,.016,.9,x,base.height+.308,z,panelMaterial));v.panels=batchRepeatedBoxes(house,v.panels);}
   window.emissive.set(0xf4c06b);window.emissiveIntensity=(q.lightingLevel??0)*1.6;
   house.position.y=q.baseElevation;house.rotation.set(q.tiltX??0,0,q.tiltZ??0,"XYZ");const wet=clamp(q.wallSaturation??0),rust=clamp(q.corrosion??0);
   wall.color.set(0xc1b297).lerp(new THREE.Color(0x786b54),wet*.60);wall.roughness=.95-wet*.30;roof.color.set(0x68786a).lerp(new THREE.Color(0x93674e),rust*.65);
@@ -132,12 +163,21 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
  }
  // Instanced representations of actual sparse cohorts, with scale in metres.
  // Tiny invertebrates remain observable via the station, not giant props.
- const wildlifeMeshes=new Map();
- function syncWildlife(s){const taxa=new Map();for(const q of s.wildlife??[]){const season=s.weather.calendar.season,flower=q.taxon==="forb"&&(season==="spring"||season==="summer")&&s.temp[q.cell]>5&&(q.shootC??0)>.20*q.C,key=q.taxon==="forb"?(flower?"forbFlower":"forbFoliage"):q.taxon;if(!taxa.has(key))taxa.set(key,[]);taxa.get(key).push(q);}for(const mesh of wildlifeMeshes.values())mesh.count=0;
-  for(const [taxon,cohorts] of taxa){let mesh=wildlifeMeshes.get(taxon);if(!mesh||mesh.instanceMatrix.count<cohorts.length){if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}const q=cohorts[0],geo=wildlifeGeometry(taxon,q.role);mesh=makeInst(geo,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:!!geo.attributes.color,roughness:.88,side:THREE.DoubleSide}),Math.max(16,Math.ceil(cohorts.length*1.25)));wildlifeMeshes.set(taxon,mesh);}
-   for(const q of cohorts){const plant=q.role==="plant";const j=mesh.count,[x,z]=coord(q.cell),a=x+(random(q.id,956)-.5)*.55,b=z+(random(q.id,239)-.5)*.55,y=surfaceAt(a,b),size=plant?clamp(q.height*Math.sqrt(q.count)*Math.sqrt(clamp((q.shootC??q.C??1)/Math.max(1e-9,q.C??1),.02,1)),.025,.75):clamp(q.height*.85,.001,.14);transform(mesh,j,a,y+(plant?0:q.aquatic?Math.min(s.water[q.cell]*.5,.10):size),b,size,size,size);mesh.setColorAt(j,new THREE.Color(plant&&mesh.geometry.attributes.color?0xffffff:q.color));mesh.count++;}
-   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+ // Spatial tiles retain every original cohort transform/material/geometry.
+ // Three's conservative per-object sphere test is applied independently by
+ // the main, shadow and reflection cameras; unlike a distance/LOD rule it
+ // never removes geometry that projects into a render pass.
+ const wildlifeMeshes=new Map(),wildlifeAssets=new Map(),wildlifeTile=64;
+ function syncWildlife(s){const taxa=new Map();for(const q of s.wildlife??[]){const season=s.weather.calendar.season,flower=q.taxon==="forb"&&(season==="spring"||season==="summer")&&s.temp[q.cell]>5&&(q.shootC??0)>.20*q.C,taxon=q.taxon==="forb"?(flower?"forbFlower":"forbFoliage"):q.taxon,cell=t.cellGrid[q.cell],tileX=Math.floor((cell%t.width)/wildlifeTile),tileZ=Math.floor(Math.floor(cell/t.width)/wildlifeTile),key=taxon+":"+tileX+":"+tileZ;
+  if(!taxa.has(key))taxa.set(key,{taxon,cohorts:[]});taxa.get(key).cohorts.push(q);}
+  for(const mesh of wildlifeMeshes.values()){mesh.count=0;mesh.visible=false;}
+  let instances=0;
+  for(const [key,{taxon,cohorts}] of taxa){let mesh=wildlifeMeshes.get(key);if(!mesh||mesh.instanceMatrix.count<cohorts.length){if(mesh){scene.remove(mesh);mesh.dispose();}let assets=wildlifeAssets.get(taxon);if(!assets){const geo=wildlifeGeometry(taxon,cohorts[0].role);assets={geo,mat:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:!!geo.attributes.color,roughness:.88,side:THREE.DoubleSide})};wildlifeAssets.set(taxon,assets);}
+   mesh=makeInst(assets.geo,assets.mat,Math.max(16,Math.ceil(cohorts.length*1.25)));mesh.frustumCulled=true;wildlifeMeshes.set(key,mesh);}
+   mesh.visible=true;for(const q of cohorts){const plant=q.role==="plant";const j=mesh.count,[x,z]=coord(q.cell),a=x+(random(q.id,956)-.5)*.55,b=z+(random(q.id,239)-.5)*.55,y=surfaceAt(a,b),size=plant?clamp(q.height*Math.sqrt(q.count)*Math.sqrt(clamp((q.shootC??q.C??1)/Math.max(1e-9,q.C??1),.02,1)),.025,.75):clamp(q.height*.85,.001,.14);transform(mesh,j,a,y+(plant?0:q.aquatic?Math.min(s.water[q.cell]*.5,.10):size),b,size,size,size);mesh.setColorAt(j,new THREE.Color(plant&&mesh.geometry.attributes.color?0xffffff:q.color));mesh.count++;}
+   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.boundingSphere.radius+=.0001;instances+=mesh.count;
   }
+  canvas.dataset.wildlifeInstances=String(instances);canvas.dataset.wildlifeTiles=String(taxa.size);
  }
  const itemVisuals=new Map();function poseItems(sample){if(!sample)return;const from=new Map(sample.from.items.map(o=>[o.id,o])),to=new Map(sample.to.items.map(o=>[o.id,o])),present=new Set([...from.keys(),...to.keys()]);for(const id of present){const a=from.get(id),b=to.get(id),o=b??a;if(!b&&sample.f>=1)continue;let obj=itemVisuals.get(id);if(!obj){obj=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:o.kind==="stone"?0x77716a:o.kind==="seed"?0x867647:0x8c753c,roughness:.9}));scene.add(obj);itemVisuals.set(id,obj);}obj.visible=true;let p=[o.x,o.y,o.z];
   if(b?.held){const duck=agentVisuals.get("duck-1")?.group;if(duck)p=[duck.position.x,duck.position.y+.38,duck.position.z];}
@@ -168,18 +208,40 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
  updateRocks();
  const vegetation=createDetailedRegionalVegetation({scene,terrain:t,surfaceAt});
  const optics=createRegionalOptics({renderer,scene,camera,terrain:t,ground,water,hemi,sun,center,surfaceAt});
- let geometryRevision=t.geometryRevision??0,lastTreeFrame=-1,lastAtmosphereFrame=-1;
- function updateTerrain(s){if(!s.elevation||s.geometryRevision===geometryRevision)return;geometryRevision=s.geometryRevision;t.geometryRevision=geometryRevision;t.elevation.set(s.elevation);m=buildRegionMesh(t);ground.geometry.dispose();skirt.geometry.dispose();ground.geometry=meshGeometry(m.positions,m.indices,m.uv);skirt.geometry=meshGeometry(m.skirts,m.skirtIndices);updateRocks();}
+ let geometryRevision=t.geometryRevision??0,lastTreeFrame=-1,lastAtmosphereFrame=-1,lastWaterSnapshot=null,lastShadowInputs=null,lastTreePose=null,treePoseRevision=0;
+ function updateTerrain(s){if(!s.elevation||s.geometryRevision===geometryRevision)return false;geometryRevision=s.geometryRevision;t.geometryRevision=geometryRevision;
+  if(exactFieldEqual(t.elevation,s.elevation))return false;
+  const prior=m.positions;t.elevation.set(s.elevation);m=buildRegionMesh(t);const terrainCells=changedCornerCells(t,prior,m.positions);
+  // Terrain topology is constant; only the actual vertices and exact
+  // originally computed normals need refreshing. No geometry/index/UV churn.
+  for(const [obj,positions] of [[ground,m.positions],[skirt,m.skirts]]){const a=obj.geometry.attributes.position;a.array.set(positions);a.needsUpdate=true;obj.geometry.computeVertexNormals();if(obj.geometry.boundingSphere)obj.geometry.computeBoundingSphere();if(obj.geometry.boundingBox)obj.geometry.computeBoundingBox();}
+  updateRocks();return terrainCells;
+ }
  function update(s){
-  latest=s;playback.ingest(s);updateTerrain(s);updateBuildings(s);syncAgents(s);syncWildlife(s);wetCount=0;for(let i=0;i<t.count;i++){
-    const cell=t.cellGrid[i],j=cell*4,hab=t.habitat[i],depth=s.water[i]+s.ice[i],p=s.plant[i];col.copy(palette[hab]??palette[0]);if(t.garden[i])col.lerp(brown,.24);if(hab<5){const stress=clamp(1-p/Math.max(.12,hab===1?1.2:.3),0,1);col.lerp(brown,stress*.45);}const tint=.88+.22*random(i,21);col.multiplyScalar(tint);if(s.ice[i]>.005)col.lerp(iceColor,.35);col.convertLinearToSRGB();data[j]=Math.round(clamp(col.r,0,1)*255);data[j+1]=Math.round(clamp(col.g,0,1)*255);data[j+2]=Math.round(clamp(col.b,0,1)*255);data[j+3]=255;
-  }texture.needsUpdate=true;const wm=buildWaterMesh(t,m,s);wetCount=wm.wetCount;water.geometry.dispose();water.geometry=new THREE.BufferGeometry();water.geometry.setAttribute("position",new THREE.BufferAttribute(wm.pos,3));water.geometry.setAttribute("uv",new THREE.BufferAttribute(wm.uv,2));water.geometry.setAttribute("color",new THREE.BufferAttribute(wm.colors,3));water.geometry.setAttribute("normal",new THREE.BufferAttribute(smoothWaterNormals(wm.pos),3));water.frustumCulled=false;
-  vegetation.update(s);vegetation.poseTrees(s.bendX,s.bendZ,s);
+  latest=s;playback.ingest(s);const terrainChanged=updateTerrain(s);updateBuildings(s);syncAgents(s);syncWildlife(s);let textureChanged=false;for(let i=0;i<t.count;i++){
+    const cell=t.cellGrid[i],j=cell*4,hab=t.habitat[i],depth=s.water[i]+s.ice[i],p=s.plant[i];col.copy(palette[hab]??palette[0]);if(t.garden[i])col.lerp(brown,.24);if(hab<5){const stress=clamp(1-p/Math.max(.12,hab===1?1.2:.3),0,1);col.lerp(brown,stress*.45);}const tint=.88+.22*random(i,21);col.multiplyScalar(tint);if(s.ice[i]>.005)col.lerp(iceColor,.35);col.convertLinearToSRGB();const r=Math.round(clamp(col.r,0,1)*255),g=Math.round(clamp(col.g,0,1)*255),b=Math.round(clamp(col.b,0,1)*255);if(data[j]!==r||data[j+1]!==g||data[j+2]!==b||data[j+3]!==255){data[j]=r;data[j+1]=g;data[j+2]=b;data[j+3]=255;textureChanged=true;}
+  }if(textureChanged)texture.needsUpdate=true;
+  if(terrainChanged||!lastWaterSnapshot||!["water","ice","turbidity"].every(k=>exactFieldEqual(lastWaterSnapshot[k],s[k]))){
+   const wm=buildWaterMesh(t,m,s),normal=smoothWaterNormals(wm.pos);wetCount=wm.wetCount;
+   const sets={position:[wm.pos,3],uv:[wm.uv,2],color:[wm.colors,3],normal:[normal,3]};
+   if(water.geometry.attributes.position?.array.length!==wm.pos.length){water.geometry.dispose();water.geometry=new THREE.BufferGeometry();}
+   // Reuse buffers when topology size remains identical; compare actual
+   // Float32 values to avoid uploads on unchanged geometry/colours.
+   for(const [name,[values,size]] of Object.entries(sets)){const a=water.geometry.attributes[name];if(!a)water.geometry.setAttribute(name,new THREE.BufferAttribute(values,size).setUsage(THREE.DynamicDrawUsage));else if(!exactFieldEqual(a.array,values)){a.array.set(values);a.needsUpdate=true;}}
+   water.geometry.computeBoundingSphere();water.frustumCulled=true;
+  }lastWaterSnapshot=s;
+  vegetation.update(s,{terrainChanged:!!terrainChanged,terrainCells:terrainChanged||null});vegetation.poseTrees(s.bendX,s.bendZ,s);lastTreePose=null;treePoseRevision++;
   const stats=vegetation.stats();for(const [k,v] of Object.entries(stats))canvas.dataset["vegetation"+k[0].toUpperCase()+k.slice(1)]=String(v);
   optics.update(s);
   canvas.dataset.regionWaterCells=String(wetCount);canvas.dataset.regionTreeCount=String(s.audit.physical.trees.liveTrees);canvas.dataset.regionCells=String(t.count);canvas.dataset.regionCloudTiles=String(optics.stats().cloudTiles);canvas.dataset.auditPassed=String(s.audit.ok);canvas.dataset.regionTime=String(s.time);canvas.dataset.regionAgents=String((s.agents??[]).filter(a=>a.alive).length);canvas.dataset.regionItems=String(s.items?.length??0);canvas.dataset.regionRichness=String(s.diversity?.richness??0);canvas.dataset.regionCohorts=String(s.audit.physical.diversity?.cohorts??0);
  }
- function render(now=performance.now()){const p=playback.sample(now);const displayTime=p?.time??latest?.time??0;poseAgents(p);poseItems(p);if(p&&latest&&now-lastTreeFrame>33){vegetation.poseTrees(p.to.bendX,p.to.bendZ,latest,p.from.bendX,p.from.bendZ,p.f);lastTreeFrame=now;}if(latest){const wx=latest.weather.windX||0,wz=latest.weather.windZ||0;vegetation.setWind(displayTime,wx,wz);}if(p){canvas.dataset.presentationTime=String(p.time);canvas.dataset.motionPlaying=String(p.playing);canvas.dataset.motionPending=String(playback.pending);}optics.frame(p,displayTime,latest,now);renderer.render(scene,camera);frames++;canvas.dataset.renderedFrames=String(frames);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);}
+ function render(now=performance.now()){const p=playback.sample(now);const displayTime=p?.time??latest?.time??0;poseAgents(p);poseItems(p);if(p&&latest&&now-lastTreeFrame>33){const key=[p.from.bendX,p.from.bendZ,p.to.bendX,p.to.bendZ,p.f];if(!lastTreePose||key.some((v,i)=>v!==lastTreePose[i])){vegetation.poseTrees(p.to.bendX,p.to.bendZ,latest,p.from.bendX,p.from.bendZ,p.f);lastTreePose=key;treePoseRevision++;}lastTreeFrame=now;}if(latest){const wx=latest.weather.windX||0,wz=latest.weather.windZ||0;vegetation.setWind(displayTime,wx,wz);}if(p){canvas.dataset.presentationTime=String(p.time);canvas.dataset.motionPlaying=String(p.playing);canvas.dataset.motionPending=String(playback.pending);}optics.frame(p,displayTime,latest,now);
+  // Identical observer states have identical shadow casters, deformation
+  // and light/camera projection. Reuse only then. Every changed physical
+  // time sample, bend, snapshot, camera or light rebuilds the same map.
+  const shadowInputs=[latest,p?.from,p?.to,p?.f,displayTime,treePoseRevision,angle,zoom,center.x,center.y,center.z,sun.position.x,sun.position.y,sun.position.z,sun.target.position.x,sun.target.position.y,sun.target.position.z,camera.left,camera.right,camera.top,camera.bottom];
+  if(!lastShadowInputs||shadowInputs.some((v,i)=>v!==lastShadowInputs[i])){renderer.shadowMap.needsUpdate=true;lastShadowInputs=shadowInputs;}
+  renderer.render(scene,camera);frames++;canvas.dataset.renderedFrames=String(frames);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);}
  function pick(clientX,clientY){const rect=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),camera);const hit=ray.intersectObject(ground)[0];if(!hit)return null;const c=Math.floor(hit.point.x+t.width/2),r=Math.floor(hit.point.z+t.height/2),id=t.ids[r*t.width+c];return id>=0?id:null;}
  function dispose(){for(const v of agentVisuals.values())v.dispose?.();vegetation.dispose?.();optics.dispose();scene.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}});texture.dispose();renderer.dispose();}
  resize();return {resize,orbit,setZoom,pan,reset,focusCell,update,render,pick,dispose,setPaused:value=>playback.setPaused(value),get angle(){return angle;},get zoom(){return zoom;},get renderer(){return renderer;}};

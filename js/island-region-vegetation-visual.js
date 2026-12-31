@@ -2,10 +2,12 @@
 // Geometry is SI-sized, deterministic, and visual only. Physics owns all
 // foliage C, growth, mortality and litter stocks. No synthetic stock resets.
 import * as THREE from "../vendor/three/three.module.js";
-import {seededRandom,leafShape,microSurface,textureRepeat,fbm} from "./island-region-detail.js?v=0.0.2.1";
+import {seededRandom,leafShape,microSurface,textureRepeat,fbm} from "./island-region-detail.js?v=0.0.3.0";
 const TAU=2*Math.PI,PHI=2.399963229728653,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),Y=V(0,1,0);
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
+const sameField=(a,b)=>{if(a===b)return true;if(!a||!b||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return false;return true;};
+export function flexRadius(base,bendX,bendZ,scale=0,needle=false){return base+Math.hypot(bendX,bendZ)+.12*Math.hypot(1,.37)*scale*(needle?.45:1)+1e-4;}
 // Representative projected specific leaf area (m²/kg C). These are provisional
 // functional-group values, not a field measurement of a named tree species.
 const GROUP={
@@ -147,20 +149,21 @@ function flex(material,state,isLeaf=false,needle=false){
 function treeModel(scene,spec,seed,assets,time,wind,{dead=false}={}){
  const plan=buildTreePlan(spec,seed),group=new THREE.Group(),state={height:{value:plan.height},bend:{value:new THREE.Vector2()},time,wind:{value:wind.value.clone()}},woodMat=flex(new THREE.MeshStandardMaterial({color:dead?0x887768:spec.kind==="conifer"?0x786047:spec.kind==="riparian"?0x806c50:0x6d523e,map:assets.bark.map,normalMap:assets.bark.normalMap,roughnessMap:assets.bark.roughnessMap,normalScale:new THREE.Vector2(.55,.55),roughness:.94,side:THREE.DoubleSide}),state),
   bark=new THREE.Mesh(woodGeometry(plan.segments),woodMat);
- group.add(bark);bark.castShadow=true;bark.receiveShadow=true;bark.geometry.computeBoundingSphere();bark.geometry.boundingSphere.radius+=plan.height*.5;
+ group.add(bark);bark.castShadow=true;bark.receiveShadow=true;bark.geometry.computeBoundingSphere();const barkRadius=bark.geometry.boundingSphere.radius;
  bark.customDepthMaterial=flex(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}),state);
- let leaf=null;
+ let leaf=null,leafRadius=0,maxLeafScale=0;
  if(!dead){
   const needle=plan.needle,mat=flex(new THREE.MeshPhysicalMaterial({color:species(spec).c,map:needle?null:assets.leafMap,side:THREE.DoubleSide,roughness:.81,clearcoat:.08,clearcoatRoughness:.65}),state,true,needle);
   leaf=new THREE.InstancedMesh(needle?assets.needles:assets.leaves,mat,plan.leafSites.length);const dummy=new THREE.Object3D(),c=new THREE.Color();
-  for(let j=0;j<plan.leafSites.length;j++){const e=plan.leafSites[j];dummy.position.set(...e.p);dummy.rotation.set(...e.rot);dummy.scale.set(...e.s);dummy.updateMatrix();leaf.setMatrixAt(j,dummy.matrix);c.setScalar(e.tone);leaf.setColorAt(j,c);}
-  leaf.instanceMatrix.needsUpdate=true;leaf.instanceColor.needsUpdate=true;leaf.computeBoundingSphere();leaf.boundingSphere.radius+=plan.height*.5;leaf.count=0;leaf.castShadow=true;leaf.receiveShadow=true;
+  for(let j=0;j<plan.leafSites.length;j++){const e=plan.leafSites[j];dummy.position.set(...e.p);dummy.rotation.set(...e.rot);dummy.scale.set(...e.s);dummy.updateMatrix();leaf.setMatrixAt(j,dummy.matrix);c.setScalar(e.tone);leaf.setColorAt(j,c);maxLeafScale=Math.max(maxLeafScale,...e.s);}
+  leaf.instanceMatrix.needsUpdate=true;leaf.instanceColor.needsUpdate=true;leaf.computeBoundingSphere();leafRadius=leaf.boundingSphere.radius;leaf.count=0;leaf.castShadow=true;leaf.receiveShadow=true;
   leaf.customDepthMaterial=flex(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}),state,true,needle);
   group.add(leaf);
  }
  scene.add(group);plan.branchCount=plan.segments.length;plan.sampleCount=plan.leafSites.length;plan.leafSites=null;plan.segments=null;
  function dispose(){scene.remove(group);bark.geometry.dispose();bark.material.dispose();bark.customDepthMaterial.dispose();if(leaf){leaf.dispose();leaf.material.dispose();leaf.customDepthMaterial.dispose();}}
- return {plan,group,bark,leaf,state,dispose};
+ function updateBounds(){const b=state.bend.value;bark.geometry.boundingSphere.radius=flexRadius(barkRadius,b.x,b.y);if(leaf)leaf.boundingSphere.radius=flexRadius(leafRadius,b.x,b.y,maxLeafScale,plan.needle);}
+ updateBounds();return {plan,group,bark,leaf,state,dispose,updateBounds};
 }
 /** Multiple deterministic grass blade tufts scattered throughout a real 1 m²
  * cell. Each blade has a persistent rank/anchor, so declining biomass thins
@@ -198,24 +201,31 @@ function turfShader(material,time,wind){
 }
 function createTurf(scene,t,surfaceAt,time,wind){
  const dummy=new THREE.Object3D(),col=new THREE.Color(),variants=4,tile=24,batches=[],tiles=new Map(),random=seededRandom(92358),coord=i=>[(t.cellGrid[i]%t.width)+.5-t.width/2,Math.floor(t.cellGrid[i]/t.width)+.5-t.height/2];
- for(let i=0;i<t.count;i++)if(t.habitat[i]===0||t.habitat[i]===1||t.habitat[i]===2||t.habitat[i]===3||t.habitat[i]===4){const c=t.cellGrid[i],row=Math.floor(c/t.width),v=i%variants,key=Math.floor((c%t.width)/tile)+","+Math.floor(row/tile)+","+v;const q=tiles.get(key)??{v,entries:[]};q.entries.push({cell:i,rotation:Math.floor(random()*4)*Math.PI/2,tone:random()});tiles.set(key,q);}
+ for(let i=0;i<t.count;i++)if(t.habitat[i]===0||t.habitat[i]===1||t.habitat[i]===2||t.habitat[i]===3||t.habitat[i]===4){const c=t.cellGrid[i],row=Math.floor(c/t.width),v=i%variants,key=Math.floor((c%t.width)/tile)+","+Math.floor(row/tile)+","+v;const q=tiles.get(key)??{v,entries:[]};const rotation=Math.floor(random()*4)*Math.PI/2;q.entries.push({cell:i,rotation,cs:Math.cos(rotation),sn:Math.sin(rotation),tone:random(),x:(c%t.width)+.5-t.width/2,z:row+.5-t.height/2,ground:null});tiles.set(key,q);}
  const material=turfShader(new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.93}),time,wind),geometries=Array.from({length:variants},(_,v)=>grassCellPatch(71+v*139));
  for(const {v,entries} of tiles.values()){const g=geometries[v].clone(),capacity=Math.max(1,entries.length),density=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1).setUsage(THREE.DynamicDrawUsage),slope=new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(THREE.DynamicDrawUsage);g.setAttribute("turfFill",density);g.setAttribute("turfSlope",slope);const gust=new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(THREE.DynamicDrawUsage);g.setAttribute("turfWind",gust);
-  const mesh=new THREE.InstancedMesh(g,material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.receiveShadow=true;mesh.boundingSphere=new THREE.Sphere();mesh.count=0;scene.add(mesh);batches.push({mesh,density,slope,gust,entries});
+  const mesh=new THREE.InstancedMesh(g,material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.receiveShadow=true;mesh.boundingSphere=new THREE.Sphere();mesh.count=0;scene.add(mesh);const p=g.attributes.position,a=g.attributes.grassAnchor;let px=0,pz=0,py=0,ax=0,az=0;for(let j=0;j<p.count;j++){const x=Math.abs(a.getX(j)),z=Math.abs(a.getZ(j));px=Math.max(px,Math.abs(p.getX(j)),x);pz=Math.max(pz,Math.abs(p.getZ(j)),z);py=Math.max(py,p.getY(j));ax=Math.max(ax,x);az=Math.max(az,z);}batches.push({mesh,density,slope,gust,entries,bounds:{px,pz,py,ax,az}});
  }
  for(const g of geometries)g.dispose();
- let number=0,bladeEstimate=0;
- function update(s){
+ let number=0,bladeEstimate=0,last=null;
+ function update(s,terrainChanged=true,terrainCells=null){
   const c=s.grassShoot??s.turf??s.plant;
+  if(terrainChanged)for(const batch of batches)for(const e of batch.entries)if(!terrainCells||terrainCells[e.cell])e.ground=null;
+  if(last&&!terrainChanged&&sameField(c,last.grassShoot??last.turf??last.plant)&&["water","ice","snowDepth","temp","windX","windZ"].every(k=>sameField(s[k],last[k]))&&s.weather?.windX===last.weather?.windX&&s.weather?.windZ===last.weather?.windZ){last=s;return;}
+  last=s;
   number=bladeEstimate=0;
-  for(const {mesh,density,slope,gust,entries} of batches){let n=0,minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;for(const {cell:i,rotation,tone} of entries){const biomass=finite(c?.[i],0),water=finite(s.water?.[i],0),ice=finite(s.ice?.[i],0),snow=finite(s.snowDepth?.[i],0),T=finite(s.temp?.[i],15);
+  for(const {mesh,density,slope,gust,entries,bounds} of batches){let n=0,minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;for(const entry of entries){const {cell:i,rotation,tone,x,z,cs,sn}=entry,biomass=finite(c?.[i],0),water=finite(s.water?.[i],0),ice=finite(s.ice?.[i],0),snow=finite(s.snowDepth?.[i],0),T=finite(s.temp?.[i],15);
     if(biomass<=.0007||water+ice>.075||snow>.20)continue;
     // Relative living turf coverage; plant mass is not created for rendering.
     const base=t.habitat[i]===2?.14:t.habitat[i]===1?.60:.35,fill=clamp(Math.sqrt(biomass/base)*(1-clamp(snow/.2)),0,1),height=clamp(.24+.84*Math.sqrt(biomass/base),.24,1.8)*(1-.83*clamp(snow/.18)),dry=clamp((8-T)/16,0,1)*.48+(1-fill)*.5;
-    const [x,z]=coord(i),y=surfaceAt(x,z),gx=clamp((surfaceAt(x+.4,z)-surfaceAt(x-.4,z))/.8,-3,3),gz=clamp((surfaceAt(x,z+.4)-surfaceAt(x,z-.4))/.8,-3,3),cs=Math.cos(rotation),sn=Math.sin(rotation);
+    const g=entry.ground??(entry.ground=[surfaceAt(x,z),clamp((surfaceAt(x+.4,z)-surfaceAt(x-.4,z))/.8,-3,3),clamp((surfaceAt(x,z+.4)-surfaceAt(x,z-.4))/.8,-3,3)]),[y,gx,gz]=g;
     dummy.position.set(x,y+.012,z);dummy.rotation.set(0,rotation,0);dummy.scale.set(1,height,1);dummy.updateMatrix();
     mesh.setMatrixAt(n,dummy.matrix);density.setX(n,fill);slope.setXY(n,(cs*gx-sn*gz)/height,(sn*gx+cs*gz)/height);gust.setXY(n,finite(s.windX?.[i],finite(s.weather?.windX,0)),finite(s.windZ?.[i],finite(s.weather?.windZ,0)));col.setHSL(.25-.12*dry+tone*.045,.48-.19*dry,.34+.12*tone);mesh.setColorAt(n,col);n++;bladeEstimate+=Math.round(fill*60);
-    minX=Math.min(minX,x-.75);maxX=Math.max(maxX,x+.75);minZ=Math.min(minZ,z-.75);maxZ=Math.max(maxZ,z+.75);const dh=(Math.abs(gx)+Math.abs(gz))*.55;minY=Math.min(minY,y-dh);maxY=Math.max(maxY,y+.60+dh);
+    // Enclose every vertex after live interpolation, rotated slope
+    // and the shader's maximum wind bend in all render passes.
+    const dx=Math.abs(cs)*bounds.px+Math.abs(sn)*bounds.pz+.151,dz=Math.abs(sn)*bounds.px+Math.abs(cs)*bounds.pz+.151,
+      dh=Math.abs(cs*gx-sn*gz)*bounds.ax+Math.abs(sn*gx+cs*gz)*bounds.az+.001;
+    minX=Math.min(minX,x-dx);maxX=Math.max(maxX,x+dx);minZ=Math.min(minZ,z-dz);maxZ=Math.max(maxZ,z+dz);minY=Math.min(minY,y+.012-dh);maxY=Math.max(maxY,y+.012+height*bounds.py+dh);
    }
    mesh.count=n;mesh.visible=n>0;number+=n;density.needsUpdate=true;slope.needsUpdate=true;gust.needsUpdate=true;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
    if(n){mesh.boundingSphere.center.set((minX+maxX)*.5,(minY+maxY)*.5,(minZ+maxZ)*.5);mesh.boundingSphere.radius=Math.hypot(maxX-minX,maxY-minY,maxZ-minZ)*.5;}
@@ -362,9 +372,9 @@ export function createDetailedRegionalVegetation({scene,terrain:t,surfaceAt=(x,z
   }
  }
  function poseTrees(bx,bz,view,ax=null,az=null,f=1){
-  for(let j=0;j<slots.length;j++){const r=slots[j],tree=r.tree;if(!tree?.group.visible)continue;const x=finite(ax?.[j],finite(bx?.[j],0)),z=finite(az?.[j],finite(bz?.[j],0)),sx=Math.max(tree.group.scale.x,1e-4);tree.state.bend.value.set((x+(finite(bx?.[j],0)-x)*f)/sx,(z+(finite(bz?.[j],0)-z)*f)/sx);}
+  for(let j=0;j<slots.length;j++){const r=slots[j],tree=r.tree;if(!tree?.group.visible)continue;const x=finite(ax?.[j],finite(bx?.[j],0)),z=finite(az?.[j],finite(bz?.[j],0)),sx=Math.max(tree.group.scale.x,1e-4);const nx=(x+(finite(bx?.[j],0)-x)*f)/sx,nz=(z+(finite(bz?.[j],0)-z)*f)/sx,b=tree.state.bend.value;if(b.x!==nx||b.y!==nz){b.set(nx,nz);tree.updateBounds();}}
  }
- function update(s){fall.enqueue(s);current=s;syncTrees(s);turf.update(s);litter.update(s);downwood.update(s);poseTrees(s.bendX,s.bendZ,s);}
+ function update(s,{terrainChanged=true,terrainCells=null}={}){fall.enqueue(s);current=s;syncTrees(s);turf.update(s,terrainChanged,terrainCells);litter.update(s);downwood.update(s);poseTrees(s.bendX,s.bendZ,s);}
  function setWind(t,wx,wz){time.value=finite(t,0);wind.value.set(finite(wx,0),finite(wz,0));fall.render(time.value);}
  function stats(){let trees=0,snag=0,leaves=0,needleSprays=0,branches=0,projectedArea=0;for(let j=0;j<slots.length;j++){const r=slots[j],q=r.tree;if(q?.group.visible){trees++;branches+=q.plan.branchCount;projectedArea+=q.plan.leafArea*finite(current?.treeFoliage?.[j],1);if(q.plan.needle)needleSprays+=q.leaf.count;else leaves+=q.leaf.count;}if(r.dead?.group.visible)snag++;}return {trees,snag,leaves,needleSprays,needles:needleSprays*60,branches,projectedLeafAreaM2:projectedArea,...turf.stats(),groundLeaves:litter.stats(),...fall.stats(),...downwood.stats()};}
  function dispose(){for(const r of slots){r.tree?.dispose();r.dead?.dispose();}turf.dispose();litter.dispose();fall.dispose();downwood.dispose();assets.leaves.dispose();assets.needles.dispose();assets.leafMap.dispose();for(const t of Object.values(assets.bark))t.dispose();}

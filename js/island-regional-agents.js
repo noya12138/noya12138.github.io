@@ -2,9 +2,9 @@
 // same spatial ledger and checked against it. Coarse locomotion starts/ends at
 // rest each interval: explicit metabolic cost of distance and elevation gain,
 // dissipated as body/environment heat; no free motion or direct user control.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
-import {GRAVITY} from "./island-terrain-energy.js?v=0.0.2.1";
-import {initialResidentApparel,stepResidentApparel,apparelConductance,validResidentApparel} from "./island-regional-apparel.js?v=0.0.2.1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.3.0";
+import {initialResidentApparel,stepResidentApparel,apparelConductance,validResidentApparel} from "./island-regional-apparel.js?v=0.0.3.0";
 const J=39e6,OX=32/12,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const fields=(prefix,pairs)=>pairs.map(([name,group,signed])=>({name:prefix+name,group,...(signed?{nonnegative:false}:{})}));
 const animalPairs=[["BodyC","carbon"],["ReserveC","carbon"],["Water","water"],["WE","water"],["N","nitrogen"],["P","phosphorus"],["Inert","solidMass"],["Chemical","energy"],["LampEnergy","energy"],["H","energy",1],["G","energy",1]];

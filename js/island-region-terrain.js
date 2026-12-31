@@ -1,7 +1,7 @@
 // Regional physical layout in metres. 109,991 active one-square-metre
 // control volumes (nearest whole cell to 10× the existing 10,999.07 m²
 // mosaic). The boundary is irregular and terrain is not a stretched old map.
-import {faceGraph} from "./island-control-volume.js?v=0.0.2.1";
+import {faceGraph} from "./island-control-volume.js?v=0.0.3.0";
 export const REGION_AREA=109991,REGION_WIDTH=440,REGION_HEIGHT=340;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);},gauss=(x,z,cx,cz,sx,sz)=>Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
 const hash=(a,b,seed)=>{let n=Math.imul(a+137,73856093)^Math.imul(b+271,19349663)^seed;n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296;};

@@ -3,7 +3,7 @@
 // Visible atmosphere is vertically compressed (0.075 m/m) to keep the island
 // and its cloud columns in the same view. No numerical CFD is implied.
 import * as THREE from "../vendor/three/three.module.js";
-import {pathPose} from "./island-region-playback.js?v=0.0.2.1";
+import {pathPose} from "./island-region-playback.js?v=0.0.3.0";
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,f)=>a+(b-a)*f,R=Math.PI/180;
 const hash=(n,s=0)=>{let x=(Math.imul(n|0,0x9e3779b1)^s)>>>0;x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967295;};
 export const WATER_IOR=1.333;
@@ -151,8 +151,8 @@ export function createRegionalOptics({renderer,scene,camera,terrain:t,ground,wat
  const snowGeo=new THREE.BufferGeometry(),snowArr=new Float32Array(maxParticles*3);snowGeo.setAttribute("position",new THREE.BufferAttribute(snowArr,3).setUsage(THREE.DynamicDrawUsage));snowGeo.setDrawRange(0,0);const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xf3f8fb,size:1.7,sizeAttenuation:false,transparent:true,opacity:.92,depthWrite:false}));snow.frustumCulled=false;snow.renderOrder=6;scene.add(snow);
  const roofGeo=new THREE.BufferGeometry(),roofCapacity=Math.max(1,(t.buildings?.length??0)*8*32),roofArr=new Float32Array(roofCapacity*6);roofGeo.setAttribute("position",new THREE.BufferAttribute(roofArr,3).setUsage(THREE.DynamicDrawUsage));roofGeo.setDrawRange(0,0);const roofDrops=new THREE.LineSegments(roofGeo,new THREE.LineBasicMaterial({color:0xa2bfca,transparent:true,opacity:.79,depthWrite:false}));roofDrops.frustumCulled=false;roofDrops.renderOrder=6;scene.add(roofDrops);
  const dummy=new THREE.Object3D(),col=new THREE.Color(),mirror=new THREE.OrthographicCamera(),rt=new THREE.WebGLRenderTarget(512,512,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false});U.regionalReflection.value=rt.texture;
- const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),dir=new THREE.Vector3(),refTarget=new THREE.Vector3(),camPos=new THREE.Vector3(),camQ=new THREE.Quaternion();
- const history=new Map();let drainCredits=new Map(),currentDrains=[],previousDrains=[],lastDrainTime=null,latest=null,currentTiles=null,previousTiles=null,reflectLevel=null,reflectionAt=-Infinity,reflectionRevision=-1,lastFrameAt=-Infinity,meanRH=.5,stats={cloudTiles:0,cloudPuffs:0,rainStreaks:0,snowflakes:0,cloudTau:0,roofDrops:0,reflection:false};
+ const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),dir=new THREE.Vector3(),refTarget=new THREE.Vector3(),camPos=new THREE.Vector3(),camQ=new THREE.Quaternion(),viewFrustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4();
+ const history=new Map();let drainCredits=new Map(),currentDrains=[],previousDrains=[],lastDrainTime=null,latest=null,currentTiles=null,previousTiles=null,reflectLevel=null,reflectionAt=-Infinity,reflectionRevision=-1,lastFrameAt=-Infinity,lastAtmosphere=null,meanRH=.5,stats={cloudTiles:0,cloudPuffs:0,rainStreaks:0,snowflakes:0,cloudTau:0,roofDrops:0,reflection:false};
  // Ground's previous detailed shader is preserved; local wetness, ice and
  // actual cloud extinction modulate its optical response independently.
  const gmat=ground.material,gPrior=gmat.onBeforeCompile.bind(gmat),gKey=gmat.customProgramCacheKey?.bind(gmat);
@@ -272,6 +272,11 @@ export function createRegionalOptics({renderer,scene,camera,terrain:t,ground,wat
  }
  function reflect(now){
   if(reflectLevel===null||!water.visible){U.regionalReflectValid.value=0;return;}
+  // Reflection is sampled only by the water mesh. If its conservative
+  // complete bounding sphere lies outside the current view, the extra
+  // render pass cannot affect any visible pixel. Rebuild on reentry.
+  camera.updateMatrixWorld(true);water.updateMatrixWorld(true);viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  if(!viewFrustum.intersectsObject(water)){U.regionalReflectValid.value=0;stats.reflection=false;reflectionAt=-Infinity;return;}
   const moved=camera.position.distanceTo(camPos)>.5||camera.quaternion.angleTo(camQ)>.006||reflectionRevision!==latest?.revision,interval=moved?350:850;if(now-reflectionAt<interval)return;
   camera.updateMatrixWorld(true);camera.getWorldDirection(dir);refTarget.copy(camera.position).addScaledVector(dir,100);refTarget.y=2*reflectLevel-refTarget.y;mirror.position.copy(camera.position);mirror.position.y=2*reflectLevel-mirror.position.y;mirror.up.set(0,-1,0);mirror.lookAt(refTarget);
   for(const k of ["left","right","top","bottom","near","far","zoom"])mirror[k]=camera[k];mirror.updateProjectionMatrix();mirror.updateMatrixWorld(true);
@@ -281,7 +286,10 @@ export function createRegionalOptics({renderer,scene,camera,terrain:t,ground,wat
   finally {renderer.setRenderTarget(oldTarget);renderer.clippingPlanes=oldPlanes;renderer.shadowMap.autoUpdate=oldAuto;renderer.shadowMap.needsUpdate=oldNeeds;[water,rain,snow,roofDrops].forEach((o,i)=>o.visible=visible[i]);}
  }
  function frame(sample,time,s=latest,now=performance.now()){
-  if(!s)return;U.regionalDisplayTime.value=time;const events=verifiedWaterDisturbances(t,s,sample,time);for(let i=0;i<12;i++){const q=events[i];U.regionalImpacts.value[i].set(q?.[0]??0,q?.[1]??0,q?.[2]??-1,q?.[3]??0);}light(s);if(now-lastFrameAt>=24||lastFrameAt<0||!sample?.playing){atmosphere(sample,time,s);lastFrameAt=now;}reflect(now);
+  if(!s)return;U.regionalDisplayTime.value=time;const events=verifiedWaterDisturbances(t,s,sample,time);for(let i=0;i<12;i++){const q=events[i];U.regionalImpacts.value[i].set(q?.[0]??0,q?.[1]??0,q?.[2]??-1,q?.[3]??0);}light(s);
+  const state=[history.get(sample?.revision)??history.get(s.revision),time,sample?.intervalF??1];
+  if((now-lastFrameAt>=24||lastFrameAt<0||!sample?.playing)&&(!lastAtmosphere||state.some((v,i)=>v!==lastAtmosphere[i]))){atmosphere(sample,time,s);lastFrameAt=now;lastAtmosphere=state;}
+  reflect(now);
   const d=renderer.domElement?.dataset;if(d){d.regionCloudTiles=String(stats.cloudTiles);d.regionCloudPuffs=String(stats.cloudPuffs);d.regionRainStreaks=String(stats.rainStreaks);d.regionSnowflakes=String(stats.snowflakes);d.regionWaterReflection=String(stats.reflection);d.regionRoofDrops=String(stats.roofDrops);}
  }
  function dispose(){for(const o of [cloud,rain,snow,roofDrops,moonLight,moonLight.target])scene.remove(o);for(const g of [cloudG,rainGeo,snowGeo,roofGeo])g.dispose();for(const m of [cloudM,rain.material,snow.material,roofDrops.material])m.dispose();for(const tex of [aqueous,aux,wind])tex.dispose();rt.dispose();history.clear();}

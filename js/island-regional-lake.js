@@ -2,7 +2,7 @@
 // physical water layers, not visual proxies. A common 0 C enthalpy datum and
 // the region's elemental/chemical inventory are retained. Carbonate equilibrium
 // is a dilute freshwater approximation (no salinity/activity model).
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
 const RHO=1000,CP=4186,OX=32/12,MC=.012,MCA=.040078,J=39e6,METHANE_J=66.8e6;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const tissueFields=p=>[{name:p+"C",group:"carbon"},{name:p+"WE",group:"water"},{name:p+"N",group:"nitrogen"},{name:p+"P",group:"phosphorus"},{name:p+"Chemical",group:"energy"},{name:p+"H",group:"energy",nonnegative:false}];
@@ -254,8 +254,9 @@ export function createRegionalLake({columns,schema,terrain}){
  function audit(){let maxReferenceError=0;for(let i=0;i<n;i++){for(const p of ["waterMethane","deepMethane","soilMethane","vadoseMethane","aquiferMethane"]){const C=f[p+"C"][i];maxReferenceError=Math.max(maxReferenceError,Math.abs(f[p+"WE"][i]-3*C),Math.abs(f[p+"OReference"][i]+OX*C));}
     const C=f.lakeCalciteC[i];maxReferenceError=Math.max(maxReferenceError,Math.abs(f.lakeCalciteO[i]-4*C),Math.abs(f.lakeCalciteProtonWE[i]-1.5*C),Math.abs(f.lakeCalciteOReference[i]+4/3*C),Math.abs(f.lakeCalciteCa[i]-MCA/MC*C),Math.abs(f.lakeCalciteAlk[i]-2*C/MC));}
   return {maxReferenceError};}
- function summary(){const cells=listWet();let u=0,d=0,topO=0,deepO=0,topH=0,deepH=0,dic=0,doc=0,methane=0,bed=0,buried=0,calcite=0,alk=0,pHVolume=0,minBottomO2=Infinity,count=0;
-  for(const i of cells){const a=v("surface",i),b=v("pool",i),s=sample(i);u+=a;d+=b;topO+=f.waterO2[i];deepO+=f.deepO2[i];topH+=a*s.topTemp;deepH+=b*(s.bottomTemp??0);dic+=f.waterC[i]+f.deepC[i];doc+=f.waterDOCC[i]+f.deepDOCC[i];methane+=f.waterMethaneC[i]+f.deepMethaneC[i];bed+=f.lakeBedC[i];buried+=f.lakeBuriedC[i];calcite+=f.lakeCalciteC[i];alk+=f.waterAlk[i]+f.deepAlk[i];if(a>0&&s.pH!==null)pHVolume+=a*10**(-s.pH);if(b>0){minBottomO2=Math.min(minBottomO2,s.bottomOxygen);count++;}}
+ // A snapshot may supply already evaluated diagnostics from this exact state.
+ function summary(samples=null){const cells=listWet();let u=0,d=0,topO=0,deepO=0,topH=0,deepH=0,dic=0,doc=0,methane=0,bed=0,buried=0,calcite=0,alk=0,pHVolume=0,minBottomO2=Infinity,count=0;
+  for(const i of cells){const a=v("surface",i),b=v("pool",i),s=samples?.get(i)??sample(i);u+=a;d+=b;topO+=f.waterO2[i];deepO+=f.deepO2[i];topH+=a*s.topTemp;deepH+=b*(s.bottomTemp??0);dic+=f.waterC[i]+f.deepC[i];doc+=f.waterDOCC[i]+f.deepDOCC[i];methane+=f.waterMethaneC[i]+f.deepMethaneC[i];bed+=f.lakeBedC[i];buried+=f.lakeBuriedC[i];calcite+=f.lakeCalciteC[i];alk+=f.waterAlk[i]+f.deepAlk[i];if(a>0&&s.pH!==null)pHVolume+=a*10**(-s.pH);if(b>0){minBottomO2=Math.min(minBottomO2,s.bottomOxygen);count++;}}
   return {topVolumeM3:u,bottomVolumeM3:d,topTemp:u?topH/u:null,bottomTemp:d?deepH/d:null,topOxygenKg:topO,bottomOxygenKg:deepO,topOxygenMgL:u?1000*topO/u:null,bottomOxygenMgL:d?1000*deepO/d:null,minBottomOxygenMgL:count?1000*minBottomO2:null,pH:u?-Math.log10(pHVolume/u):null,dicKgC:dic,docKgC:doc,methaneKgC:methane,bedKgC:bed,buriedKgC:buried,calciteKgC:calcite,alkalinityMol:alk,stratifiedCells:count};}
  function step(dt,forcing={}){if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid lake interval");rebalance();const m=mixing(dt,forcing),g=gas(dt,forcing),o=organic(dt,forcing),sub=subsurfaceOrganic(dt),s=minerals(dt);rebalance();return {...m,...g,...o,...sub,...s};}
  return {step,rebalance,mixing,gas,organic,subsurfaceOrganic,minerals,sample,summary,audit};

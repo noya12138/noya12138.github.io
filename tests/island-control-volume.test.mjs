@@ -46,3 +46,16 @@ test("full regional grid processes one real conservative packet per internal fac
  close(a.conserved.water.residual,0,1e-8);close(a.conserved.energy.residual,0,1e-5);assert(w.fields.water.every(x=>x>=0));
  console.log("Full region face exchange",{cells:count,faces:g.from.length,buildMs:+build.toFixed(2),solveMs:+elapsed.toFixed(2)});
 });
+
+test("fused sparse validation remains atomic, including stale groups and overlapping inspection subarrays",()=>{
+ const b=createFluxBatch(6,1,2);
+ b.add(0,1,[0,2],[1,3]);const v=b.view(),prior=[...v.values.subarray(0,v.used)];
+ assert.throws(()=>b.add(0,1,[0,0],[1,2]),/Duplicate sparse term/);
+ assert.equal(b.view().size,1);assert.deepEqual([...b.view().values.subarray(0,b.view().used)],prior);
+ assert.throws(()=>b.add(0,1,[0,1],[1,Infinity]),/Invalid sparse term/);
+ assert.equal(b.view().size,1);b.add(0,1,v.indices.subarray(0,2),v.values.subarray(0,2));
+ assert.equal(b.view().size,2);assert.deepEqual([...b.view().values.subarray(0,4)],[1,3,1,3]);
+ const many=Array.from({length:72},(_,i)=>({name:"x"+i,group:"g"+(i>>1)})),w=createVolumeLedger(1,many,Object.fromEntries(many.map(x=>[x.name,[1]]))),r=createFluxBatch(many.length);
+ r.add(0,0,[70,71],[-.2,.2]);w.stepBatch(r);r.reset();r.add(0,0,[0,1],[-.1,.1]);w.stepBatch(r);r.reset();r.add(0,0,[71,1],[.1,.1]);
+ const before=w.save();assert.throws(()=>w.stepBatch(r),/Unbalanced conversion g0/);assert.deepEqual(w.save(),before);
+});

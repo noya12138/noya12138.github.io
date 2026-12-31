@@ -98,3 +98,11 @@ test("nearly cancelling sediment settling and resuspension conserve phosphorus w
  const p0=Object.values(before).reduce((a,b)=>a+b,0),p1=Object.keys(before).reduce((a,k)=>a+f[k][i],0);
  assert(Math.abs(p1-p0)<=8*Number.EPSILON*p0);check(w);
 });
+
+test("reusing diagnostics in the same verified snapshot is numerically identical",()=>{
+ const w=setup({T:24,deepT:8});w.lake.step(120,{windSpeed:3});
+ const original=w.lake.summary(),samples=new Map([[0,w.lake.sample(0)],[1,w.lake.sample(1)]]);
+ assert.deepEqual(w.lake.summary(samples),original);
+ assert.deepEqual(w.lake.summary(new Map()),original);
+ check(w);
+});

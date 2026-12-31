@@ -1,7 +1,7 @@
 // Articulated 1.7 m regional occupants. Clothing comes from their actual
 // apparel state; the fallback is only for unfinished/current view fixtures.
 import * as THREE from "../vendor/three/three.module.js";
-import {stepResidentApparel} from "./island-regional-apparel.js?v=0.0.2.1";
+import {stepResidentApparel} from "./island-regional-apparel.js?v=0.0.3.0";
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const colors=[0xb9624f,0x546e87,0x93904f,0x796a85,0x578177,0x75583d,0x46645c];
 const skins=[0xd9ae88,0xe4c4a8,0xc68d65,0xd6aa84,0xbc8a70,0xa87959,0xe3bfa0];

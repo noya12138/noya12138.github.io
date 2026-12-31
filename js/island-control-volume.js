@@ -3,7 +3,7 @@
 // External ports are distinguished from cells. No balancing correction/residual
 // is ever injected into the state. Thermal enthalpy may be signed; absolute
 // mass/chemical/kinetic stocks may not. All arithmetic uses Float64.
-import {stableSum} from "./island-numerics.js?v=0.0.2.1";
+import {stableSum} from "./island-numerics.js?v=0.0.3.0";
 export const BOUNDARY=-1;
 export function pairFlux(delta,from,to,q){
   if(from!==BOUNDARY)delta[from]-=q;
@@ -33,11 +33,22 @@ export function createFluxBatch(fieldCount,capacity=1024,terms=capacity*4){
  const ports=[],portIds=new Map(),seen=new Uint32Array(fieldCount);let stamp=0;const grow=(source,n)=>{const next=new source.constructor(n);next.set(source);return next;};
  function add(a,b,keys,q,tag=null){
   if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<BOUNDARY||b<BOUNDARY||keys.length!==q.length||!keys.length||a===BOUNDARY&&b===BOUNDARY||((a===BOUNDARY||b===BOUNDARY)&&(typeof tag!=="string"||!tag)))throw Error("Invalid sparse exchange");
-  if(++stamp===4294967296){seen.fill(0);stamp=1;}for(let k=0;k<keys.length;k++){const i=keys[k];if(!Number.isSafeInteger(i)||i<0||i>=fieldCount||!Number.isFinite(q[k]))throw Error("Invalid sparse term");if(seen[i]===stamp)throw Error("Duplicate sparse term");seen[i]=stamp;}
+  // A caller may use view() for inspection and even pass its subarrays back
+  // as input; preserve TypedArray.set overlap semantics in that rare case.
+  if(ArrayBuffer.isView(keys)&&keys.buffer===indices.buffer)keys=keys.slice();
+  if(ArrayBuffer.isView(q)&&q.buffer===values.buffer)q=q.slice();
+  if(++stamp===4294967296){seen.fill(0);stamp=1;}
   if(size===from.length){const n=from.length*2;from=grow(from,n);to=grow(to,n);port=grow(port,n);offset=grow(offset,n+1);}
   if(used+keys.length>indices.length){const n=Math.max(used+keys.length,indices.length*2);indices=grow(indices,n);values=grow(values,n);}
+  // Fuse validation and copying. These writes only touch unused capacity;
+  // size/used cannot advance on an invalid term, just as before.
+  for(let j=0;j<keys.length;j++){
+    const i=keys[j],v=q[j];
+    if(!Number.isSafeInteger(i)||i<0||i>=fieldCount||!Number.isFinite(v))throw Error("Invalid sparse term");
+    if(seen[i]===stamp)throw Error("Duplicate sparse term");seen[i]=stamp;indices[used+j]=i;values[used+j]=v;
+  }
   let id=-1;if(a===BOUNDARY||b===BOUNDARY){if(!portIds.has(tag)){portIds.set(tag,ports.length);ports.push(tag);}id=portIds.get(tag);}
-  from[size]=a;to[size]=b;port[size]=id;offset[size]=used;indices.set(keys,used);values.set(q,used);used+=keys.length;offset[++size]=used;
+  from[size]=a;to[size]=b;port[size]=id;offset[size]=used;used+=keys.length;offset[++size]=used;
  }
  function reset(){size=used=0;offset[0]=0;}
  function view(){return {from,to,port,offset,indices,values,size,used,ports,fieldCount};}
@@ -63,7 +74,7 @@ export function createVolumeLedger(count,schema,initial={}){
   const stockArrays=names.map(k=>fields[k]),outgoing=names.map(()=>new Float64Array(count)),delta=names.map(()=>new Float64Array(count)),factors=new Float64Array(count);
   let steps=0;
   function checkId(i){if(!Number.isSafeInteger(i)||i<BOUNDARY||i>=count)throw Error("Invalid control volume");}
-  const buffer=createFluxBatch(names.length),groupIndex=groups.map(g=>groupNames.indexOf(g)),sums=new Float64Array(groupNames.length),magnitudes=new Float64Array(groupNames.length),active=new Uint8Array(names.length),activeList=[];
+  const buffer=createFluxBatch(names.length),groupIndex=groups.map(g=>groupNames.indexOf(g)),sums=new Float64Array(groupNames.length),magnitudes=new Float64Array(groupNames.length),groupStamp=new Uint32Array(groupNames.length),groupTouched=new Uint32Array(groupNames.length),active=new Uint8Array(names.length),activeList=[];
   function step(packets,reactions=[]){
     buffer.reset();
     for(const p of packets){if(p.from===p.to||p.q.length!==names.length)throw Error("Invalid transfer packet");const keys=[],q=[];for(let k=0;k<names.length;k++){if(!Number.isFinite(p.q[k]))throw Error("Invalid transfer amount");if(p.q[k]!==0){keys.push(k);q.push(p.q[k]);}}checkId(p.from);checkId(p.to);if(keys.length)buffer.add(p.from,p.to,keys,q,p.port);}
@@ -73,32 +84,40 @@ export function createVolumeLedger(count,schema,initial={}){
   function stepBatch(batch){
     const {from,to,port,offset,indices,values,size,ports:tags,fieldCount}=batch.view();
     if(fieldCount!==names.length)throw Error("Batch schema mismatch");
-    active.fill(0);activeList.length=0;factors.fill(1);
+    active.fill(0);activeList.length=0;factors.fill(1);groupStamp.fill(0);
     // Sparse local operations (agents, buildings, disturbances) need not
     // sweep all 110k volumes for each participating stock. Same donor
     // snapshot, factors and physical operations, only touched indices.
     let affected=null;if(size*4<count){const set=new Set();for(let op=0;op<size;op++){const a=from[op],b=to[op];checkId(a);checkId(b);if(a!==BOUNDARY)set.add(a);if(b!==BOUNDARY)set.add(b);}affected=Array.from(set);}
     const cellN=affected?affected.length:count,clear=a=>{if(affected){for(const i of affected)a[i]=0;}else a.fill(0);};
     for(let op=0;op<size;op++){
-      const a=from[op],b=to[op],reaction=a===b;checkId(a);checkId(b);if(reaction){if(a<0)throw Error("Invalid local conversion");sums.fill(0);magnitudes.fill(0);}
+      const a=from[op],b=to[op],reaction=a===b;checkId(a);checkId(b);let touchedGroups=0;if(reaction&&a<0)throw Error("Invalid local conversion");
       for(let j=offset[op];j<offset[op+1];j++){
         const k=indices[j],q=values[j];
         if(!active[k]){active[k]=1;activeList.push(k);clear(delta[k]);if(nonnegative[k])clear(outgoing[k]);}
         if(!Number.isFinite(q)||!reaction&&nonnegative[k]&&q<0)throw Error("Invalid transfer amount");
-        if(reaction){const g=groupIndex[k];sums[g]+=q;magnitudes[g]+=Math.abs(q);}
+        if(reaction){const g=groupIndex[k];if(groupStamp[g]!==op+1){groupStamp[g]=op+1;groupTouched[touchedGroups++]=g;sums[g]=0;magnitudes[g]=0;}sums[g]+=q;magnitudes[g]+=Math.abs(q);}
         const demand=reaction?-q:q;
         if(a!==BOUNDARY&&nonnegative[k]&&demand>0){outgoing[k][a]+=demand;if(!Number.isFinite(outgoing[k][a]))throw Error("Nonfinite donor demand");}
       }
-      if(reaction)for(let g=0;g<groupNames.length;g++)if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])throw Error("Unbalanced conversion "+groupNames[g]+" at cell "+a+" residual "+sums[g]+" / "+magnitudes[g]+": "+Array.from({length:offset[op+1]-offset[op]},(_,x)=>names[indices[offset[op]+x]]+"="+values[offset[op]+x]).join(", "));
+      if(reaction){let bad=groupNames.length;for(let j=0;j<touchedGroups;j++){const g=groupTouched[j];if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])bad=Math.min(bad,g);}
+        if(bad<groupNames.length)throw Error("Unbalanced conversion "+groupNames[bad]+" at cell "+a+" residual "+sums[bad]+" / "+magnitudes[bad]+": "+Array.from({length:offset[op+1]-offset[op]},(_,x)=>names[indices[offset[op]+x]]+"="+values[offset[op]+x]).join(", "));}
     }
-    for(const k of activeList)if(nonnegative[k]){const source=stockArrays[k],demand=outgoing[k];for(let j=0;j<cellN;j++){const i=affected?affected[j]:j;if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}}
+    for(const k of activeList)if(nonnegative[k]){const source=stockArrays[k],demand=outgoing[k];
+      if(affected){for(let j=0;j<cellN;j++){const i=affected[j];if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}}
+      else for(let i=0;i<cellN;i++)if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}
     for(let op=0;op<size;op++){
       const a=from[op],b=to[op],f=a===BOUNDARY?1:factors[a];
-      for(let j=offset[op];j<offset[op+1];j++){const d=delta[indices[j]],q=values[j]*f;if(a===b)d[a]+=q;else pairFlux(d,a,b,q);}
+      if(a===b){for(let j=offset[op];j<offset[op+1];j++)delta[indices[j]][a]+=values[j]*f;}
+      else if(a===BOUNDARY){for(let j=offset[op];j<offset[op+1];j++)delta[indices[j]][b]+=values[j]*f;}
+      else if(b===BOUNDARY){for(let j=offset[op];j<offset[op+1];j++)delta[indices[j]][a]-=values[j]*f;}
+      else for(let j=offset[op];j<offset[op+1];j++){const d=delta[indices[j]],q=values[j]*f;d[a]-=q;d[b]+=q;}
     }
-    for(const k of activeList)for(let j=0;j<cellN;j++){const i=affected?affected[j]:j;
-      const a=stockArrays[k][i],d=delta[k][i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);
-      if(!Number.isFinite(v)||(nonnegative[k]&&v< -16*Number.EPSILON*scale))throw Error("Invalid resulting stock "+names[k]);
+    for(const k of activeList){const stock=stockArrays[k],deltas=delta[k],positive=nonnegative[k];
+      // All validation precedes any commit, and each stock is checked with the
+      // original scale and threshold, in exactly the same cell order.
+      if(affected){for(let j=0;j<cellN;j++){const i=affected[j],a=stock[i],d=deltas[i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);if(!Number.isFinite(v)||(positive&&v< -16*Number.EPSILON*scale))throw Error("Invalid resulting stock "+names[k]);}}
+      else for(let i=0;i<cellN;i++){const a=stock[i],d=deltas[i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);if(!Number.isFinite(v)||(positive&&v< -16*Number.EPSILON*scale))throw Error("Invalid resulting stock "+names[k]);}
     }
     for(let op=0;op<size;op++){
       const a=from[op],b=to[op];if(a!==b&&a!==BOUNDARY&&b!==BOUNDARY)continue;
@@ -107,7 +126,11 @@ export function createVolumeLedger(count,schema,initial={}){
       const totals=reaction?conversion:ports[tag],correction=reaction?conversionCorrection:corrections[tag],sign=reaction||a===BOUNDARY?1:-1;
       for(let j=offset[op];j<offset[op+1];j++){const k=indices[j],y=sign*f*values[j]-correction[k],old=totals[k],next=old+y;correction[k]=(next-old)-y;totals[k]=next;}
     }
-    for(const k of activeList)for(let j=0;j<cellN;j++){const i=affected?affected[j]:j,a=stockArrays[k],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
+    for(const k of activeList){const a=stockArrays[k],d=delta[k],positive=nonnegative[k];
+      if(affected){for(let j=0;j<cellN;j++){const i=affected[j],v=a[i]+d[i];a[i]=positive?Math.max(0,v):v;}}
+      else if(positive){for(let i=0;i<cellN;i++)a[i]=Math.max(0,a[i]+d[i]);}
+      else for(let i=0;i<cellN;i++)a[i]+=d[i];
+    }
     steps++;return factors;
   }
   function audit(){

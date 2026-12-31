@@ -3,11 +3,12 @@
 // head; its remaining local gravitational work becomes heat. Donor/receiver
 // bound prevents the discrete pressure work from making energy uphill.
 // No forced inlet or artificial recovery reservoir.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
-import {GRAVITY} from "./island-terrain-energy.js?v=0.0.2.1";
-import {AQUATIC_TRANSPORT_FIELDS,AQUATIC_MASS_FIELDS} from './island-regional-foodweb.js?v=0.0.2.1';
-import {LAKE_TOP_SOLUTES,LAKE_DEEP_SOLUTES,LAKE_SUBSURFACE_SOLUTES,LAKE_TOP_EXTRA_MASS,LAKE_AQUIFER_MASS} from "./island-regional-lake.js?v=0.0.2.1";
-import {HYDRAULIC_PROFILE,MATRIC_FIELDS,createMatricEnergy,mualemConductivity,matricHead,boundedHeadFlux,greenAmptAccepted} from "./island-soil-hydraulics.js?v=0.0.2.1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.3.0";
+import {AQUATIC_TRANSPORT_FIELDS,AQUATIC_MASS_FIELDS} from './island-regional-foodweb.js?v=0.0.3.0';
+import {LAKE_TOP_SOLUTES,LAKE_DEEP_SOLUTES,LAKE_SUBSURFACE_SOLUTES,LAKE_TOP_EXTRA_MASS,LAKE_AQUIFER_MASS} from "./island-regional-lake.js?v=0.0.3.0";
+import {HYDRAULIC_PROFILE,createMatricEnergy} from "./island-soil-hydraulics.js?v=0.0.3.0";
+import {runPhysicalStages} from "./island-region-parallel.js?v=0.0.3.0";
 const RHO=1000,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function createRegionalHydrology({columns,schema,terrain,foodWeb=false,erosion=null}){
  const {ledger,gravity,local,area}=columns;if(!gravity||terrain.count!==ledger.fields.surfaceWater.length)throw Error("Geometry-linked water ledger required");
@@ -45,17 +46,14 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false,er
  // head potential, and each interface is bounded by its first equilibrium.
  // The hydraulic packet carries donor sensible enthalpy and dissolved
  // concentrations, then the actual potential drop is exchanged as heat.
- function vertical(dt){
+ function* verticalStages(dt){
   if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid vertical interval");
   matric.reconcile();let infiltration=0,percolation=0,capillaryKg=0,rootRechargeKg=0,tableRechargeKg=0,gravityWorkJ=0,matricWorkJ=0,dissipatedJ=0,maxPotentialRiseJ=0;
-  const totalDepth=i=>(f.surfaceWater[i]+f.surfaceIce[i]+f.poolWater[i]+f.poolIce[i])/(RHO*area),aqStorage=RHO*area*geometry.aquiferYield,aqCapacity=profile.aquiferDepth*aqStorage,
-   Ksat=i=>(terrain.hydraulicK[i]??0)*(1+.30*clamp((columns.diversity?.soilEngineers[i]??0)/.003,0,1)),
-   base=i=>geometry.subsurfaceElevation[i],
-   soilHead=(p,i,m=f[p+"Water"][i])=>base(i)-(p==="root"?profile.rootCenter:profile.vadoseCenter)+matric.state(p,i,m).pressureHeadM,
-   aqHead=(i,m=f.aquiferWater[i])=>base(i)-profile.aquiferBottom+(m+f.aquiferIce[i])/aqStorage,
+  const common={rootWater:f.rootWater,rootIce:f.rootIce,porosity:terrain.porosity,hydraulicK:terrain.hydraulicK,subsurfaceElevation:geometry.subsurfaceElevation,soilEngineers:columns.diversity?.soilEngineers},
+   task=(kind,fields)=>({kind,count:n,fields:{...common,...fields},params:{area,dt,aqYield:geometry.aquiferYield,hasErosion:!!erosion}}),
    waterPotential=(i,media)=>media.reduce((v,p)=>v+geometry.value(f,i,p),0),
    storedMatric=(i,media)=>media.reduce((v,p)=>v+(p==="root"||p==="vadose"?f[p+"Matric"][i]:0),0),
-   currentMatric=(i,media)=>media.reduce((v,p)=>v+(p==="root"||p==="vadose"?matric.state(p,i).matricEnergyJ:0),0);
+   currentMatric=(i,media)=>media.reduce((v,p)=>v+(p==="root"||p==="vadose"?matric.energy(p,i):0),0);
   function addTransfer(i,donor,dest,m,fromSolutes,toSolutes){
     const a=f[donor+"Water"][i],h=donor==="pool"&&m>=a&&f.poolIce[i]===0?f.poolH[i]:CP*local(donor,i).T*m;
     moveKeys.length=moveQ.length=4;moveKeys[0]=k[donor+"Water"];moveKeys[1]=k[dest+"Water"];moveKeys[2]=k[donor+"H"];moveKeys[3]=k[dest+"H"];moveQ[0]=-m;moveQ[1]=m;moveQ[2]=-h;moveQ[3]=h;
@@ -80,21 +78,11 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false,er
   // root drainage/evaporation relative to its event-start moisture.
   {
    const packets=[],media=["surface","pool","root"];
+   const proposed=yield task("hydro-infiltration",{surfaceWater:f.surfaceWater,surfaceIce:f.surfaceIce,poolWater:f.poolWater,poolIce:f.poolIce,elevation:geometry.elevation,poolCover:terrain.poolCover,surfaceHydraulicK:terrain.surfaceHydraulicK,bedFine:f.bedFine,bedCoarse:f.bedCoarse,bedPoreIce:f.bedPoreIce,bedPoreWater:f.bedPoreWater,frontActive,frontTheta,frontWater});
+   frontActive.set(proposed.frontActive);frontTheta.set(proposed.frontTheta);frontWater.set(proposed.frontWater);
    for(let i=0;i<n;i++){
-    const donor=f.poolWater[i]>1e-10?"pool":"surface",a=f[donor+"Water"][i],r=f.rootWater[i],ice=f.rootIce[i],rhoDepth=RHO*area*profile.rootDepth,theta=r/rhoDepth,
-      st=matric.state("root",i,r,ice),sHead=geometry.elevation[i]+totalDepth(i),rootHead=soilHead("root",i,r);
-    if(frontActive[i]){frontWater[i]=Math.min(frontWater[i],Math.max(0,(theta-frontTheta[i])*profile.rootDepth));if(frontWater[i]<1e-10&&a<=1e-10)frontActive[i]=0;}
-    if(!(a>1e-10&&st.availableKg>1e-10&&sHead>rootHead+1e-10))continue;
-    if(!frontActive[i]){frontActive[i]=1;frontTheta[i]=theta;frontWater[i]=0;}
-    const Ks=(terrain.surfaceHydraulicK?.[i]??terrain.hydraulicK[i])*(1+.30*clamp((columns.diversity?.soilEngineers[i]??0)/.003,0,1))*(terrain.poolCover[i]?.18:1)*st.freezeImpedance,
-      deficit=Math.max(0,terrain.porosity[i]-ice/rhoDepth-frontTheta[i]),suction=-matricHead((1+st.effectiveSaturation)/2),drive=(suction+totalDepth(i))*deficit,
-      bedLimit=terrain.poolCover[i]?RHO*area*dt*Math.min(sHead-rootHead,totalDepth(i)+.30)/lakeBedResistance(i):Infinity,
-      green=RHO*area*greenAmptAccepted({frontM:frontWater[i],capillaryDriveM:drive,conductivityMS:Ks,seconds:dt,maxM:Math.min(a,st.availableKg,bedLimit)/(RHO*area)}),
-      gap=q=>sHead-q/(RHO*area)-soilHead("root",i,r+q);
-    if(!(green>1e-10))continue;
-    const h=gap(0),m=boundedHeadFlux({gap,conductivityMS:green*profile.rootCenter/(RHO*area*dt*h),distanceM:profile.rootCenter,areaM2:area,seconds:dt,minKg:0,maxKg:green});
-    if(!(m>1e-10))continue;
-    const g0=waterPotential(i,media),m0=storedMatric(i,media),src=donor==="pool"?LAKE_DEEP_SOLUTES:LAKE_TOP_SOLUTES;addTransfer(i,donor,"root",m,src,LAKE_SUBSURFACE_SOLUTES.root);packets.push({i,m,g0,m0});
+    const m=proposed.flux[i];if(!(m>1e-10))continue;
+    const donor=f.poolWater[i]>1e-10?"pool":"surface",g0=waterPotential(i,media),m0=storedMatric(i,media),src=donor==="pool"?LAKE_DEEP_SOLUTES:LAKE_TOP_SOLUTES;addTransfer(i,donor,"root",m,src,LAKE_SUBSURFACE_SOLUTES.root);packets.push({i,m,g0,m0});
    }
    const accepted=finish(packets,media,["aquatic","microbe","mineral"],"rootH");for(let j=0;j<packets.length;j++){const m=accepted[j];infiltration+=m;frontWater[packets[j].i]+=m/(RHO*area);}
    columns.lake?.rebalance(packets.map(x=>x.i));
@@ -103,12 +91,9 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false,er
   // gravity can oppose each other. Use midpoint relative conductivity
   // (wetting front can enter a dry receiving pore), with connected ice factor.
   {
-   const packets=[],media=["root","vadose"],distance=profile.vadoseCenter-profile.rootCenter;
-   for(let i=0;i<n;i++){const a=f.rootWater[i],b=f.vadoseWater[i],r=matric.state("root",i),v=matric.state("vadose",i),gap=q=>soilHead("root",i,a-q)-soilHead("vadose",i,b+q),
-     down=Math.min(Math.max(0,a-r.residualKg),v.availableKg),up=Math.min(Math.max(0,b-v.residualKg),r.availableKg),
-     K=Ksat(i)*mualemConductivity((r.effectiveSaturation+v.effectiveSaturation)/2)*r.freezeImpedance*v.freezeImpedance,
-     q=boundedHeadFlux({gap,conductivityMS:K,distanceM:distance,areaM2:area,seconds:dt,minKg:-up,maxKg:down});
-    if(Math.abs(q)<=1e-10)continue;const src=q>0?"root":"vadose",dest=q>0?"vadose":"root",m=Math.abs(q),g0=waterPotential(i,media),m0=storedMatric(i,media);
+   const packets=[],media=["root","vadose"],proposed=yield task("hydro-root-vadose",{vadoseWater:f.vadoseWater,vadoseIce:f.vadoseIce});
+   for(let i=0;i<n;i++){
+    const q=proposed.flux[i];if(Math.abs(q)<=1e-10)continue;const src=q>0?"root":"vadose",dest=q>0?"vadose":"root",m=Math.abs(q),g0=waterPotential(i,media),m0=storedMatric(i,media);
     addTransfer(i,src,dest,m,LAKE_SUBSURFACE_SOLUTES[src],LAKE_SUBSURFACE_SOLUTES[dest]);packets.push({i,m,g0,m0,sign:q>0?1:-1});
    }
    const accepted=finish(packets,media,["microbe","mineral","vadoseSolute"],"vadoseH");for(let j=0;j<packets.length;j++){const m=accepted[j];if(packets[j].sign>0){percolation+=m;rootRechargeKg+=m;}else capillaryKg+=m;}
@@ -116,18 +101,16 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false,er
   // Vadose midpoint ↔ saturated water table. As the table rises the actual
   // distance and pressure head change; finite specific yield sets capacity.
   {
-   const packets=[],media=["vadose","aquifer"];
-   for(let i=0;i<n;i++){const a=f.vadoseWater[i],b=f.aquiferWater[i],ice=f.aquiferIce[i],v=matric.state("vadose",i),gap=q=>soilHead("vadose",i,a-q)-aqHead(i,b+q),
-     down=Math.min(Math.max(0,a-v.residualKg),Math.max(0,aqCapacity-b-ice)),up=Math.min(b,v.availableKg),dist=Math.max(.10,Math.abs(base(i)-profile.vadoseCenter-aqHead(i,b))),
-     K=Ksat(i)*mualemConductivity((v.effectiveSaturation+1)/2)*v.freezeImpedance*(1-clamp(ice/Math.max(1,aqCapacity),0,1))**4,
-     q=boundedHeadFlux({gap,conductivityMS:K,distanceM:dist,areaM2:area,seconds:dt,minKg:-up,maxKg:down});
-    if(Math.abs(q)<=1e-10)continue;const src=q>0?"vadose":"aquifer",dest=q>0?"aquifer":"vadose",m=Math.abs(q),g0=waterPotential(i,media),m0=storedMatric(i,media);
+   const packets=[],media=["vadose","aquifer"],proposed=yield task("hydro-vadose-aquifer",{vadoseWater:f.vadoseWater,vadoseIce:f.vadoseIce,aquiferWater:f.aquiferWater,aquiferIce:f.aquiferIce});
+   for(let i=0;i<n;i++){
+    const q=proposed.flux[i];if(Math.abs(q)<=1e-10)continue;const src=q>0?"vadose":"aquifer",dest=q>0?"aquifer":"vadose",m=Math.abs(q),g0=waterPotential(i,media),m0=storedMatric(i,media);
     addTransfer(i,src,dest,m,LAKE_SUBSURFACE_SOLUTES[src],LAKE_SUBSURFACE_SOLUTES[dest]);packets.push({i,m,g0,m0,sign:q>0?1:-1});
    }
    const accepted=finish(packets,media,["vadoseSolute","aquiferSolute"],"aquiferH");for(let j=0;j<packets.length;j++){const m=accepted[j];if(packets[j].sign>0){percolation+=m;tableRechargeKg+=m;}else capillaryKg+=m;}
   }
   return {infiltrationKg:infiltration,percolationKg:percolation,capillaryKg,rootRechargeKg,tableRechargeKg,gravityWorkJ,matricWorkJ,dissipatedJ,maxPotentialRiseJ};
  }
+ function vertical(dt){return runPhysicalStages(verticalStages(dt));}
  function save(){const rows=[];for(let i=0;i<n;i++)if(frontActive[i])rows.push([i,frontTheta[i],frontWater[i]]);return {version:1,rows};}
  function restore(s){if(s?.version!==1||!Array.isArray(s.rows))throw Error("Invalid wetting-front checkpoint");frontActive.fill(0);frontTheta.fill(0);frontWater.fill(0);let previous=-1;for(const row of s.rows){const [i,theta,x]=row??[];if(!Number.isSafeInteger(i)||i<=previous||i>=n||!Number.isFinite(theta)||theta<0||theta>1||!Number.isFinite(x)||x<0||x>profile.rootDepth)throw Error("Invalid wetting-front state");previous=i;frontActive[i]=1;frontTheta[i]=theta;frontWater[i]=x;}}
  function baseflow(dt){
@@ -152,11 +135,12 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false,er
    gravity.reconcile({only:["surface","pool","aquifer"],passive:true,heat:"surfaceH",cells:affected});if(foodWeb)gravity.reconcile({only:["aquatic","aquiferSolute"],heat:"surfaceH",cells:affected});columns.lake?.rebalance(affected);
    return {baseflowKg:accepted,proposedKg:proposed};
  }
- function step(dt,{open=true,surfaceSubsteps=1}={}){
+ function* stepStages(dt,{open=true,surfaceSubsteps=1}={}){
    if(!Number.isSafeInteger(surfaceSubsteps)||surfaceSubsteps<1||surfaceSubsteps>240)throw Error("Invalid runoff substeps");
-   const a=vertical(dt),surface={transferredKg:0,runoffKg:0,frictionHeatJ:0,requestedKg:0};
+   const a=yield* verticalStages(dt),surface={transferredKg:0,runoffKg:0,frictionHeatJ:0,requestedKg:0};
    for(let n=0;n<surfaceSubsteps;n++){const r=route("surface",dt/surfaceSubsteps,{open});for(const k of Object.keys(surface))surface[k]+=r[k];}
    surface.substeps=surfaceSubsteps;surface.intervalSeconds=dt/surfaceSubsteps;surface.limitedFraction=surface.requestedKg?surface.transferredKg/surface.requestedKg:1;const groundwater=route("aquifer",dt,{open}),up=baseflow(dt);columns.equilibrate();return {...a,...up,surface,groundwater};
  }
- return {route,vertical,baseflow,step,save,restore,reconcileMatric:cells=>matric.reconcile(cells),auditMatric:()=>matric.audit()};
+ function step(dt,options){return runPhysicalStages(stepStages(dt,options));}
+ return {route,vertical,baseflow,step,stepStages,save,restore,reconcileMatric:cells=>matric.reconcile(cells),auditMatric:()=>matric.audit()};
 }

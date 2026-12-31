@@ -10,3 +10,13 @@ test("actual elevation transfer, phase lifting, precipitation and gravity are in
 test("open advective mass carries gravitational energy; local phase/chemistry restores exact geometry",()=>{
  const w=makeColumns(opts),g=faceGraph(3,2),forcing={regionalTemp:17,regionalRH:.55,windX:2,windZ:1,windSpeed:Math.sqrt(5),shortwave:260,longwave:-45};for(let i=0;i<10;i++){w.advanceBatch(300,forcing);check(w);w.airMechanics.advectUniform(g,{dt:.6,windX:2,windZ:1,regionalTemp:16,regionalRH:.7});check(w);}const b=makeColumns(opts);b.ledger.restore(w.ledger.save());for(const o of [w,b]){o.advanceBatch(300,forcing);check(o);}assert.deepEqual(b.ledger.save(),w.ledger.save());
 });
+
+test("prebound independent gravity audit exactly equals original scalar evaluation for all media",()=>{
+ const w=makeColumns({...opts,foodWeb:true}),f=w.ledger.fields,g=w.gravity.geometry;
+ const checkExact=()=>{const a=g.bindAudit(f);let max=0;for(let i=0;i<opts.count;i++){for(const p of g.medium){const direct=g.value(f,i,p);assert(Object.is(a[p](i),direct),p+" "+i);max=Math.max(max,Math.abs(direct-f[p+"G"][i]));}}assert(Object.is(w.gravity.maxError(),max));};
+ checkExact();w.advanceBatch(120,{regionalTemp:17,regionalRH:.7,windSpeed:2,shortwave:260,longwave:-45});checkExact();
+ // Deliberately vary each stock, including signed reference quantities,
+ // to exercise grouping without a balancing correction.
+ for(const [name,stock] of Object.entries(f))if(!name.endsWith("G"))for(let i=0;i<stock.length;i++)stock[i]=((i+name.length)%7+1)*Math.pow(10,(i*7+name.length)%20-10);
+ checkExact();
+});

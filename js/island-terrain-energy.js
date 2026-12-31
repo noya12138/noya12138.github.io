@@ -3,9 +3,9 @@
 // Potential changes are work: boundary mass carries height energy, internal
 // vertical phase/biochemical transfers exchange with an explicit heat node.
 // Hydrostatic free-surface and unconfined-aquifer potential use integrated head.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
-import {aquaticMass,soilBioticMass,AQUATIC_MASS_FIELDS} from "./island-regional-foodweb.js?v=0.0.2.1";
-import {LAKE_TOP_EXTRA_MASS,LAKE_DEEP_MASS,LAKE_BED_MASS,LAKE_SOIL_MASS,LAKE_VADOSE_MASS,LAKE_AQUIFER_MASS} from "./island-regional-lake.js?v=0.0.2.1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.3.0";
+import {aquaticMass,soilBioticMass,AQUATIC_MASS_FIELDS} from "./island-regional-foodweb.js?v=0.0.3.0";
+import {LAKE_TOP_EXTRA_MASS,LAKE_DEEP_MASS,LAKE_BED_MASS,LAKE_SOIL_MASS,LAKE_VADOSE_MASS,LAKE_AQUIFER_MASS} from "./island-regional-lake.js?v=0.0.3.0";
 export const GRAVITY=9.81;
 const RHO=1000;
 export const GRAVITY_FIELDS=Object.freeze(["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof","aquatic","microbe","vadoseSolute","aquiferSolute"].map(p=>({name:p+"G",group:"energy",nonnegative:false})));
@@ -45,9 +45,26 @@ export function geometryPotential(elevation,area,airDepth,{aquiferYield=.24,clou
     n=a("mineralN"),ph=a("mineralP");
   return {surface:i=>surfaceU(surface(i),elevation[i]+pool(i)/(RHO*area)),pool:i=>surfaceU(pool(i),elevation[i]),root:i=>GRAVITY*root(i)*(subsurfaceElevation[i]-.30),vadose:i=>GRAVITY*vadose(i)*(subsurfaceElevation[i]-1),aquifer:i=>surfaceU(aquifer(i),subsurfaceElevation[i]-3,area*aquiferYield),air:i=>GRAVITY*air(i)*(subsurfaceElevation[i]+airDepth/2),cloud:i=>GRAVITY*(cloud[i]+cloudIce[i])*(subsurfaceElevation[i]+cloudHeightAt(i)),plant:i=>GRAVITY*plant(i)*(elevation[i]+.35),litter:i=>GRAVITY*litter(i)*(elevation[i]+0),aquatic:i=>GRAVITY*(aquatic(i)*(elevation[i]+(pool(i)+surface(i)/2)/(RHO*area))+deepMass(i)*(elevation[i]+pool(i)/(2*RHO*area))+bedMass(i)*elevation[i]),microbe:i=>GRAVITY*microbe(i)*(subsurfaceElevation[i]-.15),vadoseSolute:i=>GRAVITY*vadoseMass(i)*(subsurfaceElevation[i]-1),aquiferSolute:i=>GRAVITY*aquiferMass(i)*(subsurfaceElevation[i]-3+aquifer(i)/(2*RHO*area*aquiferYield)),roof:i=>GRAVITY*roof(i)*(elevation[i]+(roofHeight?.[i]??0)),mineral:i=>GRAVITY*(n[i]+ph[i])*(subsurfaceElevation[i]-.3)};
  }
+ // Independent audit keeps the original value() evaluation order, including
+ // separate dissolved/material sums. Bind arrays once, rather than allocate
+ // a per-cell vector and repeatedly look up string keys during every audit.
+ function bindAudit(f){
+  const zero=new Float64Array(elevation.length),a=k=>f[k]??zero,
+   pair=p=>{const w=a(p+"Water"),ice=a(p+"Ice");return i=>w[i]+ice[i];},
+   sum=names=>{const arrays=names.map(a);return i=>{let m=0;for(let j=0;j<arrays.length;j++)m+=arrays[j][i];return m;};},
+   tissue=p=>{const c=a(p+"C"),we=a(p+"WE"),n=a(p+"N"),ph=a(p+"P");return i=>c[i]+we[i]+n[i]+ph[i];},
+   surface=pair("surface"),pool=pair("pool"),root=pair("root"),vadose=pair("vadose"),aquifer=pair("aquifer"),roof=pair("roof"),
+   air=sum(massSpecies),cloud=a("cloud"),cloudIce=a("cloudIce"),plant=tissue("plant"),litter=tissue("litter"),
+   aquatic=sum(AQUATIC_MASS_FIELDS),topExtra=sum(LAKE_TOP_EXTRA_MASS),deepMass=sum(LAKE_DEEP_MASS),bedMass=sum(LAKE_BED_MASS),
+   microbe=sum(["soilDIC","soilCO2O","soilO2","soilMicrobeC","soilMicrobeWE","soilMicrobeN","soilMicrobeP"]),soilExtra=sum(LAKE_SOIL_MASS),vadoseMass=sum(LAKE_VADOSE_MASS),aquiferMass=sum(LAKE_AQUIFER_MASS),n=a("mineralN"),ph=a("mineralP");
+  return {surface:i=>surfaceU(surface(i),elevation[i]+pool(i)/(RHO*area)),pool:i=>surfaceU(pool(i),elevation[i]),root:i=>GRAVITY*root(i)*(subsurfaceElevation[i]-.30),vadose:i=>GRAVITY*vadose(i)*(subsurfaceElevation[i]-1),aquifer:i=>surfaceU(aquifer(i),subsurfaceElevation[i]-3,area*aquiferYield),
+    air:i=>GRAVITY*air(i)*(subsurfaceElevation[i]+airDepth/2),cloud:i=>GRAVITY*(cloud[i]+cloudIce[i])*(subsurfaceElevation[i]+cloudHeightAt(i)),plant:i=>GRAVITY*plant(i)*(elevation[i]+.35),litter:i=>GRAVITY*litter(i)*(elevation[i]+0),
+    aquatic:i=>{const z=elevation[i],d=pool(i)/(RHO*area);return GRAVITY*((aquatic(i)+topExtra(i))*(z+d+surface(i)/(2*RHO*area))+deepMass(i)*(z+d/2)+bedMass(i)*z);},
+    microbe:i=>GRAVITY*(microbe(i)+soilExtra(i))*(subsurfaceElevation[i]-.15),vadoseSolute:i=>GRAVITY*vadoseMass(i)*(subsurfaceElevation[i]-1),aquiferSolute:i=>GRAVITY*aquiferMass(i)*(subsurfaceElevation[i]-3+aquifer(i)/(2*RHO*area*aquiferYield)),roof:i=>GRAVITY*roof(i)*(elevation[i]+(roofHeight?.[i]??0)),mineral:i=>GRAVITY*(n[i]+ph[i])*(subsurfaceElevation[i]-.3)};
+ }
  function values(f,i){return medium.map(p=>value(f,i,p));}
- function initial(fields){const out=Object.fromEntries(medium.map(p=>[p+"G",new Float64Array(elevation.length)]));for(let i=0;i<elevation.length;i++){const v=values(fields,i);for(let j=0;j<medium.length;j++)out[medium[j]+"G"][i]=v[j];}return out;}
- return {elevation,subsurfaceElevation,area,airDepth,aquiferYield,cloudHeight,cloudHeightAt,medium,value,values,initial,surfaceU,bind};
+ function initial(fields){const out=Object.fromEntries(medium.map(p=>[p+"G",new Float64Array(elevation.length)])),evaluate=bindAudit(fields),dest=medium.map(p=>out[p+"G"]),ops=medium.map(p=>evaluate[p]);for(let i=0;i<elevation.length;i++)for(let j=0;j<medium.length;j++)dest[j][i]=ops[j](i);return out;}
+ return {elevation,subsurfaceElevation,area,airDepth,aquiferYield,cloudHeight,cloudHeightAt,medium,value,values,initial,surfaceU,bind,bindAudit};
 }
 export function createTerrainEnergy({geometry,ledger,schema}){
  const f=ledger.fields,evals=geometry.bind(f),count=geometry.elevation.length,k=Object.fromEntries(schema.map((s,i)=>[s.name,i])),batch=createFluxBatch(schema.length,Math.max(64,count),Math.max(128,count*4)),keys=[],q=[];
@@ -69,6 +86,7 @@ export function createTerrainEnergy({geometry,ledger,schema}){
   }
   commit();return {netWork,maxRise};
  }
- function maxError(){let max=0;for(let i=0;i<count;i++){const v=geometry.values(f,i);for(let j=0;j<v.length;j++)max=Math.max(max,Math.abs(v[j]-f[geometry.medium[j]+"G"][i]));}return max;}
+ const auditEvals=geometry.bindAudit(f),auditOps=geometry.medium.map(p=>auditEvals[p]),auditStocks=geometry.medium.map(p=>f[p+"G"]);
+ function maxError(){let max=0;for(let i=0;i<count;i++)for(let j=0;j<auditOps.length;j++)max=Math.max(max,Math.abs(auditOps[j](i)-auditStocks[j][i]));return max;}
  return {geometry,reconcile,maxError};
 }
