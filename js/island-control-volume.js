@@ -30,10 +30,10 @@ export function faceGraph(width,height,mask=null){
 export function createFluxBatch(fieldCount,capacity=1024,terms=capacity*4){
  if(!Number.isSafeInteger(fieldCount)||fieldCount<=0||fieldCount>65535||!Number.isSafeInteger(capacity)||capacity<=0||!Number.isSafeInteger(terms)||terms<=0)throw Error("Invalid batch capacity");
  let from=new Int32Array(capacity),to=new Int32Array(capacity),port=new Int32Array(capacity),offset=new Int32Array(capacity+1),indices=new Uint16Array(terms),values=new Float64Array(terms),size=0,used=0;
- const ports=[],portIds=new Map(),grow=(source,n)=>{const next=new source.constructor(n);next.set(source);return next;};
+ const ports=[],portIds=new Map(),seen=new Uint32Array(fieldCount);let stamp=0;const grow=(source,n)=>{const next=new source.constructor(n);next.set(source);return next;};
  function add(a,b,keys,q,tag=null){
   if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<BOUNDARY||b<BOUNDARY||keys.length!==q.length||!keys.length||a===BOUNDARY&&b===BOUNDARY||((a===BOUNDARY||b===BOUNDARY)&&(typeof tag!=="string"||!tag)))throw Error("Invalid sparse exchange");
-  for(let k=0;k<keys.length;k++){if(!Number.isSafeInteger(keys[k])||keys[k]<0||keys[k]>=fieldCount||!Number.isFinite(q[k]))throw Error("Invalid sparse term");for(let m=0;m<k;m++)if(keys[k]===keys[m])throw Error("Duplicate sparse term");}
+  if(++stamp===4294967296){seen.fill(0);stamp=1;}for(let k=0;k<keys.length;k++){const i=keys[k];if(!Number.isSafeInteger(i)||i<0||i>=fieldCount||!Number.isFinite(q[k]))throw Error("Invalid sparse term");if(seen[i]===stamp)throw Error("Duplicate sparse term");seen[i]=stamp;}
   if(size===from.length){const n=from.length*2;from=grow(from,n);to=grow(to,n);port=grow(port,n);offset=grow(offset,n+1);}
   if(used+keys.length>indices.length){const n=Math.max(used+keys.length,indices.length*2);indices=grow(indices,n);values=grow(values,n);}
   let id=-1;if(a===BOUNDARY||b===BOUNDARY){if(!portIds.has(tag)){portIds.set(tag,ports.length);ports.push(tag);}id=portIds.get(tag);}
@@ -59,7 +59,7 @@ export function createVolumeLedger(count,schema,initial={}){
   }));
   const groups=schema.map(s=>s.group??s.name),groupNames=[...new Set(groups)],conversion=Object.fromEntries(names.map(k=>[k,0])),conversionCorrection=Object.fromEntries(names.map(k=>[k,0]));
   const ports=Object.create(null),corrections=Object.create(null),baseline=Object.fromEntries(names.map(k=>[k,stableSum(fields[k])]));
-  const outgoing=names.map(()=>new Float64Array(count)),delta=names.map(()=>new Float64Array(count)),factors=new Float64Array(count);
+  const stockArrays=names.map(k=>fields[k]),outgoing=names.map(()=>new Float64Array(count)),delta=names.map(()=>new Float64Array(count)),factors=new Float64Array(count);
   let steps=0;
   function checkId(i){if(!Number.isSafeInteger(i)||i<BOUNDARY||i>=count)throw Error("Invalid control volume");}
   const buffer=createFluxBatch(names.length),groupIndex=groups.map(g=>groupNames.indexOf(g)),sums=new Float64Array(groupNames.length),magnitudes=new Float64Array(groupNames.length),active=new Uint8Array(names.length),activeList=[];
@@ -90,13 +90,13 @@ export function createVolumeLedger(count,schema,initial={}){
       }
       if(reaction)for(let g=0;g<groupNames.length;g++)if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])throw Error("Unbalanced conversion "+groupNames[g]);
     }
-    for(const k of activeList)if(nonnegative[k]){const source=fields[names[k]],demand=outgoing[k];for(let j=0;j<cellN;j++){const i=affected?affected[j]:j;if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}}
+    for(const k of activeList)if(nonnegative[k]){const source=stockArrays[k],demand=outgoing[k];for(let j=0;j<cellN;j++){const i=affected?affected[j]:j;if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}}
     for(let op=0;op<size;op++){
       const a=from[op],b=to[op],f=a===BOUNDARY?1:factors[a];
       for(let j=offset[op];j<offset[op+1];j++){const d=delta[indices[j]],q=values[j]*f;if(a===b)d[a]+=q;else pairFlux(d,a,b,q);}
     }
     for(const k of activeList)for(let j=0;j<cellN;j++){const i=affected?affected[j]:j;
-      const a=fields[names[k]][i],d=delta[k][i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);
+      const a=stockArrays[k][i],d=delta[k][i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);
       if(!Number.isFinite(v)||(nonnegative[k]&&v< -16*Number.EPSILON*scale))throw Error("Invalid resulting stock "+names[k]);
     }
     for(let op=0;op<size;op++){
@@ -106,7 +106,7 @@ export function createVolumeLedger(count,schema,initial={}){
       const totals=reaction?conversion:ports[tag],correction=reaction?conversionCorrection:corrections[tag],sign=reaction||a===BOUNDARY?1:-1;
       for(let j=offset[op];j<offset[op+1];j++)compensatedAdd(totals,correction,names[indices[j]],sign*f*values[j]);
     }
-    for(const k of activeList)for(let j=0;j<cellN;j++){const i=affected?affected[j]:j,a=fields[names[k]],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
+    for(const k of activeList)for(let j=0;j<cellN;j++){const i=affected?affected[j]:j,a=stockArrays[k],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
     steps++;return factors;
   }
   function audit(){
