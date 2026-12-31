@@ -2,9 +2,11 @@
 // A leaf is a curved, folded ribbon with a single tapered tip. Grass blades
 // grow from a cluster of basal tillers and remain individual under wind.
 import * as THREE from "../vendor/three/three.module.js";
-import {seededRandom} from "./island-detail.js?v=0.1.8.0";
+import {seededRandom} from "./island-detail.js?v=0.1.9.0";
 
 const TAU=2*Math.PI;
+export const GRASS_BLADES_PER_TUFT=24*8;
+const BASE_TUFT_BLADES=24;
 const FORMS=[
  {length:[.055,.19],width:[.0020,.0048],lean:[.025,.085],fold:.40}, // fine upright blades
  {length:[.058,.22],width:[.0030,.0060],lean:[.04,.115],fold:.26}, // meadow
@@ -12,11 +14,14 @@ const FORMS=[
 ];
 const between=(r,[a,b])=>a+(b-a)*r();
 
-export function grassTuftDetailed(seed=27,form=0){
- const r=seededRandom(seed),p=[],uv=[],rgb=[],idx=[],bladeRanges=[],n=24,rows=7;
+export function grassTuftDetailed(seed=27,form=0,n=GRASS_BLADES_PER_TUFT){
+ if(!Number.isSafeInteger(n)||n<1)throw new RangeError('Invalid grass blade count');
+ const r=seededRandom(seed),p=[],uv=[],rgb=[],idx=[],bladeRanges=[],rows=7;
  const f=FORMS[((form%3)+3)%3];
  for(let b=0;b<n;b++){
-  const inner=b<7,angle=b*2.399963229728653+r()*.48,radial=Math.sqrt(r())*(inner?.024:.043);
+  // Preserve the original ratio of basal inner and spreading outer leaves.
+  // Continue the seeded sequence rather than duplicating any leaf geometry.
+  const inner=b%BASE_TUFT_BLADES<7,angle=b*2.399963229728653+r()*.48,radial=Math.sqrt(r())*(inner?.024:.043);
   const ox=Math.cos(angle)*radial,oz=Math.sin(angle)*radial;
   const h=between(r,f.length)*(inner?1.12:1),w0=between(r,f.width)*(inner?.83:1);
   const lean=between(r,f.lean)*(inner?.60:1),twist=(r()-.5)*.95,sweep=(r()-.5)*.52;

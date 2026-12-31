@@ -1,5 +1,5 @@
-import {turfAppearance} from "./island-vegetation.js?v=0.1.8.0";
-import {toMeters} from "./island-core.js?v=0.1.8.0";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.9.0";
+import {toMeters} from "./island-core.js?v=0.1.9.0";
 // Presentation-only field station. Each metric has one owner, one label and
 // a separate value/unit. The UI never changes model state.
 export const number=(v,decimals=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-decimals?0:v).toFixed(decimals):"—";
@@ -57,6 +57,7 @@ export function ecologyPages(view){
  ]
  };
 }
+export function soilProfileRecords(profile){if(!profile)return [];const names={O:"Organic litter",A:"Topsoil",E:"Eluvial",B:"Subsoil",C:"Parent material",R:"Bedrock"};const rows=[record("profile-type","Scope","Represented cutaway"),num("profile-depth","Cutaway depth",profile.depthM,2,"m"),num("profile-root","Modeled root zone",profile.rootDepthM,2,"m"),num("profile-aquifer","Modeled aquifer bottom",profile.aquiferBottomM,2,"m")];for(const h of profile.horizons)if(h.thicknessM>1e-5)rows.push(record("profile-"+h.code,h.code+" · "+names[h.code],number(h.topM,2)+"–"+number(h.bottomM,2),"m"));if(profile.gley?.strength>.15)rows.push(record("profile-gley","Gley features (Bg/Cg)",number(profile.gley.topM,2)+"–"+number(profile.gley.bottomM,2),"m"));if(Number.isFinite(profile.waterTableDepthM))rows.push(num("profile-water-table","Water table depth",profile.waterTableDepthM,2,"m"));return rows;}
 export function localRecords(c){return c?[pct("local-moisture","Soil moisture",c.moisture),pct("local-fertility","Mineral fertility",c.nutrient),num("local-temperature","Soil temperature",c.soilTemp,1,"°C"),pct("local-oxygen","Root oxygen",c.rootOxygen),num("local-relief","Terrain change",toMeters(c.relief)*1000,1,"mm"),pct("local-shelter","Shelter",c.shelter),pct("local-compaction","Compaction",c.compaction),num("local-water","Water depth",toMeters(c.surfaceDepth)*1000,1,"mm"),pct("local-ice","Surface ice",c.ice)]:[];}
 export function duckRecords(v){return [record("duck-life","Life state",v.duckLifecycle?.phase??"alive"),pct("duck-health","Health",v.duckHealth),pct("duck-wet","Wetness",v.duckWet),num("duck-body","Body temperature",v.duckCoreTemp,1,"°C"),num("duck-feels","Feels like",v.duckFeels,1,"°C"),pct("duck-alert","Alertness",v.duckAlarm),pct("duck-sleep","Sleep pressure",v.duckWellbeing?.sleepPressure),pct("duck-human-alert","Human alertness",v.duckWellbeing?.humanAlert),num("duck-puddle-drinks","Puddle drinks",v.duckWellbeing?.drinksFromPuddles),num("duck-memory","Remembered places",v.duckMemorySize),num("duck-vision","Sight range",toMeters(v.brain?.range),1,"m"),num("duck-food-memory","Food memories",Object.keys(v.brain?.food||{}).length),pct("duck-fuel","Fuel reserve",Math.min(1,(v.duckMetabolism?.reserve??NaN)/.035)),mass("duck-grazed","Grass consumed",v.duckMetabolism?.grazed,2)];}
 export function residentActivityLabel(r){
