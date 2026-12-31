@@ -9,6 +9,7 @@ import {beamProperties} from "./island-mechanics.js?v=control-1";
 import {buildingGeometry,createRegionalBuildings} from "./island-regional-buildings.js?v=control-1";
 import {initialRegionalAgents,createRegionalAgents} from './island-regional-agents.js?v=control-1';
 import {initialFoodWeb,createRegionalFoodWeb} from './island-regional-foodweb.js?v=control-1';
+import {createRegionalItems} from './island-regional-items.js?v=control-1';
 export const REGION_VERSION=1;
 export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,initialTemp=15,enableBeams=true}={}){
  const geom=terrain??createRegionalTerrain(seed),n=geom.count,waterDepths={...geom.waterDepths,surface:geom.waterDepths.surface.map((v,i)=>v+geom.waterDepths.pool[i]),pool:new Float64Array(n)};
@@ -23,7 +24,7 @@ export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,ini
  }
  for(const p of geom.trees)p.plantBaseline=biology.plantC[p.cell];
  const built=buildingGeometry(geom,initialTemp),agentInitial=initialRegionalAgents(geom,initialTemp);
- const columns=makeColumns({count:n,area:1,airDepth:50,initialTemp,humidity:.65,waterDepths,biology,mechanics:true,terrainGeometry:{elevation:geom.elevation,cloudHeight:800,roofHeight:built.roofHeight},foodWeb:true,builtInitial:{...built.initial,...agentInitial.initial,...initialFoodWeb(n,waterDepths.surface,initialTemp)}}),hydrology=createRegionalHydrology({columns,schema:COLUMN_SCHEMA,terrain:geom,foodWeb:true}),buildings=createRegionalBuildings({columns,schema:COLUMN_SCHEMA,geometry:built});columns.buildingTemperature=buildings.temperature;const agents=createRegionalAgents({terrain:geom,columns,schema:COLUMN_SCHEMA,initial:agentInitial}),foodWeb=createRegionalFoodWeb({columns,schema:COLUMN_SCHEMA,terrain:geom});
+ const columns=makeColumns({count:n,area:1,airDepth:50,initialTemp,humidity:.65,waterDepths,biology,mechanics:true,terrainGeometry:{elevation:geom.elevation,cloudHeight:800,roofHeight:built.roofHeight},foodWeb:true,builtInitial:{...built.initial,...agentInitial.initial,...initialFoodWeb(n,waterDepths.surface,initialTemp)}}),hydrology=createRegionalHydrology({columns,schema:COLUMN_SCHEMA,terrain:geom,foodWeb:true}),buildings=createRegionalBuildings({columns,schema:COLUMN_SCHEMA,geometry:built});columns.buildingTemperature=buildings.temperature;const agents=createRegionalAgents({terrain:geom,columns,schema:COLUMN_SCHEMA,initial:agentInitial}),foodWeb=createRegionalFoodWeb({columns,schema:COLUMN_SCHEMA,terrain:geom}),items=createRegionalItems({terrain:geom,columns,schema:COLUMN_SCHEMA,agents});
  if(enableBeams)columns.airMechanics.registerBeams(treeSpecs);
  let time=0,intervals=0,last=null;
  function advance(dt=60,forcing={},{surfaceSubsteps=1,mechanical=true,meanFlow=true}={}){
@@ -33,14 +34,14 @@ export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,ini
    // water transport, then resolved elastic mechanics at physical substeps.
    const begin=performance.now();if(meanFlow)columns.airMechanics.advectUniform(geom.graph,{dt,windX,windZ,regionalTemp:forcing.regionalTemp??15,regionalRH:forcing.regionalRH??.65,regionalCO2ppm:forcing.regionalCO2ppm??420,regionalCloudKg:forcing.regionalCloudKg??0,regionalCloudIceFraction:forcing.regionalCloudIceFraction??0});
    const advectionMs=performance.now()-begin,startClimate=performance.now();columns.advanceBatch(dt,{...forcing,windX,windZ,windSpeed},{surfaceOnly:1,poolCover:geom.poolCover,conductivity:geom.conductivity,roofCover:built.cover});const building=buildings.advance(dt),food=foodWeb.step(dt);
-   const climateMs=performance.now()-startClimate,startHydro=performance.now(),flow=hydrology.step(dt,{surfaceSubsteps}),hydrologyMs=performance.now()-startHydro,startMechanics=performance.now(),mechanics=enableBeams&&mechanical?columns.airMechanics.stepBeams(dt):null,mechanicsMs=performance.now()-startMechanics,startAgents=performance.now(),agentViews=agents.step(dt,forcing),agentsMs=performance.now()-startAgents;
-   time+=dt;intervals++;last={flow,mechanics,building,food,agentViews,performance:{advectionMs,climateMs,hydrologyMs,mechanicsMs,agentsMs,totalMs:performance.now()-begin}};return last;
+   const climateMs=performance.now()-startClimate,startHydro=performance.now(),flow=hydrology.step(dt,{surfaceSubsteps}),hydrologyMs=performance.now()-startHydro,startMechanics=performance.now(),mechanics=enableBeams&&mechanical?columns.airMechanics.stepBeams(dt):null,mechanicsMs=performance.now()-startMechanics,startAgents=performance.now(),agentViews=agents.step(dt,forcing),itemViews=items.step(dt),agentsMs=performance.now()-startAgents;
+   time+=dt;intervals++;last={flow,mechanics,building,food,agentViews,itemViews,performance:{advectionMs,climateMs,hydrologyMs,mechanicsMs,agentsMs,totalMs:performance.now()-begin}};return last;
  }
  function audit(){
-   const a=columns.ledger.audit(),physical={gravityError:columns.gravity.maxError(),kineticError:columns.airMechanics.maxKineticError(),agents:agents.audit()};return {time,intervals,...a,physical};
+   const a=columns.ledger.audit(),physical={gravityError:columns.gravity.maxError(),kineticError:columns.airMechanics.maxKineticError(),agents:agents.audit(),items:items.audit()};return {time,intervals,...a,physical};
  }
- function save({typed=false}={}){return {version:REGION_VERSION,seed,terrainSignature:geom.terrainSignature,count:n,time,intervals,enableBeams,ledger:columns.ledger.save({typed}),beams:columns.airMechanics.beamState(),agents:agents.save()};}
- function restore(s){if(!s||s.version!==REGION_VERSION||s.seed!==seed||s.terrainSignature!==geom.terrainSignature||s.count!==n||s.enableBeams!==enableBeams||!Number.isFinite(s.time)||s.time<0||!Number.isSafeInteger(s.intervals)||s.intervals<0)throw Error("Regional checkpoint mismatch");columns.ledger.restore(s.ledger);columns.airMechanics.restoreBeams(s.beams);agents.restore(s.agents);time=s.time;intervals=s.intervals;last=null;}
+ function save({typed=false}={}){return {version:REGION_VERSION,seed,terrainSignature:geom.terrainSignature,count:n,time,intervals,enableBeams,ledger:columns.ledger.save({typed}),beams:columns.airMechanics.beamState(),agents:agents.save(),items:items.save()};}
+ function restore(s){if(!s||s.version!==REGION_VERSION||s.seed!==seed||s.terrainSignature!==geom.terrainSignature||s.count!==n||s.enableBeams!==enableBeams||!Number.isFinite(s.time)||s.time<0||!Number.isSafeInteger(s.intervals)||s.intervals<0)throw Error("Regional checkpoint mismatch");columns.ledger.restore(s.ledger);columns.airMechanics.restoreBeams(s.beams);agents.restore(s.agents);items.restore(s.items);time=s.time;intervals=s.intervals;last=null;}
  if(checkpoint)restore(checkpoint);
- return {terrain:geom,columns,hydrology,buildings,agents,foodWeb,advance,audit,save,restore,get time(){return time;},get last(){return last;}};
+ return {terrain:geom,columns,hydrology,buildings,agents,foodWeb,items,advance,audit,save,restore,get time(){return time;},get last(){return last;}};
 }

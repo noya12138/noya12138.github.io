@@ -139,6 +139,12 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
   importReturning(phase,weather);replenish();feedAndDrink(dt);metabolismAndMovement(dt,phase,weather);death();physSeconds+=dt;
   return views();
  }
+ function canWork(id,work){const a=agents.find(x=>x.id===id);return !!(a?.alive&&!a.away&&Number.isFinite(work)&&work>=0&&Math.min(a.stores.animalReserveC*J,a.stores.animalChemical,f.o2[a.cell]*J/OX)>=work);}
+ function performItemWork(id,work,deltaG){
+   const a=agents.find(x=>x.id===id);if(!canWork(id,work)||!Number.isFinite(deltaG)||work<Math.max(0,deltaG))return false;const i=a.cell,c=work/J,we=Math.min(a.stores.animalWE,c*1.5),H=we*CP*temp(a);
+   const ch={animalReserveC:-c,co2C:c,o2:-c*OX,co2O:c*OX,animalWE:-we,surfaceWater:we,animalChemical:-work,animalH:-H,surfaceH:H,itemG:deltaG};
+   const dg=addGravity(a,ch);ch.airH=work-deltaG-dg;columns.airMechanics?.snapshot([i]);emit(i,i,ch);change(a,ch);commit();columns.airMechanics?.massExchange({cells:[i]});columns.gravity?.reconcile({only:["air","surface"],heat:"airH",cells:[i]});columns.equilibrate([i]);a.action="Carrying an object";return true;
+ }
  function views(){return agents.map(a=>({id:a.id,kind:a.kind,cell:a.cell,home:a.home,x:t.x[a.cell],z:t.z[a.cell],y:support(a,a.cell)-height(a),swimming:a.kind==="duck"&&f.surfaceWater[a.cell]/1000>mass(a.stores)/(1000*.035),yaw:a.yaw,away:a.away,alive:a.alive,action:a.action,trail:(a.trail??[a.cell]).map(i=>[t.x[i],support(a,i)-height(a),t.z[i]]),health:a.health,energy:clamp(a.stores.animalReserveC/(a.kind==="duck"?.028:.26),0,1),hydration:clamp(a.stores.animalWater/(a.kind==="duck"?.70:40),0,1),bodyTemp:temp(a)}));}
  function audit(){
   const totals=new Map(),found=new Set();for(const a of active()){const i=a.cell,prior=totals.get(i)??Object.fromEntries(AK.map(k=>[k,0]));for(const k of AK)prior[k]+=a.stores[k];totals.set(i,prior);found.add(i);}
@@ -148,5 +154,5 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
  }
  function save(){return {version:1,physSeconds,agents:structuredClone(agents)};}
  function restore(s){if(s?.version!==1||!Number.isFinite(s.physSeconds)||s.physSeconds<0||!Array.isArray(s.agents)||s.agents.length!==initial.agents.length)throw Error("Agent checkpoint mismatch");for(let j=0;j<s.agents.length;j++){const a=s.agents[j],orig=initial.agents[j];if(a.id!==orig.id||a.kind!==orig.kind||a.home!==orig.home||!Number.isSafeInteger(a.cell)||a.cell<0||a.cell>=t.count||AK.some(k=>!Number.isFinite(a.stores?.[k]))||JSON.stringify(a.route)!==JSON.stringify(orig.route))throw Error("Invalid agent checkpoint");}agents=structuredClone(s.agents);physSeconds=s.physSeconds;const a=audit();if(a.maxRecordError>1e-5||a.gravityError>1e-7)throw Error("Agent ledger does not match checkpoint");}
- return {step,views,audit,save,restore};
+ return {step,views,audit,save,restore,canWork,performItemWork};
 }

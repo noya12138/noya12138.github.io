@@ -33,8 +33,10 @@ self.onmessage=async({data:m})=>{
     }else if(m.force==="rain"){
       cols.airMechanics.snapshot();for(let j=0;j<cells.length;j++){const i=cells[j],q=strength*.25*weights[j],h=q*(2450000+1850*cols.airTemp(i));if(q>0)batch.add(BOUNDARY,i,[k.vapor,k.airH],[q,h],"intervention-vapor");}cols.ledger.stepBatch(batch);cols.airMechanics.massExchange({boundary:true});cols.gravity.reconcile({boundary:true,only:["air"]});
     }else if(m.force==="wind"){cols.airMechanics.regionalWind(10*strength,{windX:3+8*strength,windZ:2,renewalSeconds:1,cells,port:"intervention-wind-work"});}
-    else if(m.force==="nutrient"||m.force==="seed"||m.force==="leaf"){
-      for(let j=0;j<cells.length;j++){const i=cells[j],q=.003*strength*weights[j];if(q<=0)continue;if(m.force==="nutrient")batch.add(BOUNDARY,i,[k.mineralN,k.mineralP],[q,q/8],"intervention-nutrients");else{const p=m.force==="seed"?"plant":"litter",we=q*1.5,n=q/25,ph=q/200;batch.add(BOUNDARY,i,[k[p+"C"],k[p+"WE"],k[p+"N"],k[p+"P"],k[p+"Chemical"],k[p+"H"]],[q,we,n,ph,q*39e6,we*4186*cols.airTemp(i)],m.force==="seed"?"intervention-seed":"intervention-litter");}}cols.ledger.stepBatch(batch);cols.gravity.reconcile({boundary:true,only:["plant","litter","mineral"]});
+    else if(m.force==="nutrient"){
+      for(let j=0;j<cells.length;j++){const i=cells[j],q=.003*strength*weights[j];if(q>0)batch.add(BOUNDARY,i,[k.mineralN,k.mineralP],[q,q/8],"intervention-nutrients");}cols.ledger.stepBatch(batch);cols.gravity.reconcile({boundary:true,only:["mineral"],cells});
+    }else if(["stone","seed","leaf"].includes(m.force)){
+      if(!world.items.drop(m.cell,m.force,strength))throw Error("Physical item limit reached");
     }else if(m.force==="shade"){const list=Array.isArray(settings.shades)?settings.shades.filter(q=>q.until>world.time):[];settings={...settings,shades:[...list,{x,z,radius,strength,until:world.time+1800}].slice(-12)};}
     else throw Error("Unsupported influence");snapshot();
   }
