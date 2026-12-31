@@ -1,5 +1,5 @@
 import * as THREE from "../vendor/three/three.module.js";
-import {organicVolume} from "./island-detail.js?v=0.1.11.0";
+import {organicVolume} from "./island-detail.js?v=0.1.11.1";
 
 // Render-only morphology. Neither mesh deformation nor wind animation changes
 // the animal's size, collision geometry, route or biological state.

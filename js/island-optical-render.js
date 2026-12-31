@@ -1,8 +1,8 @@
 
 import * as THREE from "../vendor/three/three.module.js";
-import {WORLD} from "./island-core.js?v=0.1.11.0";
-import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=0.1.11.0";
-import {SOLAR_CLOUD_OPTICAL_DEPTH} from "./island-environment.js?v=0.1.11.0";
+import {WORLD} from "./island-core.js?v=0.1.11.1";
+import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=0.1.11.1";
+import {SOLAR_CLOUD_OPTICAL_DEPTH} from "./island-environment.js?v=0.1.11.1";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function fieldOpticalTexture(){
  const w=WORLD.fieldColumns,h=WORLD.fieldRows,bytes=new Uint8Array(w*h*4),windBytes=new Float32Array(w*h*4),tex=new THREE.DataTexture(bytes,w,h),windTex=new THREE.DataTexture(windBytes,w,h,THREE.RGBAFormat,THREE.FloatType);
@@ -75,7 +75,7 @@ export function installGrassOptics(material,field){
  material.customProgramCacheKey=()=>"island-grass-pressure-wind-v3";return {time,wind};
 }
 
-export function createPondOptics(renderer,scene,camera,pond,material,hideForReflection=[]){
+export function createPondOptics(renderer,scene,camera,pond,material,hideForReflection=[],{beforeMirror=()=>{},afterMirror=()=>{}}={}){
  const size=96,bytes=new Uint8Array(size*size*4),depthMap=new THREE.DataTexture(bytes,size,size);
  depthMap.magFilter=depthMap.minFilter=THREE.LinearFilter;depthMap.generateMipmaps=false;depthMap.needsUpdate=true;
  const bounds=new THREE.Vector4(pond.x-pond.rx*1.35,pond.z-pond.rz*1.35,pond.rx*2.70,pond.rz*2.70),u={
@@ -83,7 +83,7 @@ export function createPondOptics(renderer,scene,camera,pond,material,hideForRefl
    islandReflection:{value:null},islandReflectionMatrix:{value:new THREE.Matrix4()},islandReflectionValid:{value:0},islandRipples:{value:Array.from({length:12},()=>new THREE.Vector4(0,0,-1,0))}
  };
  const mirror=new THREE.OrthographicCamera(),target=new THREE.WebGLRenderTarget(384,384,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false,type:THREE.UnsignedByteType});u.islandReflection.value=target.texture;
- const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),point=new THREE.Vector3(),direction=new THREE.Vector3(),refTarget=new THREE.Vector3();let reflectionAt=-100,reflectionCount=0,disabled=false,previousAngle=Infinity,revision=-1;
+ const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),point=new THREE.Vector3(),direction=new THREE.Vector3(),refTarget=new THREE.Vector3();let reflectionAt=-100,reflectionCount=0,disabled=false,previousAngle=Infinity,revision=-1,reflectionTriangles=0;
  function updateBathymetry(height,rev){if(rev===revision)return;revision=rev;for(let j=0;j<size;j++)for(let i=0;i<size;i++){const x=bounds.x+bounds.z*i/(size-1),z=bounds.y+bounds.w*j/(size-1),[hi,lo]=encodeBedHeight(height([x,z]));const k=(j*size+i)*4;bytes[k]=hi;bytes[k+1]=lo;bytes[k+2]=0;bytes[k+3]=255;}depthMap.needsUpdate=true;}
  function update({level,extinction,scatter,windX,windZ,waveAmplitude,ice,ripples=[]}){u.islandWaterLevel.value=level;u.islandExtinction.value.fromArray(extinction);u.islandScatter.value.fromArray(scatter);u.islandWaterWind.value.set(windX,windZ);if(u.islandWaterWind.value.lengthSq()<.001)u.islandWaterWind.value.set(1,0);u.islandWaterWind.value.normalize();u.islandWaveAmp.value=waveAmplitude;u.islandIce.value=ice;u.islandViewCos.value=Math.abs(camera.getWorldDirection(direction).y);const local=ripples.filter(q=>((q.x-pond.x)/pond.rx)**2+((q.z-pond.z)/pond.rz)**2<1.3).slice(-12);for(let i=0;i<12;i++){const q=local[i];u.islandRipples.value[i].set(q?.x||0,q?.z||0,q?.age??-1,q?1:0);}}
  function resize(mobile){const n=mobile?256:384;if(target.width!==n){target.setSize(n,n);reflectionAt=-100;u.islandReflectionValid.value=0;}}
@@ -102,9 +102,9 @@ export function createPondOptics(renderer,scene,camera,pond,material,hideForRefl
   const l=mirror.left,r=mirror.right,b=mirror.bottom,t=mirror.top;mirror.left=l+(r-l)*(x0+1)*.5;mirror.right=l+(r-l)*(x1+1)*.5;mirror.bottom=b+(t-b)*(y0+1)*.5;mirror.top=b+(t-b)*(y1+1)*.5;mirror.updateProjectionMatrix();mirror.updateMatrixWorld(true);
   u.islandReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
   const oldTarget=renderer.getRenderTarget(),oldPlanes=renderer.clippingPlanes,oldShadow=renderer.shadowMap.needsUpdate,objects=[pool,...hideForReflection],visibility=objects.map(o=>o.visible);
-  try{objects.forEach(o=>o.visible=false);plane.constant=-level+.005;renderer.clippingPlanes=[plane];renderer.shadowMap.needsUpdate=false;renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,mirror);reflectionAt=now;previousAngle=angle;reflectionCount++;u.islandReflectionValid.value=1;}
+  try{objects.forEach(o=>o.visible=false);plane.constant=-level+.005;renderer.clippingPlanes=[plane];renderer.shadowMap.needsUpdate=false;renderer.setRenderTarget(target);renderer.clear();beforeMirror(mirror);renderer.render(scene,mirror);reflectionTriangles=renderer.info.render.triangles;reflectionAt=now;previousAngle=angle;reflectionCount++;u.islandReflectionValid.value=1;}
   catch(err){disabled=true;u.islandReflectionValid.value=0;console.warn("Pond reflection disabled",err);}
-  finally{renderer.setRenderTarget(oldTarget);renderer.clippingPlanes=oldPlanes;renderer.shadowMap.needsUpdate=oldShadow;objects.forEach((o,i)=>o.visible=visibility[i]);}
+  finally{afterMirror();renderer.setRenderTarget(oldTarget);renderer.clippingPlanes=oldPlanes;renderer.shadowMap.needsUpdate=oldShadow;objects.forEach((o,i)=>o.visible=visibility[i]);}
  }
  material.ior=WATER_IOR;material.metalness=0;material.clearcoat=.25;material.envMapIntensity=.32;
  material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,u);
@@ -146,5 +146,12 @@ export function createPondOptics(renderer,scene,camera,pond,material,hideForRefl
    #include <opaque_fragment>`);
  };
  material.customProgramCacheKey=()=>"island-pond-bathymetry-reflection-v1";
- return {updateBathymetry,update,reflect,resize,time:t=>{u.islandOpticalTime.value=t;},stats:()=>({reflectionCount,disabled,valid:u.islandReflectionValid.value>0}),dispose:()=>{target.dispose();depthMap.dispose();}};
+ async function compileReflection(pool,extent,level){
+  if(!pool.visible||extent<.05||u.islandIce.value>.96)return;
+  const oldTarget=renderer.getRenderTarget(),oldPlanes=renderer.clippingPlanes,objects=[pool,...hideForReflection],visibility=objects.map(o=>o.visible);
+  let compilation;try{objects.forEach(o=>o.visible=false);plane.constant=-level+.005;renderer.clippingPlanes=[plane];renderer.setRenderTarget(target);compilation=renderer.compileAsync(scene,camera);}
+  finally{renderer.setRenderTarget(oldTarget);renderer.clippingPlanes=oldPlanes;objects.forEach((o,i)=>o.visible=visibility[i]);}
+  await compilation;
+ }
+ return {updateBathymetry,update,reflect,compileReflection,resize,time:t=>{u.islandOpticalTime.value=t;},stats:()=>({reflectionCount,disabled,triangles:reflectionTriangles,valid:u.islandReflectionValid.value>0}),dispose:()=>{target.dispose();depthMap.dispose();}};
 }

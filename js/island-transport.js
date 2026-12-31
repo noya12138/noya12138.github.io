@@ -1,6 +1,6 @@
-import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=0.1.11.0";
-import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=0.1.11.0";
-import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.11.0";
+import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=0.1.11.1";
+import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=0.1.11.1";
+import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.11.1";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
 // not a calibrated weather/soil model. External reservoirs are explicit.

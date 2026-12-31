@@ -1,14 +1,14 @@
-import {ISLAND_VERSION} from "./island-version.js?v=0.1.11.0";
+import {ISLAND_VERSION} from "./island-version.js?v=0.1.11.1";
 const versionLabel=document.getElementById("island-version");if(versionLabel)versionLabel.textContent=ISLAND_VERSION;
-import {toPhysicalVelocity,fieldFractionX,fieldFractionZ,TIME_RATES,toMeters} from "./island-core.js?v=0.1.11.0";
-import {ecologyPages,localRecords,soilProfileRecords,duckRecords,subjectRecords,residentActivitySummary,residentHouseholdRecords,number,percent,record} from "./island-station.js?v=0.1.11.0";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=0.1.11.0";
+import {toPhysicalVelocity,fieldFractionX,fieldFractionZ,TIME_RATES,toMeters} from "./island-core.js?v=0.1.11.1";
+import {ecologyPages,localRecords,soilProfileRecords,duckRecords,subjectRecords,residentActivitySummary,residentHouseholdRecords,number,percent,record} from "./island-station.js?v=0.1.11.1";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=0.1.11.1";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes,trailZ,pondFactor,puddles,terrainHeight} from "./island-world.js?v=0.1.11.0";
-import {soilProfileAt} from "./island-soil-profile.js?v=0.1.11.0";
-import {createIslandSave} from "./island-save.js?v=0.1.11.0";
-import {createSolverClient} from "./island-solver-client.js?v=0.1.11.0";
+import {REFUGE,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes,trailZ,pondFactor,puddles,terrainHeight} from "./island-world.js?v=0.1.11.1";
+import {soilProfileAt} from "./island-soil-profile.js?v=0.1.11.1";
+import {createIslandSave} from "./island-save.js?v=0.1.11.1";
+import {createSolverClient} from "./island-solver-client.js?v=0.1.11.1";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -31,7 +31,7 @@ function setViewAngle(value){
   if(gpu){gpu.setOrbit(orbitAngle);paint();}
 }
 orbitReset?.addEventListener("click",()=>{gpu?.resetZoom();setViewAngle(orbitHome);});
-let simulation=createIslandWorld();
+const initialSeed=(Math.random()*4294967296)>>>0;let simulation=null;
 let storage=null;try{storage=window.localStorage;}catch{}
 const saves=createIslandSave(storage),saveStatus=document.getElementById("save-status");
 let saveAt=0,savePending=false,queuedSave=false,solverFault=false,workerReady=false;
@@ -55,9 +55,9 @@ function solverError(err){
  if(solverFault)return;solverFault=true;canvas.dataset.solverError=String(err?.message||err);saveStatus.textContent="Solver stopped · previous save retained";saveStatus.parentElement.dataset.state="warning";
  gpu?.dispose();gpu=null;failure(err);
 }
-let view=simulation.snapshot(),{seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view;
+let view=null,{seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}={seconds:0,worldItems:[],fieldCells:[],duckPos:[0,0]};
 let fieldLookup=buildFieldGrid(fieldCells);
-function syncView(){const next=simulation.snapshot();if(next===view)return;const priorField=fieldCells;view=next;({seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view);if(fieldCells!==priorField)fieldLookup=buildFieldGrid(fieldCells);}
+function syncView(){const next=simulation?.snapshot();if(!next||next===view)return;const priorField=fieldCells;view=next;({seconds,solarPhase,daylight,nightMix,twilight,airTemperature,seasonName,weatherName,weatherNow,duckPos,duckEnergy,duckFull,duckWet,duckFeels,duckAlarm,held,worldItems,fieldCells}=view);if(fieldCells!==priorField)fieldLookup=buildFieldGrid(fieldCells);}
 function localEnv(p){
   const i=Math.round(fieldFractionX(p[0])),j=Math.round(fieldFractionZ(p[1])),direct=gridAt(fieldLookup,i,j);if(direct)return direct;
   let best=fieldCells[0],d=Infinity;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const c=gridAt(fieldLookup,i+di,j+dj);if(c){const q=dist(p,c.p);if(q<d){best=c;d=q;}}}return best;
@@ -100,7 +100,7 @@ function renderRecords(list,rows){
 }
 const ecoTabs=Array.from(document.querySelectorAll("[data-eco-tab]")),ecoPanels=Array.from(document.querySelectorAll("[data-eco-page]"));let ecoTab="water";
 const ecoGroupCache=new WeakMap();
-function renderEcology(){
+function renderEcology(){if(!view)return;
   const panel=ecoPanels.find(p=>p.dataset.ecoPage===ecoTab);if(!panel)return;
   const groups=ecologyPages(view)[ecoTab]||[];let lists=ecoGroupCache.get(panel);
   if(!lists){lists=groups.map(g=>{const parent=document.createElement(g.advanced?"details":"section");parent.className=g.advanced?"station-details":"station-section";if(g.advanced)parent.name="eco-"+ecoTab+"-records";const label=textNode(g.advanced?"summary":"h3","",g.title),list=document.createElement("dl");list.className="station-records";parent.append(label,list);panel.append(parent);return list;});ecoGroupCache.set(panel,lists);}
@@ -121,7 +121,7 @@ timeRateButton.addEventListener("click",()=>{
  const mode=nextTimeMode(requestedTimeMode??view.core.clock.timeMode);requestedTimeMode=mode;
  simulation.setTimeMode(mode).then(()=>{if(requestedTimeMode===mode)requestedTimeMode=null;paint();saveWorld(true);}).catch(solverError);
 });
-function updateClimateUI(){
+function updateClimateUI(){if(!view)return;
   updateTimeRate();
   for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))if(!climatePending&&select.value!==view.config[key])select.value=view.config[key];
   for(const opt of weatherSelect.options)opt.disabled=!allowedWeather(seasonName,opt.value);
@@ -151,7 +151,7 @@ function updateClimateUI(){
   const glyph=weatherName==="clear"&&nightMix>.6?"night":weatherName;
   if(stationWeatherSymbol&&stationGlyph!==glyph){stationWeatherSymbol.innerHTML=stationWeatherGlyphs[glyph]||stationWeatherGlyphs.cloudy;stationGlyph=glyph;}
 }
-function updateLifeUI(force=false){
+function updateLifeUI(force=false){if(!view)return;
   if(!dashboardIsOpen())return;
   if(!force&&seconds-lifeUiAt<.33)return;lifeUiAt=seconds;
   if(stationTab==="ecology"){renderEcology();return;}
@@ -169,7 +169,7 @@ document.getElementById("soil-profile-detail").addEventListener("toggle",()=>{if
 document.getElementById("clear-inspection").addEventListener("click",()=>{inspectionHit=null;inspectPoint=null;hoverItem=null;updateLifeUI(true);paint();});
 function updateStyle(){const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",twilight*.32),"#142031",nightMix*.97),n=parseInt(bg.slice(1),16),luma=((n>>16&255)*.2126+(n>>8&255)*.7152+(n&255)*.0722)/255,dark=luma<.57,text=dark?"#f5f8f3":"#274637",key=[bg,text].join();if(key!==worldStyleKey){const s=document.body.style;s.setProperty("--world-bg",bg);s.setProperty("--world-text",text);worldStyleKey=key;}}
 let lastClimateUi=-100;function paint(force=true){if(!active||!gpu)return;const prior=view;syncView();reportSolverState();try{if(!force&&view===prior){gpu.redraw();return;}updateStyle();if(force||seconds-lastClimateUi>=.15){updateClimateUI();lastClimateUi=seconds;}updateLifeUI(force);gpu.render(view,hoverItem,aimPoint&&influenceMode!=="observe"?{p:aimPoint,kind:influenceMode,strength:Number(influenceStrength.value)}:null);}catch(err){gpu.dispose();gpu=null;failure(err);}}
-function resize(){if(!active||!gpu)return;gpu.resize();paint();}
+function resize(){if(!active||!gpu)return;if(gpu.resize()!==false)paint();}
 function tick(now){
  if(!active||solverFault)return;
  if(reduced.matches||document.hidden){refresh();return;}
@@ -179,7 +179,7 @@ function tick(now){
 function refresh(){
  cancelAnimationFrame(raf);if(!workerReady||solverFault)return;
  const running=active&&!document.hidden&&!reduced.matches;
- simulation.setRunning(running).then(()=>{reportSolverState();if(active&&!document.hidden&&reduced.matches)paint();}).catch(solverError);
+ simulation.setRunning(running).then(()=>{reportSolverState();if(active&&!document.hidden&&reduced.matches&&simulation.snapshot()?.revision!==view?.revision)paint();}).catch(solverError);
  if(!active||document.hidden){saveWorld(true);return;}
  paint();if(!reduced.matches)raf=requestAnimationFrame(tick);
 }
@@ -188,7 +188,7 @@ function configureClimate(){
  climatePending++;
  simulation.configure({season:seasonSelect.value,weather:weatherSelect.value,intensity:intensitySelect.value,time:timeSelect.value},{immediate:reduced.matches}).then(()=>{climatePending--;paint();saveWorld(true);}).catch(err=>{climatePending--;solverError(err);});
 }
-function setMode(value){if(!value){orbitDrag=null;suppressPointerClick=false;if(dashboardIsOpen())closeDashboard();else {activateForce("observe");chooseForce("observe");}}active=value;document.body.classList.toggle("world-mode",active);cover.hidden=active;island.hidden=!active;toggle.setAttribute("aria-pressed",String(active));toggle.setAttribute("aria-label",active?"Switch to 2D view":"Switch to 3D view");document.dispatchEvent(new Event("homepage-modechange"));if(active){resize();updateLifeUI(true);}refresh();}
+function setMode(value){if(!value){orbitDrag=null;suppressPointerClick=false;if(dashboardIsOpen())closeDashboard();else {activateForce("observe");chooseForce("observe");}}active=value;document.body.classList.toggle("world-mode",active);cover.hidden=active;island.hidden=!active;toggle.setAttribute("aria-pressed",String(active));toggle.setAttribute("aria-label",active?"Switch to 2D view":"Switch to 3D view");document.dispatchEvent(new Event("homepage-modechange"));if(active){gpu.resize();updateLifeUI(true);}refresh();}
 function failure(err){console.warn("3D renderer unavailable",err);cancelAnimationFrame(raf);setMode(false);document.getElementById("pet-status").textContent="3D requires WebGL 2 and WebAssembly. The 2D homepage is still available.";toggle.title="3D requires WebGL 2 and WebAssembly";canvas.dataset.backend="unavailable";showViewLoad("error");}
 const viewLoadStatus=document.getElementById("view-load-status"),viewLoadLabel=document.getElementById("view-load-label");
 function showViewLoad(state){
@@ -204,26 +204,36 @@ async function changeMode(to3D){
   if(loading)return;
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
-  loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
+  const startupAt=performance.now(),startup={};let solver=null,initialization=null;loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
   try{
     if(solverFault)throw Error("Solver stopped. Reload to restore the last saved world.");
     await firstLoadingPaint();
-    const {createIslandRenderer}=await import("./island-gpu.js?v=0.1.11.0");
+    const moduleAt=performance.now();
+    const modulePromise=import("./island-gpu.js?v=0.1.11.1");
     if(!workerReady){
-      const preview=simulation,solver=createSolverClient({onError:solverError});
-      let initialized;
-      try{initialized=await solver.init(view.seed,saves.options.map(option=>option.checkpoint));}
-      catch(err){solver.dispose();throw err;}
-      simulation=solver;preview.dispose();workerReady=true;syncView();reportSolverState();
-      const chosen=initialized.chosenIndex<0?null:saves.options[initialized.chosenIndex];
+      solver=createSolverClient({onError:solverError});
+      const workerAt=performance.now();
+      initialization=solver.init(initialSeed,saves.options.map(option=>option.checkpoint)).then(value=>({value}),error=>({error})).then(result=>{startup.workerMs=performance.now()-workerAt;return result;});
+    }
+    const {createIslandRenderer}=await modulePromise;startup.moduleMs=performance.now()-moduleAt;
+    if(solverFault){solver?.dispose();throw Error("Solver stopped");}
+    const sceneAt=performance.now();
+    try{gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});}
+    catch(err){solver?.dispose();throw err;}
+    startup.sceneMs=performance.now()-sceneAt;
+    if(initialization){
+      const r=await initialization;
+      if(r.error||solverFault){solver.dispose();gpu?.dispose();gpu=null;throw r.error??Error("Solver stopped");}
+      simulation=solver;workerReady=true;syncView();reportSolverState();
+      const chosen=r.value.chosenIndex<0?null:saves.options[r.value.chosenIndex];
       saveStatus.textContent=saves.accept(chosen,simulation);
       for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];
       saveAt=performance.now();if(!chosen)saveWorld(true);
     }
-    gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});
-    document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);
+    try{startup.shader=await gpu.compileInitial(view);}catch(err){if(!gpu||solverFault)throw err;console.warn("Initial shader precompile failed; using normal rendering",err);startup.shader={available:false};}if(!gpu||solverFault)throw Error("Renderer or solver stopped during startup");const showAt=performance.now();document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);
+    startup.showMs=performance.now()-showAt;startup.totalMs=performance.now()-startupAt;startup.draws=+canvas.dataset.renderedFrames;canvas.dataset.startupProfile=JSON.stringify(startup);
   }
-  catch(err){gpu=null;failure(err);}
+  catch(err){if(solver&&simulation!==solver)solver.dispose();gpu?.dispose();gpu=null;failure(err);}
   finally{loading=false;toggle.disabled=false;toggle.removeAttribute("aria-busy");if(viewLoadStatus?.dataset.state!=="error")showViewLoad("idle");}
 }
 toggle.addEventListener("click",()=>changeMode(!active));
