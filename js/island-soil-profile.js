@@ -2,7 +2,7 @@
 // mineral, water, carbon or nutrient inventories. The actual hydrology remains
 // the root-zone + aquifer model; O/A/E/B/C/R are a terrain-context illustration.
 // Gley is a conditional redox appearance of B/C, not a mandatory seventh layer.
-import {WORLD,SOIL_PROFILE} from "./island-core.js?v=0.1.10.1";
+import {WORLD,SOIL_PROFILE} from "./island-core.js?v=0.1.10.2";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=C(x);return x*x*(3-2*x);},mix=(a,b,t)=>a+(b-a)*t,L=WORLD.lengthMeters;
 const rand=(a,b,seed=0)=>{const v=Math.sin(a*127.1+b*311.7+seed*67.3)*43758.5453;return v-Math.floor(v);};
 function noise(x,z,seed){const a=Math.floor(x),b=Math.floor(z),u=smooth(x-a),v=smooth(z-b);return mix(mix(rand(a,b,seed),rand(a+1,b,seed),u),mix(rand(a,b+1,seed),rand(a+1,b+1,seed),u),v);}

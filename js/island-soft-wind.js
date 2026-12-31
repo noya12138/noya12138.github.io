@@ -1,5 +1,5 @@
 import * as THREE from "../vendor/three/three.module.js";
-import {VELOCITY_TO_MS} from "./island-core.js?v=0.1.10.1";
+import {VELOCITY_TO_MS} from "./island-core.js?v=0.1.10.2";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 // Reference aerodynamic load with bounded compliance. Visualization only.
 export function windDeflectionTarget(wx,wz,{limit=.13,pressureScale=18,density=1.225}={}){

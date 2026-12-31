@@ -3,17 +3,29 @@
 export function createTerrain(outline,pond,puddles,buildingZones){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
   const f=([x,z])=>Math.hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
-  function edgeDistance(p){let d=Infinity;for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],dx=b[0]-a[0],dz=b[1]-a[1],q=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(p[0]-a[0]-q*dx,p[1]-a[1]-q*dz));}return d;}
-  function height(p){
+  const edges=outline.map((a,i)=>{const b=outline[(i+1)%outline.length],dx=b[0]-a[0],dz=b[1]-a[1];return {x:a[0],z:a[1],dx,dz,sq:dx*dx+dz*dz};});
+  // Height only uses distance up to 1.1; beyond that smooth() is exactly 1.
+  // Skip hypot only when an axis residual alone already proves the bound.
+  function edgeDistance(p,cap=Infinity){let d=cap;const [x,z]=p;for(const e of edges){const px=x-e.x,pz=z-e.z,q=clamp((px*e.dx+pz*e.dz)/e.sq,0,1),rx=px-q*e.dx,rz=pz-q*e.dz;if(Math.abs(rx)>=d||Math.abs(rz)>=d)continue;d=Math.min(d,Math.hypot(rx,rz));}return d;}
+  function rawHeight(p){
     const [x,z]=p,fp=f(p);
     if(fp<=1.04)return fp<=.72?-.31:fp<=.86?-.31+(fp-.72)/.14*.11:-.20+(fp-.86)/.18*.20;
     // Shared low ridges, sheltered inland slope, drainage hollows. Foundations
     // and cliff edges stay flush so the physical and visible geometry agree.
     let h=.08+.11*Math.sin(x*.52+.8)*Math.cos(z*.67)+.055*Math.cos(z*1.2+x*.25);
-    h*=smooth(edgeDistance(p)/1.1)*smooth((fp-1.04)/.46);
+    h*=smooth(edgeDistance(p,1.1)/1.1)*smooth((fp-1.04)/.46);
     for(const b of buildingZones){const d=Math.hypot(x-clamp(x,b.x1,b.x2),z-clamp(z,b.z1,b.z2));h*=smooth(d/.58);}
     for(const [px,pz,rx,rz] of puddles){const d=Math.hypot((x-px)/(rx*1.45),(z-pz)/(rz*1.45));if(d<1)h=h*smooth(d)-.038*(1-smooth(d));}
     return h;
+  }
+  // The base terrain is static. Cache only exact coordinate pairs (no snapping).
+  // Limit memory even when moving residents generate continuously new positions.
+  const heightCache=new Map();let heightCount=0;
+  function height(p){const [x,z]=p;let row=heightCache.get(x);if(row?.has(z))return row.get(z);
+    const value=rawHeight(p);
+    if(heightCount>=16384){heightCache.clear();heightCount=0;row=null;}
+    if(!row){row=new Map();heightCache.set(x,row);}
+    row.set(z,value);heightCount++;return value;
   }
   let cached;
   function mesh(){

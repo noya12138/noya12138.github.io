@@ -1,5 +1,5 @@
-import {CALENDAR_RATE} from "./island-core.js?v=0.1.10.1";
-import {FUSION,VAPORIZATION} from "./island-transport.js?v=0.1.10.1";
+import {CALENDAR_RATE} from "./island-core.js?v=0.1.10.2";
+import {FUSION,VAPORIZATION} from "./island-transport.js?v=0.1.10.2";
 
 // A natural, roofless ground nest is distinct from the residents' occasional
 // exposed water/grain supply station. The nest has no rigid obstacle, electricity

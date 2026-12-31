@@ -1,5 +1,5 @@
-import {turfAppearance} from "./island-vegetation.js?v=0.1.10.1";
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.10.1";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.10.2";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.10.2";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;
@@ -23,10 +23,10 @@ export function createFieldSnapshotter(cells){
  return function snapshotField(){
   let changed=!previous;const current=new Array(cells.length);
   for(let i=0;i<cells.length;i++){
-   const c=cells[i],old=previous?.[i],keys=Object.keys(c);let equal=!!old,count=0;
-   for(const k of keys){if(k==="neighbors")continue;count++;if(equal&&(!Object.hasOwn(old,k)||!sameValue(c[k],old[k])))equal=false;}
+   const c=cells[i],old=previous?.[i],keys=Object.keys(c),count=keys.length-Number(keys.includes("neighbors"));let equal=!!old&&count===counts[i];
+   if(equal)for(const k of keys){if(k==="neighbors")continue;if(!Object.hasOwn(old,k)||!sameValue(c[k],old[k])){equal=false;break;}}
    if(equal&&count===counts[i]){current[i]=old;continue;}
-   const next={};for(const k of keys){if(k==="neighbors")continue;const v=c[k],copy=old&&Object.hasOwn(old,k)&&sameValue(v,old[k])?old[k]:immutableCopy(v);if(k==="__proto__")Object.defineProperty(next,k,{value:copy,enumerable:true,writable:true,configurable:true});else next[k]=copy;}
+   const next={};for(const k of keys){if(k==="neighbors")continue;const v=c[k],copy=v===null||typeof v!=="object"?v:old&&Object.hasOwn(old,k)&&sameValue(v,old[k])?old[k]:immutableCopy(v);if(k==="__proto__")Object.defineProperty(next,k,{value:copy,enumerable:true,writable:true,configurable:true});else next[k]=copy;}
    current[i]=Object.freeze(next);counts[i]=count;changed=true;
   }
   if(changed)previous=Object.freeze(current);return previous;

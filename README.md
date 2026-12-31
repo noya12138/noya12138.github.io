@@ -402,3 +402,7 @@ Human models retain the adult scale, measured stride and actual clothing/prop co
 ## Grass crown capacity 0.1.10.1
 
 Exactly 32,768 (2^15) distinct potential grass crowns, each with 256 (2^8) detailed blades: up to 8,388,608 blades (2^23). All previous 18,625 sites retain their coordinates, variants and emergence ranks; an interleaved deterministic lattice supplies the additional 14,143 sites. Habitat exclusions, actual biomass-driven coverage and growth, and ecological inventories are unchanged. Occupied counts remain dynamic at every viewport size.
+
+## Exact CPU performance 0.1.10.2
+
+The static terrain height uses exact-coordinate bounded memoization, retains the original edge-distance result, and skips distances outside the saturated height envelope. Snapshot construction avoids redundant scalar comparisons/copies; fully initialized residents do not rebuild default state every civil substep. No change to grass sites, blades, material, wind or simulation step sizes. A paired seed-123, 120-master-step comparison produced byte-identical serialized snapshots and save states. A 30-frame hardware test with the same evolving state retained 32,768 potential crowns and 256 blades per occupied crown; the simulation step median decreased from 31.7 to 17.0 ms and frame interval from 54.0 to 37.5 ms. Long field-update/reflection frames persist; this is not a stable 60 FPS claim.
