@@ -1,6 +1,6 @@
 // Reference-equivalent regional boundary inputs, not stock restoration.
-import {WORLD} from "./island-core.js?v=0.1.10.3";
-import {saturationVaporPa} from "./island-environment.js?v=0.1.10.3";
+import {WORLD} from "./island-core.js?v=0.1.11.0";
+import {saturationVaporPa} from "./island-environment.js?v=0.1.11.0";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const areaM2=WORLD.fieldArea*WORLD.lengthMeters**2,year=365.2425*WORLD.activeSecondsPerDay;
 export function depositionRate(kgHaYear){return kgHaYear*areaM2/10000/WORLD.massKg/year;}

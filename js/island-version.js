@@ -1,1 +1,1 @@
-export const ISLAND_VERSION="0.1.10.3";
+export const ISLAND_VERSION="0.1.11.0";

@@ -1,9 +1,9 @@
 // Authoritative world on one Worker thread. Rendering receives committed
 // snapshots; all numerical stages and Rapier retain their original order.
-import {createIslandWorld} from "./island-world.js?v=0.1.10.3";
-import {createIslandPhysics} from "./island-physics.js?v=0.1.10.3";
-import {MASTER_DT} from "./island-core.js?v=0.1.10.3";
-import {encodeCheckpoint} from "./island-save.js?v=0.1.10.3";
+import {createIslandWorld} from "./island-world.js?v=0.1.11.0";
+import {createIslandPhysics} from "./island-physics.js?v=0.1.11.0";
+import {MASTER_DT} from "./island-core.js?v=0.1.11.0";
+import {encodeCheckpoint} from "./island-save.js?v=0.1.11.0";
 
 export function createSolverRuntime({post,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}){
  let world=null,running=false,timer=null,due=0,lastStepMs=0,fault=null,initializing=false;

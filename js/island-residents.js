@@ -1,6 +1,6 @@
-import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=0.1.10.3";
-import {islandCalendar} from "./island-calendar.js?v=0.1.10.3";
-import {WORLD,VELOCITY_TO_MS,CALENDAR_RATE} from "./island-core.js?v=0.1.10.3";
+import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=0.1.11.0";
+import {islandCalendar} from "./island-calendar.js?v=0.1.11.0";
+import {WORLD,VELOCITY_TO_MS,CALENDAR_RATE} from "./island-core.js?v=0.1.11.0";
 // Residents advance along actual paths. The civil integrator maps both time
 // modes to the same SI duration; fast playback is a time lapse, not running.
 // The low-level integrator also supports the original local-motion callers.
@@ -74,13 +74,13 @@ export function makeResidents(plans,phase=.34,season="spring",day=0,{isWorkday=t
   return {id:p.id,distance:away?p.length:0,direction:1,yaw:residentPosition(p,0).yaw,mode:home?"home":"away",walking:false,gait:0,stepPhase:0,journeyDay:away?day:day-1,lastWorkDay:away?day:day-1,awaySince:away?day+phase-MIN_AWAY_DAYS:-1,wet:0,warmth:.5,coat:false,umbrella:false,hat:false,scarf:false,shortSleeves:false,lantern:false,steps:0,trips:0,returns:0,needs:initResidentNeeds(),...residentLifeDefaults(away?"work":"none"),...familyDefaults(assignments[p.id])};});
 }
 const LIFE_MODES=["home","outbound","away","inbound","sheltering","yielding","leisure","returning","observing","socializing","resting"];
-const ACTIVITIES=["home","sleep","meal","rest","shelter","commute","work","stroll","return","observe","socialize","relax"];
-const INTERACTIONS=["greet","observeDuck","observePond"];
-function residentLifeDefaults(purpose="none"){return {purpose,activity:purpose==="work"?"work":"home",lastLeisureDay:-1,leisureTarget:0,leisureDwell:0,leisureKind:"relax",interactionWith:-1,interactionKind:null,interactionProgress:0,interactionLeft:0,interactionDuration:0,interactionCooldown:0,greetings:0,duckObservations:0,pondObservations:0,leisureOutings:0,lastLeisureSlot:-1,leisureStaySeconds:0,greetedMask:0,duckSeen:false,leisureStops:[],leisureStopIndex:0,leisureReturning:false,leisureUntil:-1};}
+const ACTIVITIES=["home","sleep","meal","rest","shelter","commute","work","stroll","return","observe","socialize","relax","exercise","sit","rise","wait"];
+const INTERACTIONS=["greet","observeDuck","observePond","observeNature"];
+function residentLifeDefaults(purpose="none"){return {purpose,activity:purpose==="work"?"work":"home",lastLeisureDay:-1,leisureTarget:0,leisureDwell:0,leisureKind:"relax",interactionWith:-1,interactionKind:null,interactionProgress:0,interactionLeft:0,interactionDuration:0,interactionCooldown:0,greetings:0,duckObservations:0,pondObservations:0,leisureOutings:0,lastLeisureSlot:-1,leisureStaySeconds:0,greetedMask:0,duckSeen:false,leisureStops:[],leisureStopIndex:0,leisureReturning:false,leisureUntil:-1,postureProgress:0,exerciseStarted:false,exerciseTarget:0,interactionTarget:null,natureObservations:0};}
 const LIFE_FIELD_KEYS=Object.keys(residentLifeDefaults());
 function initializeLife(r){if(LIFE_FIELD_KEYS.every(k=>r[k]!==undefined))return;const d=residentLifeDefaults(r.distance>1e-6?"work":"none");d.leisureReturning=r.purpose==="leisure"&&r.direction===-1;for(const k of LIFE_FIELD_KEYS)if(r[k]===undefined)r[k]=d[k];}
-function validLife(r,p){return (r.purpose===undefined||["none","work","leisure"].includes(r.purpose))&&(r.activity===undefined||ACTIVITIES.includes(r.activity))&&(r.leisureKind===undefined||["relax","pond","walk","nature","social"].includes(r.leisureKind))&&(r.interactionKind===undefined||r.interactionKind===null||INTERACTIONS.includes(r.interactionKind))&&["leisureTarget","leisureDwell","interactionProgress","interactionLeft","interactionDuration","interactionCooldown"].every(k=>r[k]===undefined||Number.isFinite(r[k])&&r[k]>=0)&&(r.interactionProgress===undefined||r.interactionProgress<=1)&&(r.leisureTarget===undefined||r.leisureTarget<=p.length)&&["greetings","duckObservations","pondObservations","leisureOutings"].every(k=>r[k]===undefined||Number.isSafeInteger(r[k])&&r[k]>=0)&&(r.leisureStaySeconds===undefined||Number.isFinite(r.leisureStaySeconds)&&r.leisureStaySeconds>=0&&r.leisureStaySeconds<=18000)&&(r.greetedMask===undefined||Number.isSafeInteger(r.greetedMask)&&r.greetedMask>=0&&r.greetedMask<0x40000000)&&(r.duckSeen===undefined||typeof r.duckSeen==="boolean")&&(r.leisureReturning===undefined||typeof r.leisureReturning==="boolean")&&(r.leisureUntil===undefined||Number.isFinite(r.leisureUntil))&&(r.leisureStopIndex===undefined||Number.isSafeInteger(r.leisureStopIndex)&&r.leisureStopIndex>=0&&r.leisureStopIndex<=6)&&(r.leisureStops===undefined||Array.isArray(r.leisureStops)&&r.leisureStops.length<=6&&r.leisureStops.every(q=>q&&Number.isFinite(q.d)&&q.d>.001&&q.d<p.length&&Number.isFinite(q.seconds)&&q.seconds>0&&q.seconds<=5400&&["relax","pond","walk","nature","social"].includes(q.kind)))&&["lastLeisureDay","interactionWith","lastLeisureSlot"].every(k=>r[k]===undefined||Number.isSafeInteger(r[k])&&r[k]>=-1);}
-function endInteraction(r){r.interactionKind=null;r.interactionWith=-1;r.interactionProgress=0;r.interactionLeft=0;r.interactionDuration=0;}
+function validLife(r,p){return (r.purpose===undefined||["none","work","leisure"].includes(r.purpose))&&(r.activity===undefined||ACTIVITIES.includes(r.activity))&&(r.leisureKind===undefined||["relax","pond","walk","nature","social"].includes(r.leisureKind))&&(r.interactionKind===undefined||r.interactionKind===null||INTERACTIONS.includes(r.interactionKind))&&["leisureTarget","leisureDwell","interactionProgress","interactionLeft","interactionDuration","interactionCooldown"].every(k=>r[k]===undefined||Number.isFinite(r[k])&&r[k]>=0)&&(r.interactionProgress===undefined||r.interactionProgress<=1)&&(r.leisureTarget===undefined||r.leisureTarget<=p.length)&&["greetings","duckObservations","pondObservations","leisureOutings"].every(k=>r[k]===undefined||Number.isSafeInteger(r[k])&&r[k]>=0)&&(r.leisureStaySeconds===undefined||Number.isFinite(r.leisureStaySeconds)&&r.leisureStaySeconds>=0&&r.leisureStaySeconds<=18000)&&(r.greetedMask===undefined||Number.isSafeInteger(r.greetedMask)&&r.greetedMask>=0&&r.greetedMask<0x40000000)&&(r.duckSeen===undefined||typeof r.duckSeen==="boolean")&&(r.leisureReturning===undefined||typeof r.leisureReturning==="boolean")&&(r.leisureUntil===undefined||Number.isFinite(r.leisureUntil))&&(r.leisureStopIndex===undefined||Number.isSafeInteger(r.leisureStopIndex)&&r.leisureStopIndex>=0&&r.leisureStopIndex<=6)&&(r.leisureStops===undefined||Array.isArray(r.leisureStops)&&r.leisureStops.length<=6&&r.leisureStops.every(q=>q&&Number.isFinite(q.d)&&q.d>.001&&q.d<p.length&&Number.isFinite(q.seconds)&&q.seconds>0&&q.seconds<=5400&&(q.target===undefined||q.target===null||Array.isArray(q.target)&&q.target.length===2&&q.target.every(Number.isFinite))&&["relax","pond","walk","nature","social"].includes(q.kind)))&&(r.postureProgress===undefined||Number.isFinite(r.postureProgress)&&r.postureProgress>=0&&r.postureProgress<=1)&&(r.exerciseStarted===undefined||typeof r.exerciseStarted==="boolean")&&(r.exerciseTarget===undefined||Number.isFinite(r.exerciseTarget)&&r.exerciseTarget>=0&&r.exerciseTarget<=p.length)&&(r.interactionTarget===undefined||r.interactionTarget===null||Array.isArray(r.interactionTarget)&&r.interactionTarget.length===2&&r.interactionTarget.every(Number.isFinite))&&(r.natureObservations===undefined||Number.isSafeInteger(r.natureObservations)&&r.natureObservations>=0)&&["lastLeisureDay","interactionWith","lastLeisureSlot"].every(k=>r[k]===undefined||Number.isSafeInteger(r[k])&&r[k]>=-1);}
+function endInteraction(r){r.interactionKind=null;r.interactionWith=-1;r.interactionProgress=0;r.interactionLeft=0;r.interactionDuration=0;r.interactionTarget=null;}
 function beginInteraction(r,kind,other,duration){r.interactionKind=kind;r.interactionWith=other;r.interactionDuration=r.interactionLeft=duration;r.interactionProgress=0;r.interactionCooldown=duration+3;}
 // An outing follows the actual existing dirt road; its turnaround is
 // always safely inside the island and its purpose depends on proximity.
@@ -113,7 +113,7 @@ function civilOpportunity(r,p,{day,phase,season,isWorkday,holiday=null,seed=0}){
  if(h<start||h>latest)return null;
  return {key:day*4,slot:0,seed,day,family,householdId:r.householdId,until:day+end/24,seconds:Math.min((end-h)*3600-120,isWorkday?1800+3000*U(5):4300+9000*F(5))};
 }
-function selectCivilLeisure(plan,opportunity,pondPos){
+function selectCivilLeisure(plan,opportunity,pondPos,natureTargets=[]){
  const {seed,day,slot}=opportunity,U=salt=>dayNoise(seed,opportunity.family?opportunity.householdId:plan.id,day,slot,salt),max=Math.max(.01,plan.length-.48),road=Math.min(max,plan.roadStart??plan.length*.45),min=Math.max(.05,Math.min(road,max*.58));
  let pondD=null,best=Infinity;
  if(Array.isArray(pondPos))for(let x=min;x<=max+1e-9;x+=.08){const q=len(residentPosition(plan,x).p,pondPos);if(q<best){best=q;pondD=x;}}
@@ -124,19 +124,24 @@ function selectCivilLeisure(plan,opportunity,pondPos){
   if(kind==="walk")d=min+(max-min)*(.72+.25*U(20+i));
   if(kind==="social")d=min+(max-min)*.39;
   if(kind==="pond"){if(pondD!==null)d=pondD;else kind="nature";}
+  let natureTarget=null;if(kind==="nature"){let score=Infinity;for(const target of natureTargets){if(!Array.isArray(target))continue;for(let x=min;x<=max+1e-9;x+=.12){const q=len(residentPosition(plan,x).p,target);if(q<score&&q<2.5){score=q;d=x;natureTarget=target.slice(0,2);}}}}
   // A changed stop must have a measurable path between it and the preceding
   // stop; do not manufacture an activity by relabelling a stationary person.
-  if(i&&Math.abs(d-stops[i-1].d)<.12){const old=stops[i-1].d;d=Math.abs(max-old)>Math.abs(min-old)?max:min;kind=kind==="pond"?"nature":kind;}
-  if(opportunity.family)d+=.09*(dayNoise(seed,plan.id,day,i,43)-.5);stops.push({d:C(d,.01,max),kind,seconds:opportunity.seconds*weights[i]/sum});
+  if(i&&Math.abs(d-stops[i-1].d)<.12){const old=stops[i-1].d;d=Math.abs(max-old)>Math.abs(min-old)?max:min;kind=kind==="pond"?"nature":kind;natureTarget=null;}
+  if(opportunity.family)d+=.09*(dayNoise(seed,plan.id,day,i,43)-.5);stops.push({d:C(d,.01,max),kind,seconds:opportunity.seconds*weights[i]/sum,target:natureTarget});
  }
- return {d:stops[0].d,kind:stops[0].kind,seconds:opportunity.seconds,stops,until:opportunity.until};
+  // Exercise takes finite actual walking time; redirect surplus discretionary time.
+ if(stops.every(q=>q.kind==="walk"))stops[stops.length-1].kind="relax";
+ let spare=0;for(const q of stops)if(q.kind==="walk"){const cap=240+240*U(50+stops.indexOf(q));spare+=Math.max(0,q.seconds-cap);q.seconds=Math.min(q.seconds,cap);}
+ const still=stops.filter(q=>q.kind!=="walk");for(const q of still)q.seconds=Math.min(5300,q.seconds+spare/still.length);
+ return {d:stops[0].d,kind:stops[0].kind,seconds:stops.reduce((n,q)=>n+q.seconds,0),stops,until:opportunity.until};
 }
 function turnToward(r,from,to,dt){const angle=Math.atan2(to[0]-from[0],to[1]-from[1]),delta=((angle-r.yaw+3*Math.PI)%(2*Math.PI))-Math.PI;r.yaw+=delta*(1-Math.exp(-dt*12));}
 export function checkResidents(residents,plans){
  const modes=LIFE_MODES,{assignments}=residentHouseholds(plans);
  return Array.isArray(residents)&&residents.length===plans.length&&residents.every((p,i)=>p&&p.id===i&&(p.needs===undefined||validNeeds(p.needs))&&modes.includes(p.mode)&&validLife(p,plans[i])&&validFamily(p,assignments[i])&&[p.distance,p.yaw,p.gait,p.wet,p.warmth,p.steps,p.trips,p.returns].every(Number.isFinite)&&p.distance>=0&&p.distance<=plans[i].length+1e-8&&p.wet>=0&&p.wet<=1&&p.warmth>=0&&p.warmth<=1&&[p.direction===1||p.direction===-1,p.walking,p.coat,p.umbrella,p.hat,p.scarf,p.shortSleeves,p.lantern].slice(1).every(v=>typeof v==="boolean")&&[1,-1].includes(p.direction)&&[p.steps,p.trips,p.returns].every(n=>Number.isSafeInteger(n)&&n>=0)&&(p.stepPhase===undefined||Number.isFinite(p.stepPhase)&&p.stepPhase>=0)&&(p.journeyDay===undefined||Number.isSafeInteger(p.journeyDay))&&(p.lastWorkDay===undefined||Number.isSafeInteger(p.lastWorkDay))&&(p.awaySince===undefined||Number.isFinite(p.awaySince)));
 }
-export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTemperature,night,localEnv,duckPos,pondPos=null,isWorkday=true,impact=()=>{},rooms=null,heightAt=null,civilMotion=false,calendar=null,seed=0}){
+export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTemperature,night,localEnv,duckPos,pondPos=null,isWorkday=true,impact=()=>{},rooms=null,heightAt=null,civilMotion=false,calendar=null,seed=0,natureTargets=[]}){
  const previous=people.map((p,i)=>residentPosition(plans[i],p.distance).p),atHomeBefore=people.map(r=>r.distance<=1e-6),familyOutdoorBefore=people.map(r=>r.purpose==="leisure"&&r.distance>1e-6&&r.familyOuting),{assignments,households}=residentHouseholds(plans);
  // Match greeting pairs from the same physical positions, not from update
  // order. One matched pair pauses and faces one another; no teleportation.
@@ -145,8 +150,9 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
  const familyAtHome=people.map((r,i)=>atHomeBefore[i]&&awake&&assignments[i].householdMembers.some(j=>j!==i&&atHomeBefore[j]));
  const eligible=i=>{const r=people[i];return r.purpose==="leisure"&&(civilMotion?!r.leisureReturning:r.direction===1)&&r.distance>1e-6&&r.distance<plans[i].length-1e-6&&!r.interactionKind&&r.interactionCooldown<=0&&r.needs?.health>.6&&r.needs?.thirst<.9;};
  if(weather.storm<.5&&weather.rain<.55&&night<.65){
-  for(let i=0;i<people.length;i++){if(!eligible(i))continue;for(let j=i+1;j<people.length;j++){if(!eligible(j)||civilMotion&&((people[i].greetedMask&(1<<j))||(people[j].greetedMask&(1<<i))))continue;const separation=len(previous[i],previous[j]);if(separation<.30&&separation>.07){const seconds=45+100*dayNoise(seed,i,day,j,7),duration=civilMotion?seconds/WORLD.mechanicalSecondsPerActiveSecond:.76;beginInteraction(people[i],"greet",j,duration);beginInteraction(people[j],"greet",i,duration);if(civilMotion){people[i].greetedMask|=1<<j;people[j].greetedMask|=1<<i;}people[i].greetings++;people[j].greetings++;break;}}}
+  for(let i=0;i<people.length;i++){if(!eligible(i))continue;for(let j=i+1;j<people.length;j++){if(!eligible(j)||civilMotion&&((people[i].greetedMask&(1<<j))||(people[j].greetedMask&(1<<i))))continue;const separation=len(previous[i],previous[j]);if(separation<.30&&separation>.07){const seconds=(people[i].leisureKind==="social"&&people[j].leisureKind==="social"?180:45)+100*dayNoise(seed,i,day,j,7),duration=civilMotion?seconds/WORLD.mechanicalSecondsPerActiveSecond:.76;beginInteraction(people[i],"greet",j,duration);beginInteraction(people[j],"greet",i,duration);if(civilMotion){people[i].greetedMask|=1<<j;people[j].greetedMask|=1<<i;}people[i].greetings++;people[j].greetings++;break;}}}
  }
+ const peerBefore=people.map(r=>({kind:r.interactionKind,with:r.interactionWith}));
  for(let i=0;i<people.length;i++){
   const r=people[i],p=plans[i],pos=previous[i],c=localEnv(pos)||{},s=schedule(p,season,day,civilMotion,seed),rain=C(Math.max(c.rain||0,weather.rain*.55)),snow=C(Math.max(c.snowRate||0,weather.snow*.55)),wind=C(Math.max(c.wind||0,weather.wind*.45)),temp=c.temp??airTemperature;
   const danger=weather.storm>.68&&rain>.48||wind>.90&&snow>.65,wantAway=isWorkday&&phase>=s.depart&&phase<s.returnAt,now=day+phase;
@@ -159,18 +165,18 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
   if(r.lastWorkDay===undefined)r.lastWorkDay=atExit||r.direction===-1&&r.trips>r.returns?r.journeyDay:day-1;
   if(r.awaySince===undefined)r.awaySince=atExit?now-MIN_AWAY_DAYS:-1;
   r.walking=false;residentSpeeds.set(r,0);
-    let direction=0,travelDt=0,limit=p.length,minimum=0;
+    let direction=0,travelDt=0,limit=p.length,minimum=0,exercise=false,wantsSeat=false;
   const opportunity=civilMotion?civilOpportunity(r,p,{day,phase,season,isWorkday,holiday:calendar?.holiday,seed}):null;
   const severe=weather.storm>.60||rain>.72||snow>.76||wind>.85||(c.ice||0)>.65||temp>37||temp<-12;
   if(r.interactionKind){
-   const target=r.interactionKind==="greet"?previous[r.interactionWith]:r.interactionKind==="observeDuck"?duckPos:pondPos;
-   if(danger||sick||severe||!target||len(pos,target)>(r.interactionKind==="greet"?.38:1.7))endInteraction(r);
+   const target=r.interactionKind==="greet"?previous[r.interactionWith]:r.interactionKind==="observeDuck"?duckPos:r.interactionKind==="observeNature"?r.interactionTarget:pondPos;
+   if(danger||sick||severe||r.interactionKind==="greet"&&(peerBefore[r.interactionWith]?.kind!=="greet"||peerBefore[r.interactionWith]?.with!==i)||!target||len(pos,target)>(r.interactionKind==="greet"?.38:r.interactionKind==="observeNature"?2.5:1.7))endInteraction(r);
   }
   if(atHome){
    const work=wantAway&&r.lastWorkDay<day&&r.journeyDay<day&&!danger&&!sick;
    if(work){r.journeyDay=day;r.awaySince=-1;r.purpose="work";direction=1;}
    else if((civilMotion?opportunity:!isWorkday&&phase>.31+p.offset&&phase<.70&&r.lastLeisureDay<day)&&night<.65&&!danger&&!sick&&!severe&&n.hunger<.78&&n.fatigue<.8&&(civilMotion?n.thirst<.72:true)){
-    const choice=civilMotion?selectCivilLeisure(p,opportunity,pondPos):selectLeisure(p,day,pondPos);if(civilMotion){r.lastLeisureSlot=opportunity.key;r.leisureStaySeconds=choice.seconds;r.greetedMask=0;r.duckSeen=false;r.leisureStops=choice.stops;r.leisureStopIndex=0;r.leisureReturning=false;r.leisureUntil=choice.until;r.familyOuting=Boolean(opportunity.family);}
+    const choice=civilMotion?selectCivilLeisure(p,opportunity,pondPos,natureTargets):selectLeisure(p,day,pondPos);if(civilMotion){r.lastLeisureSlot=opportunity.key;r.leisureStaySeconds=choice.seconds;r.greetedMask=0;r.duckSeen=false;r.leisureStops=choice.stops;r.leisureStopIndex=0;r.exerciseStarted=false;r.exerciseTarget=0;r.leisureReturning=false;r.leisureUntil=choice.until;r.familyOuting=Boolean(opportunity.family);}
     r.purpose="leisure";r.lastLeisureDay=day;r.leisureTarget=choice.d;r.leisureKind=choice.kind;r.leisureDwell=0;r.leisureOutings++;direction=1;limit=r.leisureTarget;r.activity="stroll";
    }
    else {r.mode=wantAway&&r.lastWorkDay<day&&(danger||sick)?"sheltering":"home";if(r.mode==="sheltering"){n.workDelay+=dt;if(n.lastMissedDay!==day&&phase>s.depart+.10){n.lastMissedDay=day;n.missedTrips++;}}r.purpose="none";const hour=phase*24;r.activity=r.mode==="sheltering"?"shelter":(civilMotion?(hour<6||hour>=22):(phase<.23||phase>.91))?"sleep":(civilMotion?((hour>=6&&hour<8)||(hour>=11.5&&hour<13.5)||(hour>=18&&hour<20)||n.hunger>.72):(phase<.30||phase>.72))?"meal":"rest";}
@@ -184,18 +190,34 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
     if((civilMotion?r.leisureReturning:r.direction===-1)||danger||sick||severe||night>.80||civilMotion&&(n.thirst>.84||n.hunger>.89||n.fatigue>.90||r.leisureUntil>=0&&now>=r.leisureUntil)){direction=-1;r.leisureReturning=true;endInteraction(r);}
     else {
      const nearDuck=duckPos&&len(pos,duckPos)<.65&&len(pos,duckPos)>.24;
-     if(!r.interactionKind&&r.interactionCooldown<=0&&nearDuck&&(!civilMotion||!r.duckSeen)){beginInteraction(r,"observeDuck",-1,civilMotion?(60+180*dayNoise(seed,i,day,r.lastLeisureSlot,8))/WORLD.mechanicalSecondsPerActiveSecond:1.2);r.duckSeen=true;r.duckObservations++;}
+     if(!r.interactionKind&&r.interactionCooldown<=0&&nearDuck&&(!civilMotion||!r.duckSeen)&&!r.exerciseStarted){beginInteraction(r,"observeDuck",-1,civilMotion?(60+180*dayNoise(seed,i,day,r.lastLeisureSlot,8))/WORLD.mechanicalSecondsPerActiveSecond:1.2);r.duckSeen=true;r.duckObservations++;}
+     const stop=civilMotion?r.leisureStops[r.leisureStopIndex]:null,stopTime=civilMotion?(stop?.seconds||r.leisureStaySeconds||270)/WORLD.mechanicalSecondsPerActiveSecond:2.4;
+     const reached=civilMotion?Math.abs(r.distance-r.leisureTarget)<=1e-6:r.distance>=r.leisureTarget-1e-6;
+     const advanceStop=()=>{const next=civilMotion?r.leisureStops[r.leisureStopIndex+1]:null;endInteraction(r);r.exerciseStarted=false;r.exerciseTarget=0;if(next){r.leisureStopIndex++;r.leisureTarget=next.d;r.leisureKind=next.kind;r.leisureDwell=0;r.duckSeen=false;direction=next.d>r.distance?1:-1;if(direction===1)limit=next.d;else minimum=next.d;}else{direction=-1;r.leisureReturning=true;}};
      if(r.interactionKind){
-      const target=r.interactionKind==="greet"?previous[r.interactionWith]:r.interactionKind==="observeDuck"?duckPos:pondPos;
+      const target=r.interactionKind==="greet"?previous[r.interactionWith]:r.interactionKind==="observeDuck"?duckPos:r.interactionKind==="observeNature"?r.interactionTarget:pondPos;
       if(target){turnToward(r,pos,target,dt);r.activity=r.interactionKind==="greet"?"socialize":"observe";r.mode=r.interactionKind==="greet"?"socializing":"observing";r.interactionLeft=Math.max(0,r.interactionLeft-dt);r.interactionProgress=1-r.interactionLeft/r.interactionDuration;if(r.interactionLeft<=1e-9)endInteraction(r);}
-     }else if(civilMotion?Math.abs(r.distance-r.leisureTarget)<=1e-6:r.distance>=r.leisureTarget-1e-6){
+     }else if(civilMotion&&stop?.kind==="walk"&&(reached||r.exerciseStarted)){
+      const hi=p.length-.48,lo=Math.max(.05,Math.min(p.roadStart??p.length*.45,hi-.15));
+      if(r.leisureDwell>=stopTime||n.fatigue>.74){advanceStop();}
+      else {if(!r.exerciseStarted){r.exerciseStarted=true;r.exerciseTarget=Math.abs(hi-r.distance)>Math.abs(lo-r.distance)?hi:lo;}
+       if(Math.abs(r.distance-r.exerciseTarget)<1e-6)r.exerciseTarget=r.exerciseTarget===hi?lo:hi;
+       direction=r.exerciseTarget>r.distance?1:-1;if(direction===1)limit=r.exerciseTarget;else minimum=r.exerciseTarget;exercise=true;}
+     }else if(reached){
       if(r.leisureDwell===0&&r.leisureKind==="pond"&&pondPos&&len(pos,pondPos)<1.7){beginInteraction(r,"observePond",-1,civilMotion?(180+300*dayNoise(seed,i,day,r.lastLeisureSlot,9))/WORLD.mechanicalSecondsPerActiveSecond:1.4);r.pondObservations++;}
+      else if(civilMotion&&r.leisureDwell===0&&r.leisureKind==="nature"&&Array.isArray(stop?.target)&&len(pos,stop.target)<2.5&&natureTargets.some(q=>len(q,stop.target)<.08)){beginInteraction(r,"observeNature",-1,(120+180*dayNoise(seed,i,day,r.leisureStopIndex,55))/WORLD.mechanicalSecondsPerActiveSecond);r.interactionTarget=stop.target.slice();r.natureObservations++;}
       r.leisureDwell+=dt;
-      if(r.leisureDwell>=(civilMotion?(r.leisureStops[r.leisureStopIndex]?.seconds||r.leisureStaySeconds||270)/WORLD.mechanicalSecondsPerActiveSecond:2.4)){const next=civilMotion?r.leisureStops[r.leisureStopIndex+1]:null;endInteraction(r);if(next){r.leisureStopIndex++;r.leisureTarget=next.d;r.leisureKind=next.kind;r.leisureDwell=0;r.duckSeen=false;direction=next.d>r.distance?1:-1;if(direction===1)limit=next.d;else minimum=next.d;}else{direction=-1;r.leisureReturning=true;}}else {r.mode="resting";r.activity="relax";}
+      const localSlope=heightAt?Math.max(...[[.08,0],[-.08,0],[0,.08],[0,-.08]].map(([x,z])=>Math.abs(heightAt([pos[0]+x,pos[1]+z])-heightAt(pos))/.08)):0;
+      const dry=rain<.10&&snow<.08&&(c.water||0)<.06&&(c.ice||0)<.04&&(c.snow||0)<.06&&r.wet<.30&&temp>=7&&temp<34&&localSlope<.18&&!previous.some((q,j)=>i!==j&&people[j].distance>1e-6&&people[j].distance<plans[j].length-1e-6&&len(pos,q)<.08);
+      const waiting=civilMotion&&r.leisureKind==="social"&&r.leisureDwell<90/WORLD.mechanicalSecondsPerActiveSecond&&!r.interactionKind;
+      if(r.leisureDwell>=stopTime||civilMotion&&!dry&&!waiting&&!r.interactionKind&&r.leisureDwell>150/WORLD.mechanicalSecondsPerActiveSecond){advanceStop();}
+      else if(r.interactionKind){r.mode="observing";r.activity="observe";}
+      else {r.mode="resting";wantsSeat=civilMotion&&dry&&!waiting;r.activity=wantsSeat?"sit":waiting?"wait":"relax";}
      }else{direction=r.leisureTarget>r.distance?1:-1;if(direction===1)limit=r.leisureTarget;else minimum=r.leisureTarget;}
     }
    }else direction=r.direction===1&&!danger&&!sick?1:-1;
   }
+  if(civilMotion){const change=dt*WORLD.mechanicalSecondsPerActiveSecond/1.15;r.postureProgress=C(r.postureProgress+(wantsSeat?change:-change));if(direction&&r.postureProgress>1e-6){direction=0;r.mode="resting";r.activity="rise";}}
   if(direction){
    r.direction=direction;
    const probe=residentPosition(p,C(r.distance+.18*direction,0,p.length)).p,slope=heightAt?Math.min(1,Math.abs(heightAt(probe)-heightAt(pos))/.18):0;
@@ -206,12 +228,12 @@ export function advanceResidents(people,plans,dt,{phase,season,day,weather,airTe
    const old=r.distance,modelSpeed=speedMS/VELOCITY_TO_MS*yieldFactor;r.distance=C(old+dt*modelSpeed*direction,minimum,limit);const move=Math.abs(r.distance-old);travelDt=modelSpeed>0?Math.min(dt,move/modelSpeed):0;r.walking=move>1e-6;residentSpeeds.set(r,dt>0?move*VELOCITY_TO_MS/dt:0);r.gait+=move;
    const step=residentStepLength(p),oldPhase=r.stepPhase;r.stepPhase+=move/step;
    const angle=residentPosition(p,r.distance).yaw+(direction===1?0:Math.PI),delta=((angle-r.yaw+3*Math.PI)%(2*Math.PI))-Math.PI;r.yaw+=delta*(1-Math.exp(-dt*12));
-   r.mode=yieldFactor<.5?"yielding":r.purpose==="leisure"?((civilMotion?!r.leisureReturning:direction===1)?"leisure":"returning"):direction===1?"outbound":"inbound";r.activity=r.purpose==="leisure"?((civilMotion?!r.leisureReturning:direction===1)?"stroll":"return"):"commute";
+   r.mode=yieldFactor<.5?"yielding":r.purpose==="leisure"?((civilMotion?!r.leisureReturning:direction===1)?"leisure":"returning"):direction===1?"outbound":"inbound";r.activity=r.purpose==="leisure"?((civilMotion?!r.leisureReturning:direction===1)?exercise?"exercise":"stroll":"return"):"commute";if(exercise)r.leisureDwell+=travelDt;
    // Stamp each actual footfall at its path distance, including any steps
    // crossed within a larger legal integration interval.
    const steps=Math.floor(r.stepPhase);for(let k=r.steps+1;k<=steps;k++){const moved=C((k-oldPhase)*step,0,move);impact(residentPosition(p,old+direction*moved).p,.0017*(.65+.35*r.wet));}r.steps=Math.max(r.steps,steps);
    if(r.distance>=p.length-1e-6){r.mode="away";r.activity="work";r.walking=false;if(old<p.length-1e-6){r.trips++;r.lastWorkDay=r.journeyDay;r.awaySince=now-(dt-travelDt)*(civilMotion?WORLD.mechanicalSecondsPerActiveSecond/WORLD.calendarSecondsPerDay:1/WORLD.activeSecondsPerDay);}}
-   if(r.distance<=1e-6){r.mode="home";r.walking=false;if(old>1e-6&&r.purpose==="work"){if(r.lastWorkDay===r.journeyDay)r.returns++;else if(n.lastMissedDay!==r.journeyDay){n.lastMissedDay=r.journeyDay;n.missedTrips++;}}r.purpose="none";r.activity="home";r.familyOuting=false;endInteraction(r);}
+   if(r.distance<=1e-6){r.mode="home";r.walking=false;if(old>1e-6&&r.purpose==="work"){if(r.lastWorkDay===r.journeyDay)r.returns++;else if(n.lastMissedDay!==r.journeyDay){n.lastMissedDay=r.journeyDay;n.missedTrips++;}}r.purpose="none";r.activity="home";r.familyOuting=false;r.postureProgress=0;r.exerciseStarted=false;endInteraction(r);}
   }
   const exposed=r.distance>1e-6&&r.distance<p.length-1e-6;
   if(atHome||atExit){r.coat=temp<(r.coat?15:13)||rain>.36&&wind>.66||snow>.10;r.shortSleeves=temp>(r.shortSleeves?21:23)&&!r.coat&&rain<.24;r.hat=temp<(r.hat?10:8)||temp>26||snow>.18;r.scarf=temp<(r.scarf?7:5);}r.umbrella=exposed&&rain>(r.umbrella?.22:.32)&&wind<(r.umbrella?.68:.62)&&weather.storm<.65;r.lantern=exposed&&night>(r.lantern?.55:.70);

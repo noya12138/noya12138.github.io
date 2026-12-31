@@ -1,5 +1,5 @@
-import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.10.3";
-import {RESIDENT_STEP_HEIGHT} from "./island-residents.js?v=0.1.10.3";
+import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.11.0";
+import {RESIDENT_STEP_HEIGHT} from "./island-residents.js?v=0.1.11.0";
 import * as THREE from "../vendor/three/three.module.js";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=C(v);return v*v*(3-2*v);};
@@ -13,6 +13,14 @@ export function residentGaitPose(stepPhase,stepRatio=RESIDENT_STEP_HEIGHT){
  const hipY=Math.min(hipBase,...feet.map(f=>f.y+Math.sqrt(Math.max(1e-8,reach**2-f.z**2))));
  const legs=feet.map(f=>{const down=hipY-f.y,d=Math.hypot(down,f.z),knee=Math.acos(C((d*d-A*A-B*B)/(2*A*B),-1,1)),hip=Math.atan2(-f.z,down)-Math.atan2(B*Math.sin(knee),A+B*Math.cos(knee));return {...f,hip,knee,ankle:-hip-knee};});
  return {bodyY:hipY-hipBase,legs,cycle:stepPhase*Math.PI};
+}
+// Ground-seated pose: hips lower toward the ground while feet plant ahead.
+// Both feet solve the same anatomical limb lengths as walking. Floor heights
+// may differ on a shallow slope; soles stay horizontal and contact terrain.
+export function residentSeatedPose(progress,floor=[.051,.051]){
+ const q=smooth(progress),hipBase=.435,A=.20,B=.184,z=.29*q,hipY=.435-(.435-.038)*q;
+ const legs=floor.map(y=>{const down=hipY-y,d=Math.min(A+B,Math.hypot(down,z)),knee=Math.acos(C((d*d-A*A-B*B)/(2*A*B),-1,1)),hip=Math.atan2(-z,down)-Math.atan2(B*Math.sin(knee),A+B*Math.cos(knee));return {z,y,planted:true,hip,knee,ankle:-hip-knee};});
+ return {bodyY:hipY-hipBase,legs};
 }
 // Elliptical anatomical sections: y, half width, half depth, anterior offset.
 // The end rings have nonzero radii and are capped to avoid open seams.
@@ -148,29 +156,30 @@ export function createPeople(scene,layout){
    const alpha=p.arrival??1,fade=alpha<.999;for(const mat of m.materials){if(mat.transparent!==fade){mat.transparent=fade;mat.depthWrite=!fade;mat.needsUpdate=true;}mat.opacity=alpha;}for(const o of m.fading)o.mesh.castShadow=o.shadow&&alpha>.5;
    const [x,z]=p.p;let y=terrainHeight([x,z]);
    if(p.distance<.75&&buildings[p.building]){const b=buildings[p.building],home=layout.plans[i].home;rot.set(home[0],.09,home[1]).applyQuaternion(b.group.quaternion).add(b.group.position);y=rot.y*(1-smooth(p.distance/.75))+y*smooth(p.distance/.75);}
-   m.root.position.set(x,y+.008,z);m.root.rotation.y=p.yaw;
-   const walk=p.walking&&!reduced,phase=p.stepPhase??p.gait/.19,ratio=(p.stepLength??p.height*RESIDENT_STEP_HEIGHT)/p.height,pose=walk?residentGaitPose(phase,ratio):null,cycle=phase*Math.PI,stride=walk?Math.sin(cycle):0,wet=p.wet??0,lean=walk?.06+.02*wet+.07*(p.needs?.fatigue||0):0;
+   const seat=C(p.postureProgress??0),seatQ=smooth(seat),rootOffset=.008-.007*seatQ; m.root.position.set(x,y+rootOffset,z);m.root.rotation.y=p.yaw;
+   const floor=seat>0?[-1,1].map(side=>{const xx=side*.050*p.height,zz=.29*seatQ*p.height,wx=x+xx*Math.cos(p.yaw)+zz*Math.sin(p.yaw),wz=z-xx*Math.sin(p.yaw)+zz*Math.cos(p.yaw);return .051+(terrainHeight([wx,wz])-y-rootOffset)/p.height;}):null;
+   const walk=p.walking&&!reduced,phase=p.stepPhase??p.gait/.19,ratio=(p.stepLength??p.height*RESIDENT_STEP_HEIGHT)/p.height,pose=seat>0?residentSeatedPose(seat,floor):walk?residentGaitPose(phase,ratio):null,cycle=phase*Math.PI,stride=walk?Math.sin(cycle):0,wet=p.wet??0,lean=walk?.06+.02*wet+.07*(p.needs?.fatigue||0):0;
    const t=v.seconds??0,staticPose=!walk&&!reduced,kind=p.interactionKind,progress=C(p.interactionProgress??0),
-    greet=staticPose&&kind==="greet"&&progress<.15,observe=staticPose&&(kind==="observeDuck"||kind==="observePond"),
+    greet=staticPose&&kind==="greet"&&progress<.15,observe=staticPose&&(kind==="observeDuck"||kind==="observePond"||kind==="observeNature"),
     chat=staticPose&&kind==="greet"&&p.activity==="socialize"&&!greet,idle=staticPose&&!greet&&!observe&&!chat,
     nature=idle&&p.leisureKind==="nature"&&p.purpose==="leisure",pond=idle&&p.leisureKind==="pond"&&p.purpose==="leisure",relax=idle&&p.activity==="relax",
     gesture=greet?Math.sin(Math.PI*C(progress/.15)):0;
-   m.body.position.y=pose?.bodyY??0;m.body.rotation.set(0,0,0);m.torsoPivot.rotation.x=lean+(observe?.13:pond?.06:nature?-.025:idle?.008*Math.sin(t*2+i):0);m.torsoPivot.rotation.z=relax?.024*Math.sin(t*.55+i):0;
+   m.body.position.y=pose?.bodyY??0;m.body.rotation.set(0,0,0);m.torsoPivot.rotation.x=lean+.15*Math.sin(seat*Math.PI)+.035*seat+(observe?.13:pond?.06:nature?-.025:idle?.008*Math.sin(t*2+i):0);m.torsoPivot.rotation.z=relax?.024*Math.sin(t*.55+i):0;
    m.torso.visible=!p.coat;m.jacket.visible=!!p.coat;m.hat.visible=!!p.hat;m.scarf.visible=!!p.scarf;m.umbrella.visible=!!p.umbrella;m.lantern.visible=!!p.lantern;
    m.satchel.visible=p.purpose===undefined?(p.activity===undefined||["commute","work","return"].includes(p.activity)):p.purpose==="work";
    m.shirt.color.set(m.base).lerp(wetColor,wet*.25);m.coat.color.copy(m.shirt.color).multiplyScalar(p.coat?.86:1);
    for(let j=0;j<2;j++){
     const s=j===0?1:-1,leg=m.legs[j],arm=m.arms[j],umbrella=j===1&&p.umbrella,lantern=j===0&&p.lantern,free=!umbrella&&!lantern;
     leg.hip.rotation.x=pose?.legs[j].hip??0;leg.knee.rotation.x=pose?.legs[j].knee??0;leg.ankle.rotation.x=pose?.legs[j].ankle??0;
-    arm.a.rotation.x=umbrella?-.70:lantern?-.18:walk?-s*stride*.42:greet&&j===1?-.45*gesture:chat?-.18-.10*Math.sin(t*2.7+i+j):observe?-.09:0;
+    arm.a.rotation.x=umbrella?-.70:lantern?-.18:walk?-s*stride*.42:greet&&j===1?-.45*gesture:chat?-.18-.10*Math.sin(t*2.7+i+j):observe?-.09:seat>0?-.38*seat:0;
     arm.a.rotation.z=-s*.11+(free&&greet&&j===1?gesture*.65:0);
-    arm.elbow.rotation.x=umbrella?-1.30:lantern?-.20:free&&greet&&j===1?-1.65*gesture:chat?-.42-.18*Math.sin(t*3+i+j):-.13;
+    arm.elbow.rotation.x=umbrella?-1.30:lantern?-.20:free&&greet&&j===1?-1.65*gesture:chat?-.42-.18*Math.sin(t*3+i+j):seat>0?-.64*seat:-.13;
     arm.elbow.rotation.z=free&&greet&&j===1?gesture*.25*Math.sin(progress*5*Math.PI):0;
     arm.sleeve.visible=!p.shortSleeves;arm.cuff.visible=!p.shortSleeves;arm.forearm.visible=!!p.shortSleeves;
    }
    if(p.umbrella)placeGrip(m.arms[1],m.umbrella);if(p.lantern)placeGrip(m.arms[0],m.lantern);
    const airflow=windAt?windAt(p.p):[v.atmosphere?.windX??0,v.atmosphere?.windZ??0],[wx,wz]=localWind(airflow[0],airflow[1],p.yaw),u=m.umbrellaMotion.sample(t,wx,wz,reduced),f=m.scarfMotion.sample(t,wx,wz,reduced);m.umbrella.rotation.set(u.z,0,-u.x);m.umbrellaCap.rotation.set(u.z*.20,0,-u.x*.20);m.umbrellaCap.scale.y=.115*(1-.35*Math.hypot(u.x,u.z));m.scarfSegments.forEach((g,j)=>{const k=[.6,.33,.22][j];g.rotation.set(-f.z*k,0,f.x*k);});
-   m.head.rotation.set(observe?.16:pond?.09:nature?-.12+.06*Math.sin(t*.35+i):chat?.025*Math.sin(t*3+i):0,p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):nature?.27*Math.sin(t*.42+i):idle?.035*Math.sin(t*.8+i):0,chat?.025*Math.sin(t*2+i):0);
+   m.head.rotation.set(kind==="observeNature"?-.09:observe?.16:pond?.09:nature?-.12+.06*Math.sin(t*.35+i):chat?.025*Math.sin(t*3+i):0,p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):nature?.27*Math.sin(t*.42+i):idle?.035*Math.sin(t*.8+i):0,chat?.025*Math.sin(t*2+i):0);
   }
   return actual;
  }

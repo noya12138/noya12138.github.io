@@ -1,14 +1,14 @@
-import {ISLAND_VERSION} from "./island-version.js?v=0.1.10.3";
+import {ISLAND_VERSION} from "./island-version.js?v=0.1.11.0";
 const versionLabel=document.getElementById("island-version");if(versionLabel)versionLabel.textContent=ISLAND_VERSION;
-import {toPhysicalVelocity,fieldFractionX,fieldFractionZ,TIME_RATES,toMeters} from "./island-core.js?v=0.1.10.3";
-import {ecologyPages,localRecords,soilProfileRecords,duckRecords,subjectRecords,residentActivitySummary,residentHouseholdRecords,number,percent,record} from "./island-station.js?v=0.1.10.3";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=0.1.10.3";
+import {toPhysicalVelocity,fieldFractionX,fieldFractionZ,TIME_RATES,toMeters} from "./island-core.js?v=0.1.11.0";
+import {ecologyPages,localRecords,soilProfileRecords,duckRecords,subjectRecords,residentActivitySummary,residentHouseholdRecords,number,percent,record} from "./island-station.js?v=0.1.11.0";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=0.1.11.0";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes,trailZ,pondFactor,puddles,terrainHeight} from "./island-world.js?v=0.1.10.3";
-import {soilProfileAt} from "./island-soil-profile.js?v=0.1.10.3";
-import {createIslandSave} from "./island-save.js?v=0.1.10.3";
-import {createSolverClient} from "./island-solver-client.js?v=0.1.10.3";
+import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes,trailZ,pondFactor,puddles,terrainHeight} from "./island-world.js?v=0.1.11.0";
+import {soilProfileAt} from "./island-soil-profile.js?v=0.1.11.0";
+import {createIslandSave} from "./island-save.js?v=0.1.11.0";
+import {createSolverClient} from "./island-solver-client.js?v=0.1.11.0";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -208,7 +208,7 @@ async function changeMode(to3D){
   try{
     if(solverFault)throw Error("Solver stopped. Reload to restore the last saved world.");
     await firstLoadingPaint();
-    const {createIslandRenderer}=await import("./island-gpu.js?v=0.1.10.3");
+    const {createIslandRenderer}=await import("./island-gpu.js?v=0.1.11.0");
     if(!workerReady){
       const preview=simulation,solver=createSolverClient({onError:solverError});
       let initialized;
