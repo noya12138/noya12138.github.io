@@ -4,7 +4,7 @@
 // soil P supply involves mineral weathering, desorption and organic mineralization.
 // https://www.nrcs.usda.gov/sites/default/files/2022-10/National-Agronomy-Manual.pdf#page=68
 // https://www.nrcs.usda.gov/conservation-basics/soil/soil-health/soil-health-assessment
-import {WORLD,SOIL_PROFILE} from "./island-core.js?v=0.1.10.0";
+import {WORLD,SOIL_PROFILE} from "./island-core.js?v=0.1.10.1";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 // bulk density kg dry soil/m³, SOC mass fraction, mineral N and P concentration mg/kg.
 // P labile includes rapidly exchangeable P, not solely dissolved pore-water P.

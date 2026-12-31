@@ -1,6 +1,6 @@
-import {utcDate,formatYear} from "./island-date.js?v=0.1.10.0";
-import {solarPosition} from "./island-environment.js?v=0.1.10.0";
-import {WORLD} from "./island-core.js?v=0.1.10.0";
+import {utcDate,formatYear} from "./island-date.js?v=0.1.10.1";
+import {solarPosition} from "./island-environment.js?v=0.1.10.1";
+import {WORLD} from "./island-core.js?v=0.1.10.1";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.
 export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=utcDate(0,3,15),INITIAL_PHASE=.34;
