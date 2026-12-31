@@ -1,13 +1,14 @@
 
 import * as THREE from "../vendor/three/three.module.js";
-import {WORLD} from "./island-core.js?v=root-flow-19";
-import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=root-flow-19";
+import {WORLD} from "./island-core.js?v=0.0.4.0";
+import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=0.0.4.0";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function fieldOpticalTexture(){
- const w=WORLD.fieldColumns,h=WORLD.fieldRows,bytes=new Uint8Array(w*h*4),windBytes=new Uint8Array(w*h*4),tex=new THREE.DataTexture(bytes,w,h),windTex=new THREE.DataTexture(windBytes,w,h);
+ const w=WORLD.fieldColumns,h=WORLD.fieldRows,bytes=new Uint8Array(w*h*4),windBytes=new Float32Array(w*h*4),tex=new THREE.DataTexture(bytes,w,h),windTex=new THREE.DataTexture(windBytes,w,h,THREE.RGBAFormat,THREE.FloatType);
  for(const t of [tex,windTex]){t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;}
- function update(cells){for(let i=0;i<bytes.length;i+=4){bytes[i]=102;bytes[i+1]=bytes[i+2]=bytes[i+3]=0;windBytes[i]=windBytes[i+1]=128;windBytes[i+2]=windBytes[i+3]=0;}
-  for(const c of cells){const i=(c.j*w+c.i)*4;bytes[i]=Math.round(C(c.moisture)*255);bytes[i+1]=Math.round(C(c.water)*255);bytes[i+2]=Math.round(C(c.snow)*255);bytes[i+3]=Math.round(C(c.airCloud)*255);windBytes[i]=Math.round(C((c.windX||0)/12+.5)*255);windBytes[i+1]=Math.round(C((c.windZ||0)/12+.5)*255);windBytes[i+2]=Math.round(C(c.rain||0)*255);windBytes[i+3]=Math.round(C(c.wind||0)*255);}
+ windTex.minFilter=windTex.magFilter=THREE.NearestFilter;
+ function update(cells){for(let i=0;i<bytes.length;i+=4){bytes[i]=102;bytes[i+1]=bytes[i+2]=bytes[i+3]=0;windBytes[i]=windBytes[i+1]=0;windBytes[i+2]=windBytes[i+3]=0;}
+  for(const c of cells){const i=(c.j*w+c.i)*4;bytes[i]=Math.round(C(c.moisture)*255);bytes[i+1]=Math.round(C(c.water)*255);bytes[i+2]=Math.round(C(c.snow)*255);bytes[i+3]=Math.round(C(c.airCloud)*255);const wx=c.windX||0,wz=c.windZ||0,speed=Math.hypot(wx,wz),target=Number.isFinite(c.wind)?Math.max(c.wind*5.8,speed*(1-.65*C(c.shelter||0))*(speed>5.8?1:0)):speed*(1-.65*C(c.shelter||0));windBytes[i]=speed>1e-10?wx*target/speed:target;windBytes[i+1]=speed>1e-10?wz*target/speed:0;windBytes[i+2]=c.rain||0;windBytes[i+3]=c.wind||0;}
   tex.needsUpdate=windTex.needsUpdate=true;
  }
  return {texture:tex,windTexture:windTex,update,dispose:()=>{tex.dispose();windTex.dispose();}};
@@ -41,17 +42,38 @@ export function augmentSoilShader(material,field,globalCloud){
  };
  material.customProgramCacheKey=()=>"island-optical-soil-v2";
 }
-export function installGrassOptics(material,field){const time={value:0},wind={value:0};material.onBeforeCompile=shader=>{shader.uniforms.islandGrassField={value:field.texture};shader.uniforms.islandGrassWindField={value:field.windTexture};shader.uniforms.islandGrassTime=time;shader.uniforms.islandGrassEnable=wind;shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nuniform sampler2D islandGrassWindField;uniform float islandGrassTime,islandGrassEnable;varying vec2 islandGrassUV;");shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
- #ifdef USE_INSTANCING
- vec3 anchor=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
- islandGrassUV=clamp(((anchor.xz-vec2(${WORLD.fieldOrigin[0]},${WORLD.fieldOrigin[1]}))/${WORLD.fieldSpacing}+0.5)/vec2(${WORLD.fieldColumns}.0,${WORLD.fieldRows}.0),0.0,1.0);
- vec4 localWind=texture2D(islandGrassWindField,islandGrassUV);vec2 flow=(localWind.rg-0.5)*2.0;float phase=dot(anchor.xz,vec2(1.8,1.2));
- vec3 direction=vec3(flow.x,0.,flow.y);float flex=transformed.y*transformed.y*2.7*(0.62+0.38*sin(islandGrassTime*3.1+phase))*step(0.0001,islandGrassEnable);
- transformed.x+=dot(direction,normalize(instanceMatrix[0].xyz))*flex;transformed.z+=dot(direction,normalize(instanceMatrix[2].xyz))*flex;
- #else
- islandGrassUV=vec2(0.5);
- #endif`);shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D islandGrassField;varying vec2 islandGrassUV;");shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
- vec4 vegetationMoisture=texture2D(islandGrassField,islandGrassUV);roughnessFactor=clamp(roughnessFactor-0.28*vegetationMoisture.g+0.12*vegetationMoisture.b,0.38,1.0);`);};material.customProgramCacheKey=()=>"island-grass-vector-wind-v2";return {time,wind};}
+export function installGrassOptics(material,field){
+ const time={value:0},wind={value:0};
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{islandGrassField:{value:field.texture},islandGrassWindField:{value:field.windTexture},islandGrassTime:time,islandGrassEnable:wind});
+  shader.vertexShader=shader.vertexShader.replace("#include <common>",[
+   "#include <common>",
+   "uniform sampler2D islandGrassWindField;uniform float islandGrassTime,islandGrassEnable;varying vec2 islandGrassUV;",
+   "vec4 islandGrassFlow(vec2 uv){",
+   " vec2 dims=vec2("+WORLD.fieldColumns+".0,"+WORLD.fieldRows+".0),f=clamp(uv*dims-0.5,vec2(0.),dims-1.),i=floor(f),t=fract(f),j=min(i+1.,dims-1.);",
+   " vec4 a=texture2D(islandGrassWindField,(i+0.5)/dims),b=texture2D(islandGrassWindField,(vec2(j.x,i.y)+0.5)/dims),c=texture2D(islandGrassWindField,(vec2(i.x,j.y)+0.5)/dims),d=texture2D(islandGrassWindField,(j+0.5)/dims);return mix(mix(a,b,t.x),mix(c,d,t.x),t.y);",
+   "}"
+  ].join("\n"));
+  shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",[
+    "#include <begin_vertex>",
+    "#ifdef USE_INSTANCING",
+    " vec3 anchor=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;",
+    " islandGrassUV=clamp(((anchor.xz-vec2("+WORLD.fieldOrigin[0]+","+WORLD.fieldOrigin[1]+"))/"+WORLD.fieldSpacing+"+0.5)/vec2("+WORLD.fieldColumns+".0,"+WORLD.fieldRows+".0),0.0,1.0);",
+    " vec4 localWind=islandGrassFlow(islandGrassUV);vec2 flow=localWind.rg;float speed=length(flow);float phase=dot(anchor.xz,vec2(1.8,1.2));",
+    " vec2 dir=speed>0.00001?flow/speed:vec2(0.);float pressure=pow(speed/5.8,2.);float gust=.88+.10*sin(islandGrassTime*1.62-phase)+.06*sin(islandGrassTime*.6318-phase*.39+.8);",
+    " float flex=transformed.y*transformed.y*2.7*pressure/(1.+.50*pressure)*gust*step(0.0001,islandGrassEnable);",
+    " vec3 direction=vec3(dir.x,0.,dir.y);",
+    " transformed.x+=dot(direction,normalize(instanceMatrix[0].xyz))*flex;transformed.z+=dot(direction,normalize(instanceMatrix[2].xyz))*flex;",
+    "#else",
+    " islandGrassUV=vec2(0.5);",
+    "#endif"
+  ].join("\n"));
+  shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D islandGrassField;varying vec2 islandGrassUV;");
+  shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n vec4 vegetationMoisture=texture2D(islandGrassField,islandGrassUV);roughnessFactor=clamp(roughnessFactor-0.28*vegetationMoisture.g+0.12*vegetationMoisture.b,0.38,1.0);");
+ };
+ material.customProgramCacheKey=()=>"island-grass-pressure-wind-v3";return {time,wind};
+}
+
 export function createPondOptics(renderer,scene,camera,pond,material,hideForReflection=[]){
  const size=96,bytes=new Uint8Array(size*size*4),depthMap=new THREE.DataTexture(bytes,size,size);
  depthMap.magFilter=depthMap.minFilter=THREE.LinearFilter;depthMap.generateMipmaps=false;depthMap.needsUpdate=true;

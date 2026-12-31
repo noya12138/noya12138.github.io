@@ -1,3 +1,4 @@
+import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.0.4.0";
 import * as THREE from "../vendor/three/three.module.js";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=C(v);return v*v*(3-2*v);};
@@ -21,17 +22,17 @@ export function createPeople(scene,layout){
   const hairCap=mesh(capGeo,hair,head,0,.027,-.006,.098,.097,.097,false);
   const eyes=material(0x3d392f);for(const side of [-1,1])ball(head,eyes,side*.035,.016,.082,.010,.011,.006,false);
   const hat=group(head,0,.069,0);mesh(cyl,coat,hat,0,.040,0,.113,.080,.113,false);mesh(cyl,coat,hat,0,.005,0,.138,.025,.138,false);hat.visible=false;
-  const scarf=group(body,0,.776,0);mesh(cyl,scarfMat,scarf,0,0,0,.078,.048,.078,false);box(scarf,scarfMat,.052,-.085,.087,.055,.16,.026,false);scarf.visible=false;
+  const scarf=group(body,0,.776,0);mesh(cyl,scarfMat,scarf,0,0,0,.078,.048,.078,false);const scarfSegments=[];let cloth=group(scarf,.052,0,.087);for(let j=0;j<3;j++){const segment=cloth;box(segment,scarfMat,0,-.029,0,.052-j*.002,.061,.022,false);scarfSegments.push(segment);cloth=group(segment,0,-.053,0);}scarf.visible=false;
   const legs=[-1,1].map(side=>{const hip=group(body,side*.069,.435,0),knee=group(hip,0,-.20,0);mesh(cyl,pants,hip,0,-.095,0,.050,.20,.055);mesh(cyl,pants,knee,0,-.087,0,.042,.19,.045);box(knee,shoes,0,-.184,.035,.086,.074,.142);return {hip,knee};});
   const arms=[-1,1].map(side=>{const a=group(body,side*.158,.738,0),elbow=group(a,0,-.148,0);a.rotation.z=side*.10;mesh(cyl,shirt,a,0,-.07,0,.045,.15,.047);const sleeve=mesh(cyl,coat,elbow,0,-.061,0,.035,.12,.037);const forearm=mesh(cyl,skin,elbow,0,-.065,0,.030,.13,.031,false);ball(elbow,skin,0,-.145,0,.034,.042,.032,false);return {a,elbow,sleeve,forearm};});
   const satchel=group(body,0,.59,-.125);box(satchel,bag,0,0,0,.205,.242,.090);box(satchel,metal,0,.015,-.05,.028,.026,.012,false);
-  const umbrella=group(body,.19,.84,.11);mesh(cyl,metal,umbrella,0,.15,0,.009,.44,.009,false);mesh(capGeo,umbrellaMat,umbrella,0,.37,0,.38,.115,.38);umbrella.visible=false;
+  const umbrella=group(body,.19,.84,.11);mesh(cyl,metal,umbrella,0,.15,0,.009,.44,.009,false);const umbrellaCap=mesh(capGeo,umbrellaMat,umbrella,0,.37,0,.38,.115,.38);umbrella.visible=false;
   const lantern=group(body,-.18,.43,.11);box(lantern,metal,0,-.029,0,.071,.12,.071,false);ball(lantern,lampMat,0,-.029,.037,.038,.043,.016,false);lantern.visible=false;
   const unique=new Map(),fading=[];root.traverse(o=>{if(!o.isMesh)return;const original=o.material;if(!unique.has(original))unique.set(original,original.clone());o.material=unique.get(original);fading.push({mesh:o,shadow:o.castShadow});});
-  root.visible=false;return {root,body,fading,materials:[...unique.values()],hips,torso,jacket,head,hat,hairCap,scarf,legs,arms,satchel,umbrella,lantern,shirt:unique.get(shirt),coat:unique.get(coat),umbrellaMat:unique.get(umbrellaMat),base:colors[id%5]};
+  root.visible=false;return {root,body,fading,materials:[...unique.values()],hips,torso,jacket,head,hat,hairCap,scarf,scarfSegments,scarfMotion:createSoftWind({limit:1.0,pressureScale:13,omega:7,damping:.65}),legs,arms,satchel,umbrella,umbrellaCap,umbrellaMotion:createSoftWind({limit:.24,pressureScale:25,omega:4.5,damping:.82}),lantern,shirt:unique.get(shirt),coat:unique.get(coat),umbrellaMat:unique.get(umbrellaMat),base:colors[id%5]};
  });
  const rot=new THREE.Vector3(),wetColor=new THREE.Color(0x434b48);
- function update(v,terrainHeight,buildings,reduced){
+ function update(v,terrainHeight,buildings,reduced,windAt=null){
   let actual=0;
   for(let i=0;i<models.length;i++){const m=models[i],p=v.residents?.[i];m.root.visible=!!p?.visible;if(!p?.visible)continue;actual++;
    const alpha=p.arrival??1,fade=alpha<.999;for(const mat of m.materials){if(mat.transparent!==fade){mat.transparent=fade;mat.depthWrite=!fade;mat.needsUpdate=true;}mat.opacity=alpha;}for(const o of m.fading)o.mesh.castShadow=o.shadow&&alpha>.5;
@@ -43,7 +44,7 @@ export function createPeople(scene,layout){
    m.torso.visible=!p.coat;m.jacket.visible=p.coat;m.hat.visible=p.hat;m.scarf.visible=p.scarf;m.umbrella.visible=p.umbrella;m.lantern.visible=p.lantern;
    m.shirt.color.set(m.base).lerp(wetColor,wet*.25);m.coat.color.copy(m.shirt.color).multiplyScalar(p.coat?.86:1);
    for(let j=0;j<2;j++){const s=j===0?1:-1,leg=m.legs[j],arm=m.arms[j];leg.hip.rotation.x=s*stride*.58;leg.knee.rotation.x=walk?Math.max(0,-s*stride)*.62:0;arm.a.rotation.x=(j===1&&p.umbrella)?-.82:(j===0&&p.lantern)?-.25:-s*stride*.42;arm.elbow.rotation.x=(j===1&&p.umbrella)?-.7:-.13;arm.sleeve.visible=!p.shortSleeves;arm.forearm.visible=p.shortSleeves;}
-   m.umbrella.rotation.z=(v.weatherNow.wind||0)*.10;m.head.rotation.y=p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):0;
+   const airflow=windAt?windAt(p.p):[v.atmosphere?.windX??0,v.atmosphere?.windZ??0],[wx,wz]=localWind(airflow[0],airflow[1],p.yaw),u=m.umbrellaMotion.sample(v.seconds,wx,wz,reduced),f=m.scarfMotion.sample(v.seconds,wx,wz,reduced);m.umbrella.rotation.set(u.z,0,-u.x);m.umbrellaCap.rotation.set(u.z*.20,0,-u.x*.20);m.umbrellaCap.scale.y=.115*(1-.35*Math.hypot(u.x,u.z));m.scarfSegments.forEach((g,j)=>{const k=[.6,.33,.22][j];g.rotation.set(-f.z*k,0,f.x*k);});m.head.rotation.y=p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):0;
   }
   return actual;
  }

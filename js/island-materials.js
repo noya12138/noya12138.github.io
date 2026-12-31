@@ -47,18 +47,18 @@ export const WALL_CAP=.028;
 export function initBuildingMaterial(){return {wallWater:0,wallIce:0,structure:{corners:[0,0,0,0],settlement:0,tiltX:0,tiltZ:0,strain:0,crack:0,corrosion:0,cycles:0,wasFrozen:false,peakIce:0,mortarLoss:0,impactEnergy:0,impactCount:0}};}
 export function checkBuilding(b){const s=b?.structure;return !!s&&Number.isFinite(b.wallWater)&&b.wallWater>=0&&b.wallWater<=WALL_CAP+1e-8&&Number.isFinite(b.wallIce)&&b.wallIce>=0&&b.wallIce<=b.wallWater+1e-8&&Array.isArray(s.corners)&&s.corners.length===4&&s.corners.every(x=>Number.isFinite(x)&&x>=0&&x<=.09)&&["settlement","tiltX","tiltZ","strain","crack","corrosion","cycles","peakIce","mortarLoss","impactEnergy","impactCount"].every(k=>Number.isFinite(s[k]))&&s.crack>=0&&s.crack<=1&&s.corrosion>=0&&s.corrosion<=1&&typeof s.wasFrozen==="boolean";}
 export function buildingImpact(b,energy){const s=b?.structure;if(!s||!(energy>0))return;s.impactCount++;s.impactEnergy+=energy;s.crack=C(s.crack+C(energy*.002,0,.025));}
-export function advanceStructure(b,dt,{corners,width,depth,wind,roofSnow,occupants=0}){
+export function advanceStructure(b,dt,{corners,width,depth,wind,roofSnow,occupants=0,windExposure=null}){
  const s=b.structure,sat=C(b.wallWater/WALL_CAP),ice=C(b.wallIce/WALL_CAP);
  if(ice>.025){s.wasFrozen=true;s.peakIce=Math.max(s.peakIce,ice);}
  if(s.wasFrozen&&ice<.004){s.wasFrozen=false;s.cycles++;s.crack=C(s.crack+.045*s.peakIce);s.peakIce=0;}
  for(let i=0;i<4;i++){const c=corners[i],wet=C((c.moisture-.58)/.42),soft=wet*(1-.55*c.compaction),load=.00025+.0020*soft+.0005*Math.min(1,roofSnow/.06)+.000018*occupants;s.corners[i]=C(s.corners[i]+dt*load*(1-s.corners[i]/.09),0,.09);}
  const [a,c,d,e]=s.corners,left=(a+d)/2,right=(c+e)/2,back=(a+c)/2,front=(d+e)/2;
  s.settlement=(a+c+d+e)/4;s.tiltZ=C((left-right)/width,-.045,.045);s.tiltX=C((front-back)/depth,-.045,.045);
- const differential=Math.max(...s.corners)-Math.min(...s.corners),thermal=Math.abs(b.wallTemp-b.interiorTemp)*.00022,moistureStrain=sat*.0018,load=roofSnow*.008+wind*wind*.0003+.000012*occupants;
+ const differential=Math.max(...s.corners)-Math.min(...s.corners),thermal=Math.abs(b.wallTemp-b.interiorTemp)*.00022,moistureStrain=sat*.0018,load=roofSnow*.008+(windExposure?windExposure.pressure*1e-7:wind*wind*.0003)+.000012*occupants;
  s.strain=differential/Math.max(.75,width)*.45+thermal+moistureStrain+load;
  s.crack=C(s.crack+dt*(.0018*Math.max(0,s.strain-.002)*35+.00035*sat+.00040*ice));
  s.corrosion=C(s.corrosion+dt*(.00055*sat+.00016*b.wet)*C((b.wallTemp+8)/26,.05,1.5)*(1-ice*.75));
- const before=s.mortarLoss,rate=dt*(.000002*sat+.000020*s.crack*sat+.000003*wind*s.crack);s.mortarLoss=C(before+rate,0,.012);
+ const before=s.mortarLoss,rate=dt*(.000002*sat+.000020*s.crack*sat+.000003*wind*s.crack+.0000008*(windExposure?.abrasion||0)*(1+2*s.crack));s.mortarLoss=C(before+rate,0,.012);
  return s.mortarLoss-before;
 }
 // Shared quantized transform about the foundation center, used by both

@@ -1,12 +1,12 @@
-import {CALENDAR_RATE} from "./island-core.js?v=root-flow-19";
-import {FUSION,VAPORIZATION} from "./island-transport.js?v=root-flow-19";
+import {CALENDAR_RATE} from "./island-core.js?v=0.0.4.0";
+import {FUSION,VAPORIZATION} from "./island-transport.js?v=0.0.4.0";
 
 // One insulated dwelling beside the settlement: a bounded drinking bowl,
 // dry grain tray and thermostatic electric heat. Units are reference-equivalent.
-export const REFUGE=Object.freeze({p:Object.freeze([0,.62]),radius:.35,waterCapacity:.0012,foodCapacity:.014,waterDelivery:.00042,foodDelivery:.0045,grainCN:30,heatCapacity:18000,conductance:.40,heaterPower:12,target:10,roofSnowMax:.012});
-// Shared obstacle geometry for navigation, Rapier and WebGL. Open front faces soil path.
+export const REFUGE=Object.freeze({p:Object.freeze([4.2,3.3]),radius:.35,waterCapacity:.0012,foodCapacity:.014,waterDelivery:.00042,foodDelivery:.0045,grainCN:30,heatCapacity:18000,conductance:.40,heaterPower:12,target:10,roofSnowMax:.012});
+// Shared obstacle geometry for navigation, Rapier and WebGL. Open front faces soil path (-z); the roof drains to the back (+z).
 export const REFUGE_PARTS=Object.freeze([
- {kind:"wall",x:0,y:.27,z:-.40,w:1.10,h:.54,d:.065},
+ {kind:"wall",x:0,y:.27,z:.40,w:1.10,h:.54,d:.065},
  {kind:"wall",x:-.52,y:.27,z:0,w:.065,h:.54,d:.80},
  {kind:"wall",x:.52,y:.27,z:0,w:.065,h:.54,d:.80},
  {kind:"roof",x:0,y:.59,z:0,w:1.19,h:.075,d:.94}
