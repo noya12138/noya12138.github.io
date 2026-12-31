@@ -13,3 +13,8 @@ test("actual residents remain on island, eat local crop stock and never receive 
 test("agent and physical ledger save restore and deterministic replays are exact",()=>{
  const a=fixture(),b=fixture(),weather={calendar:{phase:.25},name:"rain"};a.agents.step(60,weather);b.c.ledger.restore(a.c.ledger.save({typed:true}));b.agents.restore(a.agents.save());a.agents.step(60,weather);b.agents.step(60,weather);check(a);check(b);assert.deepEqual(a.agents.save(),b.agents.save());assert.deepEqual(a.c.ledger.save({typed:true}),b.c.ledger.save({typed:true}));
 });
+
+test("resident night lantern spends its finite electrical store and conserves energy",()=>{
+ const w=fixture();w.agents.step(60,{calendar:{phase:.5},name:"clear",solar:{altitudeDeg:50}});const f=w.c.ledger.fields,before=f.animalLampEnergy.reduce((a,b)=>a+b,0);
+ w.agents.step(2,{calendar:{phase:.9},name:"clear",solar:{altitudeDeg:-10}});const after=f.animalLampEnergy.reduce((a,b)=>a+b,0);assert(before-after>0&&before-after<=8.0000001);assert(w.agents.views().some(a=>a.kind==="resident"&&a.lanternPowerW>0));check(w);
+});

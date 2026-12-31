@@ -1,9 +1,9 @@
 // Regional living functional guilds. All stocks are extensive SI quantities
 // in the same water/carbon/nutrient/energy ledger as the physical columns.
-// An effective dissolved CO2 pool (not full carbonate chemistry), O2 gas
+// DIC and O2 use the regional lake chemistry when attached. O2 gas
 // exchange and soil pore gas limit actual respiration. Light is partitioned
 // once, so algal chemical energy is not an extra energy source.
-import {createFluxBatch} from "./island-control-volume.js?v=0.0.1.0";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.0";
 const J=39e6,OX=32/12,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const pools=["algae","prey","aquaticMicrobe","waterDetritus","soilMicrobe"];
 export const FOODWEB_FIELDS=Object.freeze([
@@ -18,7 +18,7 @@ export function aquaticMass(f,i){let m=0;for(const k of AQUATIC_MASS_FIELDS)m+=f
 export function soilBioticMass(f,i){let m=0;for(const k of SOIL_MASS_FIELDS)m+=f[k]?.[i]??0;return m;}
 export function initialFoodWeb(n,depth,initialTemp=15){
  const a=Object.fromEntries(FOODWEB_FIELDS.map(x=>[x.name,new Float64Array(n)]));
- for(let i=0;i<n;i++){const v=depth[i]??0;a.waterC[i]=.0002*v;a.waterCO2O[i]=OX*a.waterC[i];a.waterO2[i]=.009*v;a.waterN[i]=.001*v;a.waterP[i]=.0001*v;a.soilO2[i]=.025;a.soilDIC[i]=.001;a.soilCO2O[i]=OX*a.soilDIC[i];
+ for(let i=0;i<n;i++){const v=depth[i]??0;a.waterC[i]=.024*v;a.waterCO2O[i]=OX*a.waterC[i];a.waterO2[i]=.009*v;a.waterN[i]=.001*v;a.waterP[i]=.0001*v;a.soilO2[i]=.025;a.soilDIC[i]=.001;a.soilCO2O[i]=OX*a.soilDIC[i];
   const biomass={algae:.006*v,prey:.0013*v,aquaticMicrobe:.0018*v,waterDetritus:.003*v,soilMicrobe:.025};
   for(const p of pools){const m=biomass[p];a[p+"C"][i]=m;a[p+"WE"][i]=1.5*m;a[p+"N"][i]=m/12;a[p+"P"][i]=m/110;a[p+"Chemical"][i]=m*J;a[p+"H"][i]=m*1.5*CP*initialTemp;}
  }return a;
@@ -49,7 +49,7 @@ export function createRegionalFoodWeb({columns,schema,terrain}){
  }
  function step(dt){
   const wet=[],land=[];for(let i=0;i<n;i++){if(volume(i)>.001||f.algaeC[i]>0||f.waterDetritusC[i]>0||f.preyC[i]>0||f.waterC[i]>0)wet.push(i);if(f.soilMicrobeC[i]>0||f.litterC[i]>0)land.push(i);}
-  gasExchange(dt,wet);
+  if(!columns.lake)gasExchange(dt,wet);
   // Actual dissolved nutrient supply from wetted mineral soil. Diffusive
   // mobilization is storage limited; no direct creation of N/P.
   for(const i of wet){const v=volume(i),fraction=-Math.expm1(-dt*Math.min(1,v/.02)*2e-6);gasTransfer(i,"mineralN","waterN",f.mineralN[i]*fraction);gasTransfer(i,"mineralP","waterP",f.mineralP[i]*fraction*.3);}commit();

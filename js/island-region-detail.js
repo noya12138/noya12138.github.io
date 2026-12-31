@@ -115,16 +115,60 @@ function combined(parts){
  const p=[],n=[];for(const q of parts){let g=q[0].clone();g.scale(...q[1]);if(q[3])g.rotateZ(q[3]);g.translate(...q[2]);if(g.index)g=g.toNonIndexed();p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array);g.dispose();}
  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));return g;
 }
+// Detailed, botanically distinct representatives of existing plant cohorts.
+// Their geometry is in normalised plant-height units (renderer applies SI
+// dimensions). Colours describe tissue, not additional species or mass.
+export function detailedWildPlant(id){
+ const rng=seededRandom([...id].reduce((s,c)=>s*31+c.charCodeAt(0),167)),parts=[],leaf=leafShape(),stem=new THREE.CylinderGeometry(.72,1,1,6),petal=new THREE.SphereGeometry(1,9,6),seed=new THREE.CylinderGeometry(.8,1,1,8);
+ const green=new THREE.Color(id==="moss"?0x718a37:0x4c803e),pale=new THREE.Color(0x8ba65a),brown=new THREE.Color(0x806247),white=new THREE.Color(0xf1db9a),yellow=new THREE.Color(0xd7a62b),obj=new THREE.Object3D(),Y=new THREE.Vector3(0,1,0),V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
+ const norm=(a,b)=>a.clone().sub(b).normalize(),rad=(a,r,y)=>V(Math.cos(a)*r,y,Math.sin(a)*r);
+ function piece(g,p,s,dir,c,roll=0){
+  obj.position.copy(p);obj.scale.set(...s);if(dir)obj.quaternion.setFromUnitVectors(Y,dir.clone().normalize());else obj.quaternion.identity();if(roll)obj.rotateY(roll);obj.updateMatrix();parts.push({g,m:obj.matrix.clone(),c:c.clone()});
+ }
+ function tube(a,b,r,c=brown){const d=b.clone().sub(a),len=d.length();if(len>.0001)piece(stem,a.clone().lerp(b,.5),[r,len,r],d,c);}
+ function blade(a,b,w,c=green,roll=0){const d=b.clone().sub(a),l=d.length();if(l>.0001)piece(leaf,a.clone().lerp(b,.5),[w,l,w*.75],d,c,roll);}
+ if(id==="moss"){
+  // Many upright bryophyte shoots with tiny overlapping lanceolate leaves,
+  // not the previous low-poly rock standing in for moss.
+  for(let j=0;j<48;j++){const a=j*2.399963,r=.62*Math.sqrt(rng()),base=rad(a,r,.01),H=.27+.48*rng(),top=base.clone().add(V((rng()-.5)*.05,H,(rng()-.5)*.05));tube(base,top,.010,pale);
+   for(let k=0;k<6;k++){const b=base.clone().lerp(top,(k+.4)/6),phi=k*2.399963+a,d=.095+.055*rng(),e=b.clone().add(rad(phi,d,.12+.05*rng()));blade(b,e,.048,green.clone().lerp(pale,.3*rng()),phi);}
+  }
+ }else if(id==="fern"){
+  for(let j=0;j<8;j++){const a=j*2.399963,r=.54+.20*rng(),h=.67+.28*rng(),p=t=>rad(a,r*t,h*Math.sin(Math.PI*t*.67));let last=p(0);
+   for(let k=1;k<=13;k++){const t=k/13,next=p(t);tube(last,next,.016*(1-t*.5),pale);if(k>2&&k<13){for(let side of [-1,1]){const a2=a+side*1.1,length=(.23-.10*t)*Math.sin(Math.PI*t),end=next.clone().add(rad(a2,length,.025));blade(next,end,length*.33,green.clone().lerp(pale,.18*t),a2);}}last=next;}
+  }
+ }else if(id==="macrophyte"){
+  for(let j=0;j<6;j++){const a=j*2.399963,base=rad(a,.12,.02),top=base.clone().add(rad(a,.24,.95));tube(base,top,.016,pale);
+   for(let k=1;k<8;k++){const q=base.clone().lerp(top,k/8),theta=a+(k%2?1:-1)*(1.1+.3*rng()),e=q.clone().add(rad(theta,.16+.1*rng(),.08));blade(q,e,.095,green,theta);}
+  }
+ }else if(id==="shrub"){
+  for(let j=0;j<8;j++){const a=j*2.399963,b=rad(a,.16,.08),end=rad(a,.42+.1*rng(),.66+.2*rng());tube(V(0,.03,0),b,.043);tube(b,end,.025);
+   for(let k=0;k<5;k++){const q=b.clone().lerp(end,.18+.19*k),theta=a+(rng()-.5)*2.2,e=q.clone().add(rad(theta,.16,.13));tube(q,e,.010);
+     for(let m=0;m<5;m++){const x=q.clone().lerp(e,(m+.4)/5),angle=theta+(m%2?1:-1)*.87,b2=x.clone().add(rad(angle,.11+.07*rng(),.035));blade(x,b2,.073,green.clone().lerp(pale,.3*rng()),angle);}
+   }
+  }
+ }else if(["meadowGrass","dryGrass","sedge"].includes(id)){
+  const dry=id==="dryGrass",sedge=id==="sedge";
+  for(let j=0;j<32;j++){const a=j*2.399963,r=.08+.31*rng(),b=rad(a,r*.45,.025),e=b.clone().add(rad(a,r,.45+.54*rng())),m=b.clone().lerp(e,.58);m.y+=.09;const w=sedge?.040:.026,c=green.clone().lerp(pale,(dry?.7:.28)*rng());blade(b,m,w,c,a);blade(m,e,w*.58,c,a);}
+  if(dry||sedge)for(let j=0;j<6;j++){const a=j*2.399963,b=rad(a,.09,.03),tip=rad(a,.20,.88+.08*rng());tube(b,tip,.012,pale);for(let k=0;k<5;k++){const q=tip.clone().add(rad(a+k,.025,k*.025));piece(seed,q,[.025,.09,.024],Y,brown);}}
+ }else{
+  const reed=id==="reed",flower=id==="forbFlower"||id==="forb";for(let j=0;j<(reed?5:4);j++){const a=j*2.399963,b=rad(a,.16,.02),tip=rad(a,.12,.78+.13*rng());tube(b,tip,reed?.024:.018,green);
+   for(let k=0;k<7;k++){const q=b.clone().lerp(tip,(k+.30)/8),theta=a+(k%2?1:-1)*1.1,e=q.clone().add(rad(theta,reed?.29:.18,.12));blade(q,e,reed?.045:.085,green.clone().lerp(pale,.3*rng()),theta);}
+   if(reed){piece(seed,tip.clone().add(V(0,.13,0)),[.061,.30,.060],Y,brown);for(let m=0;m<24;m++){const a=m*2.399963,p=tip.clone().add(rad(a,.06,.06+.008*m));piece(petal,p,[.020,.038,.020],Y,brown);}}
+   else if(flower){const disk=tip.clone().add(V(0,.018,0));piece(petal,disk,[.065,.025,.065],Y,yellow);for(let m=0;m<9;m++){const az=m*TAU/9+.2,a=disk.clone().add(rad(az,.09,.016)),d=rad(az,1,.22);piece(petal,a,[.037,.074,.023],d,white,az);}}
+  }
+ }
+ const p=[],n=[],colors=[],normalMatrix=new THREE.Matrix3(),P=V(0,0,0),N=V(0,0,0);
+ for(const {g,m,c} of parts){normalMatrix.getNormalMatrix(m);const index=g.index?.array,positions=g.attributes.position,normals=g.attributes.normal,count=index?.length??positions.count;
+  for(let k=0;k<count;k++){const i=index?index[k]:k;P.fromBufferAttribute(positions,i).applyMatrix4(m);N.fromBufferAttribute(normals,i).applyMatrix3(normalMatrix).normalize();p.push(P.x,P.y,P.z);n.push(N.x,N.y,N.z);colors.push(c.r,c.g,c.b);}
+ }
+ for(const g of [leaf,stem,petal,seed])g.dispose();const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));g.computeBoundingSphere();return g;
+}
+
 export function wildlifeGeometry(id,role){
  const ball=new THREE.SphereGeometry(1,9,6),cone=new THREE.ConeGeometry(1,1,5),stem=new THREE.CylinderGeometry(1,1,1,5),parts=[];
  const b=(size,pos,angle=0)=>parts.push([ball,size,pos,angle]),c=(size,pos,angle=0)=>parts.push([cone,size,pos,angle]);
- if(role==="plant"){
-  if(id==="meadowGrass"||id==="dryGrass"||id==="sedge")return grassTuft(id==="sedge"?79:29).scale(3.6,4.2,3.6);
-  if(id==="moss")return rockShape(52,1).scale(.7,.18,.65).translate(0,.14,0);
-  if(id==="fern"||id==="macrophyte"){for(let j=0;j<7;j++){const a=j*2.399;b([.11,.28,.07],[Math.cos(a)*.21,.28,Math.sin(a)*.21],a*.35);}return combined(parts);}
-  if(id==="shrub"){for(let j=0;j<6;j++){const a=j*2.399;b([.24,.2,.22],[Math.cos(a)*.25,.28+(j%2)*.17,Math.sin(a)*.24]);}return combined(parts);}
-  for(let j=0;j<4;j++){const a=j*2.399,x=Math.cos(a)*.15,z=Math.sin(a)*.15;parts.push([stem,[.025,.70,.025],[x,.36,z]]);if(id==="forb"){b([.11,.055,.11],[x,.76,z]);for(let k=0;k<5;k++)b([.065,.028,.065],[x+.10*Math.cos(k*1.257),.76,z+.10*Math.sin(k*1.257)]);}else if(id==="reed")b([.07,.16,.07],[x,.78,z]);}return combined(parts);
- }
+ if(role==="plant"){ball.dispose();cone.dispose();stem.dispose();return detailedWildPlant(id);}
  if(id==="minnow"||id==="tadpole"){b([.46,.23,.78],[0,0,0]);c([.30,.65,.30],[0,0,-.85],Math.PI/2);return combined(parts);}
  if(id==="frog"){b([.52,.4,.66],[0,0,0]);for(const x of [-.29,.29]){b([.16,.17,.16],[x,.28,.37]);b([.23,.19,.38],[x,-.1,-.20]);}return combined(parts);}
  if(["vole","mouse","shrew"].includes(id)){b([.4,.42,.72],[0,0,0]);b([.29,.30,.37],[0,.09,.56]);for(const x of [-.21,.21])b([.14,.17,.08],[x,.34,.59]);b([.04,.04,.47],[0,-.12,-.82]);return combined(parts);}

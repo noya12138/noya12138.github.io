@@ -2,8 +2,8 @@
 // buffers, ledger metadata and clock; no array-to-JSON expansion. gzip when
 // available. The checksum covers metadata and all field bytes. IndexedDB uses
 // atomic transactions and protects concurrent-tab updates and recoverable saves.
-import {ISLAND_VERSION} from "./island-version.js?v=0.0.1.0";
-const DB_NAME="noya-island-"+ISLAND_VERSION,STORE="state",MAGIC=0x4e595231,MAX=220*1024*1024;
+import {ISLAND_VERSION} from "./island-version.js?v=0.0.2.0";
+const DB_NAME="noya-island-"+ISLAND_VERSION,STORE="state",MAGIC=0x4e595231,MAX=512*1024*1024;
 const table=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0;});
 function crc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++)c=(c>>>8)^table[(c^bytes[i])&255];return (c^0xffffffff)>>>0;}
 const encoder=new TextEncoder(),decoder=new TextDecoder("utf-8",{fatal:true});
@@ -11,7 +11,7 @@ function byteView(a){return new Uint8Array(a.buffer,a.byteOffset,a.byteLength);}
 export function packRegionalCheckpoint(checkpoint,settings={}){
  if(!checkpoint||checkpoint.version!==ISLAND_VERSION||!checkpoint.ledger||!Number.isSafeInteger(checkpoint.count)||checkpoint.count<=0)throw Error("Invalid regional snapshot");
  const {fields,...ledger}=checkpoint.ledger,names=ledger.schema.map(p=>p.name);
- if(names.length>200||names.some(k=>!fields[k]||fields[k].length!==checkpoint.count))throw Error("Invalid checkpoint field length");
+ if(names.length>400||names.some(k=>!fields[k]||fields[k].length!==checkpoint.count))throw Error("Invalid checkpoint field length");
  const meta=encoder.encode(JSON.stringify({checkpoint:{...checkpoint,ledger},settings,names})),dataLength=checkpoint.count*names.length*8,total=12+meta.length+dataLength+4;
  if(total>MAX)throw Error("Regional checkpoint exceeds binary size limit");
  const buffer=new ArrayBuffer(total),b=new Uint8Array(buffer),d=new DataView(buffer);

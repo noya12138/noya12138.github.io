@@ -3,7 +3,7 @@
 // External ports are distinguished from cells. No balancing correction/residual
 // is ever injected into the state. Thermal enthalpy may be signed; absolute
 // mass/chemical/kinetic stocks may not. All arithmetic uses Float64.
-import {stableSum} from "./island-numerics.js?v=precision-7";
+import {stableSum} from "./island-numerics.js?v=0.0.2.0";
 export const BOUNDARY=-1;
 export function pairFlux(delta,from,to,q){
   if(from!==BOUNDARY)delta[from]-=q;
@@ -89,7 +89,7 @@ export function createVolumeLedger(count,schema,initial={}){
         const demand=reaction?-q:q;
         if(a!==BOUNDARY&&nonnegative[k]&&demand>0){outgoing[k][a]+=demand;if(!Number.isFinite(outgoing[k][a]))throw Error("Nonfinite donor demand");}
       }
-      if(reaction)for(let g=0;g<groupNames.length;g++)if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])throw Error("Unbalanced conversion "+groupNames[g]);
+      if(reaction)for(let g=0;g<groupNames.length;g++)if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])throw Error("Unbalanced conversion "+groupNames[g]+" at cell "+a+" residual "+sums[g]+" / "+magnitudes[g]+": "+Array.from({length:offset[op+1]-offset[op]},(_,x)=>names[indices[offset[op]+x]]+"="+values[offset[op]+x]).join(", "));
     }
     for(const k of activeList)if(nonnegative[k]){const source=stockArrays[k],demand=outgoing[k];for(let j=0;j<cellN;j++){const i=affected?affected[j]:j;if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}}
     for(let op=0;op<size;op++){

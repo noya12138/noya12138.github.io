@@ -1,13 +1,13 @@
 // Sparse ecological cohorts at real 1 m cells; wild stocks are single ledger
 // fields, not a dense 110k x species x nutrient allocation. Each cohort
 // records actual C, water-equivalent, N/P, chemical/sensible/gravity energy.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.0";
 // Saturation calculation supplied by the physical column to avoid a module cycle.
 const saturationKg=(T,v)=>{const C=clamp(T,-70,75),p=C<0?611.15*Math.exp(22.452*C/(272.55+C)):610.94*Math.exp(17.625*C/(243.04+C));return v*p/(461.5*(C+273.15));};
 const DAY=86400,J=39e6,CP=4186,LV=2450000,CV=1850,OX=32/12,G=9.81;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),rate=(x,dt)=>-Math.expm1(-Math.max(0,x)*dt/DAY);
 export const WILD_SUFFIX=Object.freeze(["C","WE","N","P","Chemical","H","G"]);
-export const WILD_FIELDS=Object.freeze(WILD_SUFFIX.map((s,i)=>({name:"wild"+s,group:["carbon","water","nitrogen","phosphorus","energy","energy","energy"][i],...(i>=5?{nonnegative:false}:{})})));
+export const WILD_FIELDS=Object.freeze(["wild","wildSeed"].flatMap(prefix=>WILD_SUFFIX.map((s,i)=>({name:prefix+s,group:["carbon","water","nitrogen","phosphorus","energy","energy","energy"][i],...(i>=5?{nonnegative:false}:{})}))));
 const H={meadow:0,wood:1,dry:2,bank:3,marsh:4,lake:5,rock:6,house:7,path:8};
 // Common-name analogues, not a claim of a particular geographic assemblage.
 // seed is initial carbon per occupied square metre; mass is kg C / organism
@@ -24,8 +24,8 @@ export const TAXA=Object.freeze([
  plant("reed","Emergent reed",[4,3],.07,.17,.98,1.8,0xaa9760,{flood:true,height:.40}),
  plant("macrophyte","Submerged pondweed",[5,4],.015,.25,1,1.4,0x288955,{aquatic:true,height:.02}),
  plant("shrub","Berry shrub",[1,0,3],.06,.065,.55,1.5,0x56853c,{flower:true,height:.4}),
- animal("fungus","Saprotrophic fungus","decomposer",[1,0,3,6],.006,.001,.25,.032,.015,["litter"],0x9e835b,{soil:true}),
- animal("mycorrhiza","Mycorrhizal fungus","mutualist",[1,0,3],.004,.001,.17,.024,.012,["plant","wild:fern","wild:shrub","wild:meadowGrass","wild:forb"],0x8a705a,{soil:true,myco:true}),
+ animal("fungus","Saprotrophic fungus","decomposer",[1,0,3,6],.006,.001,.25,.032,.015,["litter","treeLeafLitter"],0x9e835b,{soil:true}),
+ animal("mycorrhiza","Mycorrhizal fungus","mutualist",[1,0,3],.004,.001,.17,.024,.012,["plant","treeReserve","wild:fern","wild:shrub","wild:meadowGrass","wild:forb"],0x8a705a,{soil:true,myco:true}),
  animal("worm","Earthworm","detritivore",[0,1,3],.0018,.0006,.32,.025,.009,["litter","wild:fungus"],0xb57560,{soil:true,wet:.64}),
  animal("springtail","Springtail","detritivore",[1,0,3,6],.00045,.0000006,.48,.065,.02,["wild:fungus","soilMicrobe","litter"],0xc2aa8c,{soil:true,wet:.66}),
  animal("isopod","Woodlouse","detritivore",[1,3,7],.001,.00006,.30,.045,.014,["litter","wild:fungus"],0x7c8175,{wet:.67}),
@@ -52,17 +52,27 @@ export const TAXA=Object.freeze([
  animal("dragonflyAdult","Dragonfly · adult","predator",[3,4,5],.00012,.000014,.36,.055,.025,["wild:mosquitoAdult","wild:hoverfly","wild:bee"],0x429b99,{lifeOf:"dragonfly",mobile:1,rare:.15,height:.025,aerial:true})
 ].map((v,i)=>Object.freeze({...v,index:i,hab:Object.freeze(v.hab),food:Object.freeze(v.food)})));
 const LIFE_LINKS=Object.freeze({tadpole:["frog",.06],frog:["tadpole",.02],mosquito:["mosquitoAdult",.18],mosquitoAdult:["mosquito",.08],dragonfly:["dragonflyAdult",.045],dragonflyAdult:["dragonfly",.025]});
-const byId=new Map(TAXA.map(v=>[v.id,v])),W=WILD_SUFFIX.map(s=>"wild"+s),hash=(a,b)=>{let v=Math.imul(a+113,0x45d9f3b)^Math.imul(b+17,0x119de1f3);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296;};
+const byId=new Map(TAXA.map(v=>[v.id,v])),W=WILD_SUFFIX.map(s=>"wild"+s),S=WILD_SUFFIX.map(s=>"wildSeed"+s),hash=(a,b)=>{let v=Math.imul(a+113,0x45d9f3b)^Math.imul(b+17,0x119de1f3);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296;};
 const add=(o,k,v)=>{o[k]=(o[k]??0)+v;};
 const sumMass=s=>s[0]+s[1]+s[2]+s[3];
 export function createRegionalDiversity({columns,schema,terrain,enabled=true,maxCohorts=14000}){
  const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),n=terrain.count,batch=createFluxBatch(schema.length,4096,32768);
- const records=[],byCell=new Map(),keys=[],vals=[],used=new Map(),changed=new Set(),landPlants=new Float64Array(n),waterPlants=new Float64Array(n),landWeight=new Float64Array(n),waterWeight=new Float64Array(n),soilEngineers=new Float64Array(n),human=new Float32Array(n);
- const flux=Object.create(null);let nextId=1,elapsed=0,pollination=0,mutualism=0,pantryLoss=0,seeded=false,imports=0;
+ const records=[],seedBank=[],byCell=new Map(),keys=[],vals=[],used=new Map(),changed=new Set(),landPlants=new Float64Array(n),waterPlants=new Float64Array(n),landWeight=new Float64Array(n),grassShoot=new Float64Array(n),waterWeight=new Float64Array(n),soilEngineers=new Float64Array(n),human=new Float32Array(n);
+ const flux=Object.create(null),backgroundTaken=new Map();let nextId=1,elapsed=0,seasonNow=null,pollination=0,mutualism=0,pantryLoss=0,seeded=false,imports=0,seedGerminated=0,seedDecayed=0;
  function stock(C,T,t,i){const s=[C,1.5*C,C/(t.role==="plant"?25:12),C/(t.role==="plant"?200:110),J*C,1.5*C*CP*T,0];s[6]=potential(s,t,i);return s;}
  function potential(s,t,i){return G*sumMass(s)*(terrain.elevation[i]+t.height);}
+ function seedPotential(s,i){return G*sumMass(s)*terrain.elevation[i];}
+ // C allocation describes the real existing tissue inventory, not a second
+ // carbon stock. A cohort owns leaf/shoot, roots and nonstructural reserves.
+ // All water, N/P and energy still live in its extensive audited tissue pool.
+ function organs(t,C){if(t.role!=="plant")return undefined;const root=t.id==="moss"?.06:t.aquatic?.30:t.id==="shrub"?.45:t.id==="dryGrass"?.52:.42,reserve=.18*C;return {root:root*C,reserve,shoot:Math.max(0,C-root*C-reserve)};}
+ function fixOrgans(r){if(!r.organs)return;const o=r.organs,total=o.root+o.reserve+o.shoot,diff=r.s[0]-total;if(diff>=0)o.reserve+=diff;else{let rem=-diff;for(const key of ["reserve","shoot","root"]){const m=Math.min(rem,o[key]);o[key]-=m;rem-=m;}}}
+ function growOrgans(r,C,q,season){if(!r.organs)return;const root=clamp(.31+.23*(1-q),.20,.6),reserve=season==="autumn"?.35:.22,shoot=1-root-reserve;r.organs.root+=C*root;r.organs.reserve+=C*reserve;r.organs.shoot+=C*Math.max(0,shoot);fixOrgans(r);}
+ function reduceOrgans(r,C,prefer=null){if(!r.organs)return;const o=r.organs;if(prefer){let left=C;for(const key of prefer){const m=Math.min(o[key],left);o[key]-=m;left-=m;}}else{const tot=o.root+o.reserve+o.shoot,ratio=tot?clamp(1-C/tot):0;for(const key of ["root","reserve","shoot"])o[key]*=ratio;}fixOrgans(r);}
+ const surfaceDepth=i=>f.surfaceWater[i]/1000,totalDepth=i=>(f.surfaceWater[i]+f.poolWater[i])/1000;
+ function aqueous(t,i){const bottom=!!f.deepO2&&f.poolWater[i]>1&&(surfaceDepth(i)<.001||["snail","mayfly","macrophyte"].includes(t.id));return bottom?{deep:true,depth:f.poolWater[i]/1000,ox:"deepO2",co:"deepC",coO:"deepCO2O",N:"deepN",P:"deepP",water:"poolWater",heat:"poolH",medium:"pool"}:{deep:false,depth:surfaceDepth(i),ox:"waterO2",co:"waterC",coO:"waterCO2O",N:"waterN",P:"waterP",water:"surfaceWater",heat:"surfaceH",medium:"surface"};}
  function link(r){let a=byCell.get(r.cell);if(!a)byCell.set(r.cell,a=[]);a.push(r);}
- function reindex(){byCell.clear();landPlants.fill(0);waterPlants.fill(0);landWeight.fill(0);waterWeight.fill(0);soilEngineers.fill(0);for(const r of records){if(r.s[0]<=0)continue;link(r);const t=TAXA[r.tax];if(t.id==="worm")soilEngineers[r.cell]+=r.s[0];if(t.role==="plant"){(t.aquatic?waterPlants:landPlants)[r.cell]+=r.s[0];(t.aquatic?waterWeight:landWeight)[r.cell]+=r.s[0]*t.light;}}}
+ function reindex(){byCell.clear();landPlants.fill(0);waterPlants.fill(0);landWeight.fill(0);grassShoot.fill(0);waterWeight.fill(0);soilEngineers.fill(0);for(const r of records){if(r.s[0]<=0)continue;link(r);const t=TAXA[r.tax];if(t.id==="worm")soilEngineers[r.cell]+=r.s[0];if(t.role==="plant"){const shoot=r.organs?.shoot??r.s[0];if(["meadowGrass","dryGrass","sedge"].includes(t.id))grassShoot[r.cell]+=shoot;(t.aquatic?waterPlants:landPlants)[r.cell]+=shoot;(t.aquatic?waterWeight:landWeight)[r.cell]+=shoot*t.light;}}}
  function remember(from,to,m){if(m>0){const key=from+">"+to;flux[key]=(flux[key]??0)+m;}}
  function available(name,i){return Math.max(0,f[name][i]-(used.get(name+":"+i)??0));}
  function submit(i,o){
@@ -73,11 +83,11 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
  function commit({gravity=true,air=true}={}){
   const cells=[...changed];if(batch.view().size){const factors=columns.ledger.stepBatch(batch);for(const i of cells)if(factors[i]<1-1e-9)throw Error("Wild cohort proposal overdraw "+i);}
   batch.reset();used.clear();changed.clear();
-  if(gravity&&cells.length){columns.gravity?.reconcile({heat:"surfaceH",only:["plant","litter","root","surface","mineral","aquatic","microbe"],cells});if(air)columns.gravity?.reconcile({heat:"airH",only:["air"],cells});columns.equilibrate(cells);}return cells;
+  if(gravity&&cells.length){columns.gravity?.reconcile({heat:"surfaceH",only:["plant","litter","root","surface","pool","mineral","aquatic","microbe"],cells});if(air)columns.gravity?.reconcile({heat:"airH",only:["air"],cells});columns.equilibrate(cells);}return cells;
  }
  function introduce(id,i,C,trait=0){
   const t=byId.get(id);if(!t||!Number.isSafeInteger(i)||i<0||i>=n||!Number.isFinite(C)||C<=0||![-1,0,1].includes(trait))throw Error("Invalid wild introduction");
-  const r={id:nextId++,tax:t.index,cell:i,trait:trait||1,s:stock(C,t.aquatic?columns.local("surface",i).T:columns.airTemp(i),t,i)};
+  const r={id:nextId++,tax:t.index,cell:i,trait:trait||1,s:stock(C,t.aquatic?columns.local("surface",i).T:columns.airTemp(i),t,i),...(t.role==="plant"?{organs:organs(t,C)}:{})};
   records.push(r);batch.add(BOUNDARY,i,W.map(name=>k[name]),r.s,"wild-finite-introduction:"+id);imports+=C;
   if(!seeded){columns.ledger.stepBatch(batch);batch.reset();reindex();}return r;
  }
@@ -89,7 +99,7 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
    const grid=terrain.cellGrid[i],x=grid%terrain.width,z=Math.floor(grid/terrain.width),hab=terrain.habitat[i],wet=hab===4||hab===5||hab===3,stride=wet?5:11;
    if(x%stride!==Math.floor(stride/2)||z%stride!==Math.floor(stride/2))continue;
    for(const t of TAXA){if(!t.hab.includes(hab)||hash(i+seed,t.index)> (t.rare??(t.role==="plant"?.72:t.aquatic?.65:.45)))continue;
-    if(t.aquatic&&f.surfaceWater[i]<15)continue;
+    if(t.aquatic&&totalDepth(i)<.015)continue;
     const C=t.seed*(.7+.6*hash(i,t.index+seed));introduce(t.id,i,C,hash(i,t.index+99)>.5?1:-1);
    }
   }
@@ -99,27 +109,27 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
   if(batch.view().size)columns.ledger.stepBatch(batch);batch.reset();reindex();
  }
  function suitable(t,i,trait=0){
-  const hab=terrain.habitat[i],T=t.aquatic?columns.local("surface",i).T:columns.airTemp(i),water=f.surfaceWater[i]/1000,moist=clamp(f.rootWater[i]/Math.max(1,.6*terrain.porosity[i]*1000)),temp=clamp((T+5)/15)*clamp((42-T)/13);
+  const hab=terrain.habitat[i],layer=aqueous(t,i),T=t.aquatic?columns.local(layer.medium,i).T:columns.airTemp(i),water=totalDepth(i),moist=clamp(f.rootWater[i]/Math.max(1,.6*terrain.porosity[i]*1000)),temp=clamp((T+5)/15)*clamp((42-T)/13);
   if(!t.hab.includes(hab))return 0;
-  if(t.aquatic)return temp*clamp(water/.045)*clamp(f.waterO2[i]/Math.max(.001,water)/(t.oxygen??.001))*clamp(1-f.surfaceIce[i]/Math.max(1,f.surfaceIce[i]+f.surfaceWater[i]));
+  if(t.aquatic)return temp*clamp(water/.045)*clamp(f[layer.ox][i]/Math.max(.001,layer.depth)/(t.oxygen??.001))*clamp(1-(f.surfaceIce[i]+f.poolIce[i])/Math.max(1,f.surfaceIce[i]+f.poolIce[i]+f.surfaceWater[i]+f.poolWater[i]));
   const optimum=clamp(t.wet+.09*trait,.08,1),wet=clamp(1-Math.abs(moist-optimum)/(t.flood?.95:.65)),flood=t.flood||t.amphibian||t.aerial?1:clamp(1-water/.12);
   const disturbance=t.soil||t.role==="plant"?1-.12*human[i]:1-.65*human[i];
-  return temp*wet*flood*Math.max(.05,disturbance);
+  const rootAeration=clamp((1-moist)*1.8+clamp(f.soilO2[i]/.008)*.35);return temp*wet*flood*Math.max(.05,disturbance)*(t.soil?(.12+.88*rootAeration):1);
  }
  function photo(dt){
   if(!enabled||!records.length)return;
   for(const r of records){const t=TAXA[r.tax],i=r.cell,C=r.s[0];if(t.role!=="plant"||C<=0)continue;
-    const aquatic=t.aquatic,rad=aquatic?"aquaticRadiation":"leafRadiation",actual=available(rad,i),total=aquatic?waterWeight[i]:landWeight[i],background=aquatic?f.algaeC[i]:f.plantC[i],share=C*t.light/(Math.max(1e-12,total+background)),light=Math.min(actual,f[rad][i]*clamp(share)),quality=suitable(t,i,r.trait)*(aquatic?1:t.shade?clamp(1-background*.035,.60,1):clamp(1-background*.17,.08,1));
+    const shoot=r.organs?.shoot??C,root=r.organs?.root??C,aquatic=t.aquatic,rad=aquatic?"aquaticRadiation":"leafRadiation",actual=available(rad,i),total=aquatic?waterWeight[i]:landWeight[i],background=aquatic?f.algaeC[i]:columns.bio.aboveground(i),share=shoot*t.light/(Math.max(1e-12,total+background)),light=Math.min(actual,f[rad][i]*clamp(share)),quality=suitable(t,i,r.trait)*clamp(root/Math.max(1e-12,C*.14))*(aquatic?1:t.shade?clamp(1-background*.035,.60,1):clamp(1-background*.17,.08,1));
     if(light<=0||quality<=0)continue;
-    const co=aquatic?"waterC":"co2C",coO=aquatic?"waterCO2O":"co2O",oxygen=aquatic?"waterO2":"o2",N=aquatic?"waterN":"mineralN",P=aquatic?"waterP":"mineralP",water=aquatic?"surfaceWater":"rootWater",heat=aquatic?"surfaceH":"rootH",T=columns.local(aquatic?"surface":"root",i).T,trans=aquatic?0:150*(1+.25*Math.max(0,r.trait)),vpd=aquatic?Infinity:Math.max(0,saturationKg(columns.airTemp(i),columns.airVolume)-f.vapor[i]),vaporEnergy=trans*(LV+(CV-CP)*T);
-    const cap=t.seed*(t.aquatic?8:18),room=clamp(1-C/cap);
-    const m=Math.min(C*rate(t.g*quality*room,dt),light*.045/J,light/(J+vaporEnergy),available(co,i),available(coO,i)/OX,available(N,i)*25,available(P,i)*200,available(water,i)/(1.5+trans),trans?vpd/trans:Infinity);
+    const layer=aqueous(t,i),co=aquatic?layer.co:"co2C",coO=aquatic?layer.coO:"co2O",oxygen=aquatic?layer.ox:"o2",N=aquatic?layer.N:"mineralN",P=aquatic?layer.P:"mineralP",water=aquatic?layer.water:"rootWater",heat=aquatic?layer.heat:"rootH",T=columns.local(aquatic?layer.medium:"root",i).T,trans=aquatic?0:150*(1+.25*Math.max(0,r.trait)),vpd=aquatic?Infinity:Math.max(0,saturationKg(columns.airTemp(i),columns.airVolume)-f.vapor[i]),vaporEnergy=trans*(LV+(CV-CP)*T);
+    const cap=t.seed*(t.aquatic?8:18),room=clamp(1-C/cap),deep=aquatic?0:clamp((t.id==="shrub"?.42:t.id==="dryGrass"?.25:t.id==="fern"?.18:t.id==="moss"?0:.08)*root/Math.max(.0001,C*.45))*clamp(f.vadoseWater[i]/10),rootShare=1-deep;
+    const m=Math.min(C*rate(t.g*quality*room,dt),light*.045/J,light/(J+vaporEnergy),available(co,i),available(coO,i)/OX,available(N,i)*25,available(P,i)*200,available(water,i)/((1.5+trans)*rootShare),deep>0?available("vadoseWater",i)/((1.5+trans)*deep):Infinity,trans?vpd/trans:Infinity);
     if(!(m>0))continue;
     const d=[m,1.5*m,m/25,m/200,J*m,1.5*m*CP*T,0];d[6]=potential(d,t,i);
-    const o={[rad]:-light,[co]:-m,[coO]:-m*OX,[oxygen]:m*OX,[N]:-d[2],[P]:-d[3],[water]:-m*(1.5+trans),[heat]:-m*(1.5+trans)*CP*T};
+    const o={[rad]:-light,[co]:-m,[coO]:-m*OX,[oxygen]:m*OX,[N]:-d[2],[P]:-d[3],[water]:-m*(1.5+trans)*rootShare,[heat]:-m*(1.5+trans)*rootShare*CP*T};if(deep){o.vadoseWater=-m*(1.5+trans)*deep;o.vadoseH=-m*(1.5+trans)*deep*CP*columns.local("vadose",i).T;}
     if(trans){o.vapor=m*trans;o.airH=m*trans*(LV+CV*T);}
     for(let j=0;j<W.length;j++)add(o,W[j],d[j]);let energy=0;for(const name in o)if(schema[k[name]].group==="energy")energy+=o[name];add(o,heat,-energy);
-    const a=submit(i,o);for(let j=0;j<W.length;j++)r.s[j]+=d[j]*a;
+    const a=submit(i,o);for(let j=0;j<W.length;j++)r.s[j]+=d[j]*a;growOrgans(r,m*a,quality,seasonNow);
   }
   // Called within the column's air snapshot/restore, so let that engine
   // account gas momentum. The wild component accounts exact gravitation.
@@ -128,27 +138,27 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
  function consume(r,source,amount,eff,frozen=null){
   const t=TAXA[r.tax],i=r.cell,wild=typeof source!=="string",other=wild?TAXA[source.tax]:null,src=wild?(frozen??source.s):WILD_SUFFIX.slice(0,6).map(s=>f[source+s][i]);
   if(!wild&&source==="pantry")src[5]*=src[1]/Math.max(1e-12,src[1]+f.pantryWater[i]);
-  if(!wild)src.push(source==="pantry"?f.pantryG[i]*(src[0]+src[1]+src[2]+src[3])/Math.max(1e-12,src[0]+src[1]+src[2]+src[3]+f.pantryWater[i]):0);
+  if(!wild)src.push(source==="pantry"?f.pantryG[i]*(src[0]+src[1]+src[2]+src[3])/Math.max(1e-12,src[0]+src[1]+src[2]+src[3]+f.pantryWater[i]):source.startsWith("tree")?(f[source+"G"]?.[i]??0):0);
   const C=src[0],m=Math.min(amount,C,wild?C:available(source+"C",i));if(!(m>0))return 0;
   const d=src.map(v=>v*m/C),gain=d.map(v=>v*eff);gain[6]=potential(gain,t,i);
   const litter=t.aquatic?"waterDetritus":"litter",o={};
   for(let j=0;j<6;j++){add(o,wild?W[j]:source+WILD_SUFFIX[j],-d[j]);add(o,W[j],gain[j]);add(o,litter+WILD_SUFFIX[j],d[j]-gain[j]);}
-  if(wild)add(o,"wildG",-d[6]);else if(source==="pantry")add(o,"pantryG",-d[6]);
+  if(wild)add(o,"wildG",-d[6]);else if(source==="pantry"||source.startsWith("tree"))add(o,source+"G",-d[6]);
   add(o,"wildG",gain[6]);add(o,"surfaceH",d[6]-gain[6]);
-  const a=submit(i,o);for(let j=0;j<7;j++){if(wild)source.s[j]-=d[j]*a;r.s[j]+=gain[j]*a;}
-  const eaten=m*a;if(eaten>0){remember(wild?other.id:source,t.id,eaten);if(source==="pantry")pantryLoss+=eaten;if(t.pollinator&&wild&&other.flower)pollination+=eaten;}
+  const a=submit(i,o);for(let j=0;j<7;j++){if(wild)source.s[j]-=d[j]*a;r.s[j]+=gain[j]*a;}if(wild&&source.organs)reduceOrgans(source,d[0]*a,t.myco?["reserve","shoot","root"]:["shoot","reserve","root"]);
+  const eaten=m*a;if(eaten>0){remember(wild?other.id:source,t.id,eaten);if(source==="pantry")pantryLoss+=eaten;if(source==="plant"){const z=backgroundTaken.get(i)??{total:0,reserve:0};z.total+=eaten;if(t.myco)z.reserve+=eaten;backgroundTaken.set(i,z);}if(t.pollinator&&wild&&other.flower)pollination+=eaten;}
   return eaten;
  }
- function die(r,fraction){
+ function die(r,fraction,prefer=null){
   const i=r.cell,t=TAXA[r.tax],p=t.aquatic?"waterDetritus":"litter",d=r.s.map(v=>v*clamp(fraction)),o={};
-  for(let j=0;j<6;j++){o[W[j]]=-d[j];o[p+WILD_SUFFIX[j]]=d[j];}o.wildG=-d[6];o.surfaceH=d[6];const a=submit(i,o);for(let j=0;j<7;j++)r.s[j]-=d[j]*a;remember(t.id,p,d[0]*a);
+  for(let j=0;j<6;j++){o[W[j]]=-d[j];o[p+WILD_SUFFIX[j]]=d[j];}o.wildG=-d[6];o.surfaceH=d[6];const a=submit(i,o);for(let j=0;j<7;j++)r.s[j]-=d[j]*a;reduceOrgans(r,d[0]*a,prefer);remember(t.id,p,d[0]*a);
  }
  function respire(r,dt,quality,extra=0){
   const t=TAXA[r.tax],i=r.cell,C=r.s[0];if(C<=0)return 0;
-  const aquatic=t.aquatic,soil=t.soil,T=aquatic?columns.local("surface",i).T:columns.airTemp(i),ox=aquatic?"waterO2":soil?"soilO2":"o2",co=aquatic?"waterC":soil?"soilDIC":"co2C",coO=aquatic?"waterCO2O":soil?"soilCO2O":"co2O",N=aquatic?"waterN":"mineralN",P=aquatic?"waterP":"mineralP",water=aquatic?"surfaceWater":"rootWater",heat=aquatic?"surfaceH":soil?"rootH":"airH";
-  const m=Math.min(C*rate(t.r*Math.pow(2,clamp((T-18)/10,-3,3))*(.3+.7*quality),dt)+extra,C,available(ox,i)/OX);if(!(m>0))return 0;
-  const d=r.s.map(q=>q*m/C),o={[co]:m,[coO]:m*OX,[ox]:-m*OX,[water]:d[1],[N]:d[2],[P]:d[3],[heat]:d[4]+d[5]+d[6]};for(let j=0;j<7;j++)o[W[j]]=-d[j];
-  const a=submit(i,o);for(let j=0;j<7;j++)r.s[j]-=d[j]*a;return m*a;
+  const aquatic=t.aquatic,soil=t.soil,layer=aqueous(t,i),T=aquatic?columns.local(layer.medium,i).T:columns.airTemp(i),ox=aquatic?layer.ox:soil?"soilO2":"o2",co=aquatic?layer.co:soil?"soilDIC":"co2C",coO=aquatic?layer.coO:soil?"soilCO2O":"co2O",N=aquatic?layer.N:"mineralN",P=aquatic?layer.P:"mineralP",water=aquatic?layer.water:"rootWater",heat=aquatic?layer.heat:soil?"rootH":"airH";
+  const dormancy=r.organs&&seasonNow==="winter"?.32:1,requested=Math.min(C,C*rate(t.r*dormancy*Math.pow(2,clamp((T-18)/10,-3,3))*(.3+.7*quality),dt)+extra),rootDemand=r.organs&&!aquatic?requested*clamp(r.organs.root/Math.max(1e-12,C)):0,rootActual=Math.min(rootDemand,available("soilO2",i)/OX),airActual=Math.min(requested-rootDemand,available(ox,i)/OX),m=airActual+rootActual;if(!(m>0))return 0;
+  const d=r.s.map(q=>q*m/C),o={[co]:airActual,[coO]:airActual*OX,[ox]:-airActual*OX,[water]:d[1],[N]:d[2],[P]:d[3],[heat]:(d[4]+d[5]+d[6])*airActual/m};if(rootActual){add(o,"soilDIC",rootActual);add(o,"soilCO2O",rootActual*OX);add(o,"soilO2",-rootActual*OX);add(o,"rootH",(d[4]+d[5]+d[6])*rootActual/m);}for(let j=0;j<7;j++)o[W[j]]=-d[j];
+  const a=submit(i,o);for(let j=0;j<7;j++)r.s[j]-=d[j]*a;reduceOrgans(r,m*a,["reserve","shoot","root"]);return m*a;
  }
  function foodPhase(dt){
   // Freeze every cohort at the start of feeding. Requests are accumulated
@@ -159,18 +169,18 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
    const t=TAXA[r.tax],i=r.cell,C=snapshot.get(r.id)[0];if(!t.food.length||C<=0)continue;
    const qual=suitable(t,i,r.trait),cap=t.seed*(t.rare?7:18),hunger=clamp(1-C/cap),goal=C*rate(t.g*(t.aquatic?qual:.2+.8*qual)*(.25+.75*hunger),dt),eff=t.role==="predator"?.58:t.pollinator?.64:t.soil?.38:.43;
    const options=[];
-   for(const name of t.food){if(name.startsWith("wild:")){const prey=byId.get(name.slice(5));for(const p of byCell.get(i)??[])if(p!==r&&p.tax===prey?.index&&snapshot.get(p.id)[0]>0)options.push({source:p,C:snapshot.get(p.id)[0],cap:snapshot.get(p.id)[0],key:"wild:"+p.id});}
-    else {const cap=f[name+"C"]?.[i]??0;if(cap>0){const access=name==="pantry"?(human[i]>.05?.15:.65):name==="plant"?.10:1;options.push({source:name,C:cap*access,cap,key:name+":"+i});}}}
+   for(const name of t.food){if(name.startsWith("wild:")){const prey=byId.get(name.slice(5));for(const p of byCell.get(i)??[])if(p!==r&&p.tax===prey?.index&&snapshot.get(p.id)[0]>0){const access=p.organs?(t.myco?p.organs.reserve:p.organs.shoot):snapshot.get(p.id)[0];if(access>0)options.push({source:p,C:access,cap:snapshot.get(p.id)[0],key:"wild:"+p.id});}}
+    else {const cap=f[name+"C"]?.[i]??0;if(cap>0){const access=name==="pantry"?(human[i]>.05?.15:.65):name==="plant"?.10:name==="treeReserve"?.025:1,tissue=name==="plant"?(t.myco?columns.bio.allocation(i).reserve:columns.bio.aboveground(i)):cap;options.push({source:name,C:tissue*access,cap,key:name+":"+i});}}}
    const total=options.reduce((a,b)=>a+b.C,0);if(total<=0)continue;const requested=goal*total/(total+Math.max(1e-8,C*.04));
    for(const q of options){const eat=Math.min(q.C*.18,requested*q.C/total);if(eat<=0)continue;requests.push({r,eff,q,eat});demand.set(q.key,(demand.get(q.key)??0)+eat);}
   }
   for(const {r,eff,q,eat} of requests){const allocated=eat*Math.min(1,q.cap/demand.get(q.key)),m=consume(r,q.source,allocated,eff,typeof q.source==="string"?null:snapshot.get(q.source.id));if(m>0)fed.add(r.id);}
-  commit();reindex();
+  commit();columns.bio.removeCanopyBatch([...backgroundTaken].map(([i,z])=>[i,z.total,z.reserve]));backgroundTaken.clear();reindex();
   // Mycorrhizal trade: carbon feeding above funds mineral nutrient return
   // only while a live plant shares the patch. No synthetic N or P input.
   for(const r of records){const t=TAXA[r.tax],i=r.cell;if(!t.myco||!fed.has(r.id))continue;
    const plant=(byCell.get(i)??[]).find(p=>TAXA[p.tax].role==="plant"&&p.s[0]>0);
-   if(plant){const dn=r.s[2]*rate(.12,dt),dp=r.s[3]*rate(.09,dt);if(dn+dp>0){const dg=G*(dn+dp)*(terrain.elevation[i]+t.height),o={wildN:-dn,mineralN:dn,wildP:-dp,mineralP:dp,wildG:-dg,rootH:dg};const a=submit(i,o);r.s[2]-=dn*a;r.s[3]-=dp*a;r.s[6]-=dg*a;mutualism+=(dn+dp)*a;}}
+   if(plant||f.treeRootC[i]>0&&f.treeReserveC[i]>0){const dn=r.s[2]*rate(.12,dt),dp=r.s[3]*rate(.09,dt);if(dn+dp>0){const dg=G*(dn+dp)*(terrain.elevation[i]+t.height),o={wildN:-dn,mineralN:dn,wildP:-dp,mineralP:dp,wildG:-dg,rootH:dg};const a=submit(i,o);r.s[2]-=dn*a;r.s[3]-=dp*a;r.s[6]-=dg*a;mutualism+=(dn+dp)*a;}}
   }
   commit();
  }
@@ -181,12 +191,12 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
   const snapshot=records.map(r=>({r,C:r.s[0]})),cells=[...byCell.keys()];columns.airMechanics?.snapshot(cells);
   for(const entry of snapshot){const parent=entry.r;
    const t=TAXA[parent.tax],edge=LIFE_LINKS[t.id];if(!edge||parent.s[0]<=0)continue;
-   const [destId,p]=edge,target=byId.get(destId),i=parent.cell,depth=f.surfaceWater[i]/1000;
+   const [destId,p]=edge,target=byId.get(destId),i=parent.cell,depth=totalDepth(i);
    if(depth<.025||!target.hab.includes(terrain.habitat[i])||columns.airTemp(i)<10)continue;
    const q=suitable(t,i,parent.trait),fraction=rate(p*q,dt)*Math.min(1,entry.C/parent.s[0]);if(fraction<=0)continue;
    let child=(byCell.get(i)??[]).find(r=>r.tax===target.index&&r.trait===parent.trait);
    if(!child&&records.length>=maxCohorts)continue;
-   const initial=parent.s.map(x=>x*fraction),dg0=potential(initial,target,i)-initial[6],ox=t.aquatic?"waterO2":"o2";
+   const initial=parent.s.map(x=>x*fraction),dg0=potential(initial,target,i)-initial[6],ox=t.aquatic?aqueous(t,i).ox:"o2";
    if(dg0>0){const cost=dg0/J;if(available(ox,i)<cost*OX||parent.s[0]<cost+initial[0])continue;respire(parent,0,1,cost);}
    const s=parent.s.map(x=>x*fraction),dg=potential(s,target,i)-s[6];if(!child){child={id:nextId++,tax:target.index,cell:i,trait:parent.trait,s:new Array(7).fill(0)};records.push(child);link(child);}
    // Identical cell means C/W/N/P/chemical/sensible stock cancels in the
@@ -196,58 +206,68 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
   commit({air:false});columns.airMechanics?.massExchange({cells});columns.gravity?.reconcile({heat:"airH",only:["air"],cells});reindex();
  }
  function dispersal(dt){
-  if(records.length>=maxCohorts)return;const moves=[];const cells=[...byCell.keys()];columns.airMechanics?.snapshot(cells);
+  if(records.length+seedBank.length>=maxCohorts)return;const moves=[];const cells=[...byCell.keys()];columns.airMechanics?.snapshot(cells);
   // Population spread conserves parent tissue. Ecotype variation appears
   // only in descendants (rare deterministic mutation, antagonistic wet/dry
   // optimum versus transpiration). No insta-adaptation or extinct revival.
-  for(const r of records){const t=TAXA[r.tax],i=r.cell,C=r.s[0];if(C<t.seed*.9||records.length+moves.length>=maxCohorts)continue;
-   const qual=suitable(t,i,r.trait),dests=neighbors(i).filter(j=>t.hab.includes(terrain.habitat[j])&&terrain.elevation[j]<=terrain.elevation[i]+.25&&!(byCell.get(j)??[]).some(x=>x.tax===r.tax));
+  for(const r of records){const t=TAXA[r.tax],i=r.cell,C=r.s[0];if(C<t.seed*.9||records.length+seedBank.length+moves.length>=maxCohorts)continue;
+   const qual=suitable(t,i,r.trait),dests=neighbors(i).filter(j=>t.hab.includes(terrain.habitat[j])&&terrain.elevation[j]<=terrain.elevation[i]+.25&&!(byCell.get(j)??[]).some(x=>x.tax===r.tax)&&!seedBank.some(x=>x.cell===j&&x.tax===r.tax));
    if(!dests.length)continue;dests.sort((a,b)=>suitable(t,b,r.trait)-suitable(t,a,r.trait)||a-b);const j=dests[0];if(suitable(t,j,r.trait)<.15)continue;
    let spread=t.role==="plant"?.025:t.mobile?.12:.018;const poll=t.flower?(byCell.get(i)??[]).filter(q=>TAXA[q.tax].pollinator).reduce((a,q)=>a+q.s[0],0):0;if(t.flower)spread*=.12+.88*clamp(poll/.0002);
-   const fraction=rate(spread*qual,dt),m=C*fraction;if(m<t.seed*.025)continue;
+   const fraction=Math.min(rate(spread*qual,dt),r.organs?r.organs.reserve/Math.max(1e-12,C):1),m=C*fraction;if(m<t.seed*.025)continue;
    // A propagule cohort is funded entirely by parent biomass. Uphill motion
    // is permitted only if a separately paid metabolic work debit covers it.
-   const initial=r.s.map(x=>x*fraction),dg=potential(initial,t,j)-initial[6],oxygen=t.aquatic?"waterO2":t.soil?"soilO2":"o2";
+   const initial=r.s.map(x=>x*fraction),dg=(t.role==="plant"?seedPotential(initial,j):potential(initial,t,j))-initial[6],oxygen=t.aquatic?aqueous(t,i).ox:t.soil?"soilO2":"o2";
    if(dg>0){const cost=dg/J;if(available(oxygen,i)<cost*OX||r.s[0]<cost+m)continue;respire(r,0,1,cost);}
    moves.push({r,j,fraction});
   }
   commit({air:false});columns.airMechanics?.massExchange({cells});columns.gravity?.reconcile({heat:"airH",only:["air"],cells});
-  for(const {r,j,fraction} of moves){const t=TAXA[r.tax],s=r.s.map(v=>v*fraction);if(s[0]<=0)continue;const i=r.cell,dg=potential(s,t,j)-s[6];if(records.length>=maxCohorts)break;
+  const seedMoves=[];for(const {r,j,fraction} of moves){const t=TAXA[r.tax],s=r.s.map(v=>v*fraction);if(s[0]<=0)continue;const i=r.cell,dg=potential(s,t,j)-s[6];if(records.length+seedBank.length>=maxCohorts)break;
    const trait=hash(r.id,Math.floor(elapsed/DAY)+j)>.975?-r.trait:r.trait;
+   if(t.role==="plant"){const packet=s.slice(),g=seedPotential(packet,i),o={};for(let a=0;a<7;a++){o[W[a]]=-s[a];o[S[a]]=a===6?g:s[a];}o.surfaceH=s[6]-g;const a=submit(i,o);if(a<=0)continue;for(let k=0;k<7;k++){r.s[k]-=s[k]*a;packet[k]=(k===6?g:s[k])*a;}reduceOrgans(r,s[0]*a,["reserve","shoot","root"]);seedMoves.push({i,j,t,packet,trait});remember(t.id,t.id+":dispersal",packet[0]);continue;}
    batch.add(i,j,W.map(name=>k[name]),s);changed.add(i);changed.add(j);
    for(let a=0;a<7;a++)r.s[a]-=s[a];s[6]+=dg;
    const q={wildG:dg,surfaceH:-dg};const idx=[k.wildG,k.surfaceH],v=[dg,-dg];if(dg)batch.add(j,j,idx,v);
    const child={id:nextId++,tax:r.tax,cell:j,trait,s};records.push(child);remember(t.id,t.id+":dispersal",s[0]);
   }
-  commit();reindex();
+  commit();for(const q of seedMoves){const {i,j,t,packet,trait}=q;batch.add(i,j,S.map(name=>k[name]),packet);changed.add(i);changed.add(j);const g=seedPotential(packet,j)-packet[6];if(g)batch.add(j,j,[k.wildSeedG,k.surfaceH],[g,-g]);packet[6]+=g;seedBank.push({tax:t.index,cell:j,trait,age:0,s:packet});}commit();reindex();
+ }
+ function advanceSeedBank(dt,forcing){const season=forcing?.calendar?.season;
+  for(let j=seedBank.length-1;j>=0;j--){const r=seedBank[j],t=TAXA[r.tax],i=r.cell;r.age+=dt;const T=t.aquatic?columns.local("surface",i).T:columns.local("root",i).T,q=suitable(t,i,r.trait),decay=rate(.001+.01*(1-q),dt),d=r.s.map(x=>x*decay),litter=t.aquatic?"waterDetritus":"litter",o={};
+   for(let k=0;k<6;k++){o[S[k]]=-d[k];o[litter+WILD_SUFFIX[k]]=d[k];}o.wildSeedG=-d[6];o.surfaceH=d[6];const a=submit(i,o);for(let k=0;k<7;k++)r.s[k]-=d[k]*a;seedDecayed+=d[0]*a;
+   if(r.s[0]<1e-11){const d=r.s.slice(),z={};for(let k=0;k<6;k++){z[S[k]]=-d[k];z[litter+WILD_SUFFIX[k]]=d[k];}z.wildSeedG=-d[6];z.surfaceH=d[6];const b=submit(i,z);for(let k=0;k<7;k++)r.s[k]-=d[k]*b;seedDecayed+=d[0]*b;if(r.s.every(x=>x===0))seedBank.splice(j,1);}
+   if(r.age<DAY||T<6||T>34||season==="winter"||q<.18||r.s[0]<t.seed*.002||(byCell.get(i)??[]).some(x=>x.tax===r.tax))continue;
+   const m=r.s.slice(),g=potential(m,t,i),z={};for(let k=0;k<7;k++){z[S[k]]=-m[k];z[W[k]]=k===6?g:m[k];}z.surfaceH=m[6]-g;const b=submit(i,z);if(!(b>0))continue;for(let k=0;k<7;k++)r.s[k]-=m[k]*b;m[6]=g;const child={id:nextId++,tax:r.tax,cell:i,trait:r.trait,s:m.map(x=>x*b),organs:organs(t,m[0]*b)};records.push(child);link(child);if(r.s.every(x=>x===0))seedBank.splice(j,1);seedGerminated+=m[0]*b;remember(t.id+":seed-bank",t.id,m[0]*b);
+  }commit();reindex();
  }
  const edible=new Set(["tadpole","meadowGrass","dryGrass","forb","sedge","macrophyte","worm","snail","mayfly","mosquito","daphnia","caterpillar"]);
  function duckFood(i){let best=null,score=0;for(const r of byCell.get(i)??[]){const t=TAXA[r.tax],v=r.s[0]*(t.role==="plant"?1:8);if(edible.has(t.id)&&r.s[0]>1e-7&&v>score){best=r;score=v;}}return best;}
- function duckTake(r,fraction){if(!r||fraction<0||fraction>1)throw Error("Invalid duck bite");const amount=r.s[0]*fraction;for(let j=0;j<7;j++)r.s[j]*=1-fraction;remember(TAXA[r.tax].id,"duck",amount);reindex();}
- function step(dt,people=[]){
+ function duckTake(r,fraction){if(!r||fraction<0||fraction>1)throw Error("Invalid duck bite");const amount=r.s[0]*fraction;for(let j=0;j<7;j++)r.s[j]*=1-fraction;reduceOrgans(r,amount,["shoot","reserve","root"]);remember(TAXA[r.tax].id,"duck",amount);reindex();}
+ function step(dt,people=[],forcing={}){
   if(!enabled)return;
-  elapsed+=dt;human.fill(0);for(const a of people)if(a.kind==="resident"&&a.alive){human[a.cell]=1;for(const j of neighbors(a.cell))human[j]=Math.max(human[j],.4);}
+  elapsed+=dt;seasonNow=forcing?.calendar?.season??seasonNow;human.fill(0);for(const a of people)if(a.kind==="resident"&&a.alive){human[a.cell]=1;for(const j of neighbors(a.cell))human[j]=Math.max(human[j],.4);}
   const cells=[...byCell.keys()];columns.airMechanics?.snapshot(cells);
   foodPhase(dt);
-  for(const r of records){const t=TAXA[r.tax],q=suitable(t,r.cell,r.trait);respire(r,dt,q);const crowd=clamp(r.s[0]/(t.seed*18)-1,0,8),water=f.surfaceWater[r.cell]/1000,oxygen=f.waterO2[r.cell]/Math.max(.001,water),desiccation=t.aquatic?clamp(1-water/(t.id==="minnow"?.035:.013))*(t.id==="minnow"?5:t.id==="snail"?.25:t.role==="plant"?.55:1.4):0,hypoxia=t.aquatic?clamp(1-oxygen/(t.oxygen??.001))*.3:0,stress=(1-q)*t.m*3+crowd*t.m+desiccation+hypoxia;die(r,rate(t.m+stress,dt));if(r.s[0]>0&&r.s[0]<(t.role==="plant"?t.seed*.0001:Math.max(1e-10,t.mass*.05)))die(r,1);}
+  for(const r of records){const t=TAXA[r.tax],q=suitable(t,r.cell,r.trait);respire(r,dt,q);if(r.organs){const o=r.organs,C=r.s[0],cold=columns.airTemp(r.cell);if(!t.aquatic&&t.id!=="moss"&&(seasonNow==="winter"||cold<0)){const loss=Math.min(o.shoot,o.shoot*rate(t.id==="shrub"?.022:.065,dt));die(r,loss/Math.max(1e-12,C),["shoot","reserve","root"]);}else if(q>.2&&o.shoot<C*.42&&o.reserve>0){const flush=Math.min(C*.42-o.shoot,o.reserve*rate(.11*q,dt));o.reserve-=flush;o.shoot+=flush;fixOrgans(r);}}const crowd=clamp(r.s[0]/(t.seed*18)-1,0,8),water=totalDepth(r.cell),layer=aqueous(t,r.cell),oxygen=f[layer.ox][r.cell]/Math.max(.001,layer.depth),desiccation=t.aquatic?clamp(1-water/(t.id==="minnow"?.035:.013))*(t.id==="minnow"?5:t.id==="snail"?.25:t.role==="plant"?.55:1.4):0,hypoxia=t.aquatic?clamp(1-oxygen/(t.oxygen??.001))*.3:0,stress=(1-q)*t.m*3+crowd*t.m+desiccation+hypoxia;die(r,rate(t.m+stress,dt));if(r.s[0]>0&&r.s[0]<(t.role==="plant"?t.seed*.0001:Math.max(1e-10,t.mass*.05)))die(r,1);}
   commit({air:false});columns.airMechanics?.massExchange({cells});columns.gravity?.reconcile({heat:"airH",only:["air"],cells});
   // Dispersal is a daily-scale event with an explicit carried interval,
   // preventing an artificial threshold that would stop propagation at 60 s.
-  const prev=elapsed-dt;if(Math.floor(prev/DAY)!==Math.floor(elapsed/DAY)){const d=Math.floor(elapsed/DAY)*DAY-Math.floor(prev/DAY)*DAY;lifePhase(d);dispersal(d);}
+  const prev=elapsed-dt;if(Math.floor(prev/DAY)!==Math.floor(elapsed/DAY)){const d=Math.floor(elapsed/DAY)*DAY-Math.floor(prev/DAY)*DAY;lifePhase(d);advanceSeedBank(d,forcing);dispersal(d);}
   for(let i=records.length-1;i>=0;i--)if(records[i].s[0]===0&&records[i].s.every(x=>x===0))records.splice(i,1);reindex();
  }
  function audit(){
-  const expected=new Map();let maxRecordError=0,gravityError=0;for(const r of records){const a=expected.get(r.cell)??new Float64Array(7);for(let j=0;j<7;j++)a[j]+=r.s[j];expected.set(r.cell,a);gravityError=Math.max(gravityError,Math.abs(r.s[6]-potential(r.s,TAXA[r.tax],r.cell)));}
-  for(let i=0;i<n;i++){const a=expected.get(i);for(let j=0;j<7;j++)maxRecordError=Math.max(maxRecordError,Math.abs(f[W[j]][i]-(a?.[j]??0)));}return {maxRecordError,gravityError,cohorts:records.length};
+  const expected=new Map(),expectedSeed=new Map();let maxRecordError=0,gravityError=0,organError=0;for(const r of records){if(r.organs)organError=Math.max(organError,Math.abs(r.s[0]-r.organs.root-r.organs.reserve-r.organs.shoot));const a=expected.get(r.cell)??new Float64Array(7);for(let j=0;j<7;j++)a[j]+=r.s[j];expected.set(r.cell,a);gravityError=Math.max(gravityError,Math.abs(r.s[6]-potential(r.s,TAXA[r.tax],r.cell)));}
+  for(const r of seedBank){const a=expectedSeed.get(r.cell)??new Float64Array(7);for(let j=0;j<7;j++)a[j]+=r.s[j];expectedSeed.set(r.cell,a);gravityError=Math.max(gravityError,Math.abs(r.s[6]-seedPotential(r.s,r.cell)));}for(let i=0;i<n;i++){const a=expected.get(i),b=expectedSeed.get(i);for(let j=0;j<7;j++)maxRecordError=Math.max(maxRecordError,Math.abs(f[W[j]][i]-(a?.[j]??0)),Math.abs(f[S[j]][i]-(b?.[j]??0)));}return {maxRecordError,gravityError,organError,cohorts:records.length,seedPackets:seedBank.length};
  }
  function summary(){
-  const counts=TAXA.map(t=>({id:t.id,name:t.name,role:t.role,C:0,equivalent:0,cohorts:0,lifeOf:t.lifeOf??null,habitats:[...t.hab]}));for(const r of records){const q=counts[r.tax],t=TAXA[r.tax];q.C+=r.s[0];q.equivalent+=r.s[0]/t.mass;q.cohorts++;}
-  return {taxa:counts,richness:new Set(counts.filter(q=>q.C>1e-8).map(q=>q.lifeOf??q.id)).size,lifeStages:counts.filter(q=>q.C>1e-8).length,pollination,mutualism,pantryLoss,imports,interactions:Object.entries(flux).map(([edge,C])=>({edge,C})).sort((a,b)=>b.C-a.C)};
+  const counts=TAXA.map(t=>({id:t.id,name:t.name,role:t.role,C:0,equivalent:0,cohorts:0,lifeOf:t.lifeOf??null,rootC:0,reserveC:0,shootC:0,habitats:[...t.hab]}));for(const r of records){const q=counts[r.tax],t=TAXA[r.tax];q.C+=r.s[0];q.equivalent+=r.s[0]/t.mass;q.cohorts++;if(r.organs){q.rootC+=r.organs.root;q.reserveC+=r.organs.reserve;q.shootC+=r.organs.shoot;}}
+  return {seedPackets:seedBank.length,seedC:seedBank.reduce((a,r)=>a+r.s[0],0),seedGerminated,seedDecayed,taxa:counts,richness:new Set(counts.filter(q=>q.C>1e-8).map(q=>q.lifeOf??q.id)).size,lifeStages:counts.filter(q=>q.C>1e-8).length,pollination,mutualism,pantryLoss,imports,interactions:Object.entries(flux).map(([edge,C])=>({edge,C})).sort((a,b)=>b.C-a.C)};
  }
- function views(){const out=[];for(const r of records){const t=TAXA[r.tax];if(r.s[0]<t.mass*.05||t.soil||["springtail","aphid","mosquito","daphnia"].includes(t.id))continue;out.push({id:r.id,taxon:t.id,role:t.role,cell:r.cell,C:r.s[0],count:r.s[0]/t.mass,color:t.color,height:t.height,aquatic:!!t.aquatic,trait:r.trait});}return out;}
+ function views(){const out=[];for(const r of records){const t=TAXA[r.tax];if(r.s[0]<t.mass*.05||t.soil||["springtail","aphid","mosquito","daphnia"].includes(t.id))continue;out.push({id:r.id,taxon:t.id,role:t.role,cell:r.cell,C:r.s[0],count:r.s[0]/t.mass,color:t.color,height:t.height,...(r.organs?{shootC:r.organs.shoot,rootC:r.organs.root,reserveC:r.organs.reserve}:{}),aquatic:!!t.aquatic,trait:r.trait});}return out;}
  function occupancy(){const out=new Float32Array(records.length*3);for(let i=0;i<records.length;i++){const r=records[i];out[i*3]=r.cell;out[i*3+1]=r.tax;out[i*3+2]=r.s[0];}return out;}
- function save(){return {version:1,seeded,nextId,elapsed,pollination,mutualism,pantryLoss,imports,flux:{...flux},records:records.map(r=>({...r,s:[...r.s]}))};}
- function restore(s){if(!s||s.version!==1||!Array.isArray(s.records)||!Number.isSafeInteger(s.nextId)||s.nextId<1||!Number.isFinite(s.elapsed)||s.elapsed<0)throw Error("Invalid biodiversity checkpoint");records.length=0;const ids=new Set();for(const r of s.records){if(!Number.isSafeInteger(r.id)||ids.has(r.id)||!TAXA[r.tax]||!Number.isSafeInteger(r.cell)||r.cell<0||r.cell>=n||![-1,1].includes(r.trait)||!Array.isArray(r.s)||r.s.length!==7||r.s.some((x,j)=>!Number.isFinite(x)||(j<5&&x<0)))throw Error("Invalid species cohort");ids.add(r.id);records.push({...r,s:[...r.s]});}nextId=s.nextId;elapsed=s.elapsed;seeded=!!s.seeded;for(const x of ["pollination","mutualism","pantryLoss","imports"])if(!Number.isFinite(s[x])||s[x]<0)throw Error("Invalid biodiversity counters");pollination=s.pollination;mutualism=s.mutualism;pantryLoss=s.pantryLoss;imports=s.imports;for(const k of Object.keys(flux))delete flux[k];for(const [k,v] of Object.entries(s.flux??{})){if(!Number.isFinite(v)||v<0)throw Error("Invalid trophic flux");flux[k]=v;}reindex();const a=audit();if(a.maxRecordError>1e-7||a.gravityError>1e-7)throw Error("Species inventory differs from ledger");}
+ function save(){return {version:3,seeded,nextId,elapsed,seasonNow,pollination,mutualism,pantryLoss,imports,seedGerminated,seedDecayed,seedBank:seedBank.map(r=>({...r,s:[...r.s]})),flux:{...flux},records:records.map(r=>({...r,s:[...r.s],...(r.organs?{organs:{...r.organs}}:{})}))};}
+ function restore(s){if(!s||s.version!==3||!Array.isArray(s.records)||!Array.isArray(s.seedBank)||!Number.isSafeInteger(s.nextId)||s.nextId<1||!Number.isFinite(s.elapsed)||s.elapsed<0)throw Error("Invalid biodiversity checkpoint");records.length=0;seedBank.length=0;for(const r of s.seedBank){if(!TAXA[r.tax]||TAXA[r.tax].role!=="plant"||!Number.isSafeInteger(r.cell)||r.cell<0||r.cell>=n||![-1,1].includes(r.trait)||!Number.isFinite(r.age)||r.age<0||!Array.isArray(r.s)||r.s.length!==7||r.s.some((x,j)=>!Number.isFinite(x)||(j<5&&x<0)))throw Error("Invalid viable seed bank");seedBank.push({...r,s:[...r.s]});}const ids=new Set();for(const r of s.records){if(!Number.isSafeInteger(r.id)||ids.has(r.id)||!TAXA[r.tax]||!Number.isSafeInteger(r.cell)||r.cell<0||r.cell>=n||![-1,1].includes(r.trait)||!Array.isArray(r.s)||r.s.length!==7||r.s.some((x,j)=>!Number.isFinite(x)||(j<5&&x<0)))throw Error("Invalid species cohort");if(TAXA[r.tax].role==="plant"&&(!r.organs||["root","reserve","shoot"].some(k=>!Number.isFinite(r.organs[k])||r.organs[k]<0)||Math.abs(r.organs.root+r.organs.reserve+r.organs.shoot-r.s[0])>1e-9))throw Error("Invalid plant organs");ids.add(r.id);records.push({...r,s:[...r.s],...(r.organs?{organs:{...r.organs}}:{})});}nextId=s.nextId;elapsed=s.elapsed;seasonNow=s.seasonNow??null;if(seasonNow!==null&&!["spring","summer","autumn","winter"].includes(seasonNow))throw Error("Invalid ecological season");seeded=!!s.seeded;for(const x of ["pollination","mutualism","pantryLoss","imports","seedGerminated","seedDecayed"])if(!Number.isFinite(s[x])||s[x]<0)throw Error("Invalid biodiversity counters");pollination=s.pollination;mutualism=s.mutualism;pantryLoss=s.pantryLoss;imports=s.imports;seedGerminated=s.seedGerminated;seedDecayed=s.seedDecayed;for(const k of Object.keys(flux))delete flux[k];for(const [k,v] of Object.entries(s.flux??{})){if(!Number.isFinite(v)||v<0)throw Error("Invalid trophic flux");flux[k]=v;}reindex();const a=audit();if(a.maxRecordError>1e-7||a.gravityError>1e-7||a.organError>1e-9)throw Error("Species inventory differs from ledger");}
+ function reconcileGeometry(){for(const [rs,fields,pot] of [[records,W,r=>potential(r.s,TAXA[r.tax],r.cell)],[seedBank,S,r=>seedPotential(r.s,r.cell)]])for(const r of rs){const dg=pot(r)-r.s[6];if(dg){const a=submit(r.cell,{[fields[6]]:dg,surfaceH:-dg});r.s[6]+=dg*a;}}commit();}
  function flushIntroductions(){if(batch.view().size)columns.ledger.stepBatch(batch);batch.reset();reindex();}
- return {seed,introduce,flushIntroductions,photo,step,audit,summary,views,occupancy,save,restore,landPlants,waterPlants,soilEngineers,duckFood,duckTake,records};
+ return {seed,introduce,flushIntroductions,photo,step,audit,summary,views,occupancy,save,restore,landPlants,waterPlants,grassShoot,soilEngineers,duckFood,duckTake,records,seedBank,reconcileGeometry};
 }

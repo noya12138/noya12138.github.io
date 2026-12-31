@@ -1,9 +1,9 @@
-import {createRegionalWorld} from "./island-regional-world.js?v=0.0.1.0";
-import {regionWeather,regionalSettings,regionalForcing,REGION_DEFAULTS} from "./island-region-weather.js?v=0.0.1.0";
-import {regionStatic,regionSnapshot,transferRegion} from "./island-region-snapshot.js?v=0.0.1.0";
-import {COLUMN_SCHEMA} from "./island-column.js?v=0.0.1.0";
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
-import {openRegionStore} from "./island-region-save.js?v=0.0.1.0";
+import {createRegionalWorld} from "./island-regional-world.js?v=0.0.2.0";
+import {regionWeather,regionalSettings,regionalForcing,REGION_DEFAULTS} from "./island-region-weather.js?v=0.0.2.0";
+import {regionStatic,regionSnapshot,transferRegion} from "./island-region-snapshot.js?v=0.0.2.0";
+import {COLUMN_SCHEMA} from "./island-column.js?v=0.0.2.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.0";
+import {openRegionStore} from "./island-region-save.js?v=0.0.2.0";
 let world,settings={...REGION_DEFAULTS},store=null,saveStatus="Local storage unavailable",lastSaved=-1,busy=false;
 const send=(kind,data={},arrays=[])=>postMessage({kind,...data},arrays);
 function snapshot(kind="snapshot"){const snap=regionSnapshot(world,regionWeather(world.time,settings,world.terrain.seed));send(kind,{snapshot:snap},transferRegion(snap));}
@@ -40,5 +40,5 @@ self.onmessage=async({data:m})=>{
     }else if(m.force==="shade"){const list=Array.isArray(settings.shades)?settings.shades.filter(q=>q.until>world.time):[];settings={...settings,shades:[...list,{x,z,radius,strength,until:world.time+1800}].slice(-12)};}
     else throw Error("Unsupported influence");snapshot();
   }
- }catch(e){send("error",{message:e?.message??String(e)});}finally{busy=false;send("idle",{id:m.id});}
+ }catch(e){send("error",{message:e?.message??String(e),stack:e?.stack??""});}finally{busy=false;send("idle",{id:m.id});}
 };

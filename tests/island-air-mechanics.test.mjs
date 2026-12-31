@@ -22,3 +22,10 @@ test("tree elastic energy, air momentum and dissipated thermal energy are in one
  w.airMechanics.regionalWind(300,{windX:8,windZ:2});const before=w.ledger.fields.airH[3],result=w.airMechanics.stepBeams(4);assert(result.maxDeflection>0&&result.maxStress>0);assert.equal(result.invalidSmallDeflectionSteps,0);assert(w.ledger.fields.airH[3]>before);assert(w.ledger.fields.beamElastic[3]>0);check(w);
  b.ledger.restore(w.ledger.save());b.airMechanics.restoreBeams(w.airMechanics.beamState());for(const x of [w,b]){x.airMechanics.regionalWind(2,{windX:4,windZ:-1});x.airMechanics.stepBeams(.5);check(x);}assert.deepEqual(w.airMechanics.beamState(),b.airMechanics.beamState());assert.deepEqual(w.ledger.save(),b.ledger.save());
 });
+
+test("tree growth and irreversible mechanical removal conserve energy and impulse",()=>{
+ const w=makeColumns(opts),a=beamProperties({length:4,radius:.08,youngModulus:8e9,density:550,crownMass:3,dragArea:2}),b=beamProperties({length:4.2,radius:.085,youngModulus:8e9,density:550,crownMass:3.3,dragArea:2.4});
+ w.airMechanics.registerBeams([{cell:3,properties:a}]);w.airMechanics.regionalWind(100,{windX:8,windZ:2});w.airMechanics.stepBeams(2);assert(w.ledger.fields.beamK[3]+w.ledger.fields.beamElastic[3]>0);
+ w.airMechanics.reconfigureBeams([{cell:3,properties:b}]);check(w);w.airMechanics.stepBeams(.5);check(w);
+ w.airMechanics.reconfigureBeams([]);check(w);assert.equal(w.ledger.fields.beamK[3],0);assert.equal(w.ledger.fields.beamElastic[3],0);assert.equal(w.ledger.fields.beamPx[3],0);assert.deepEqual(w.airMechanics.beamState(),{x:[],z:[]});
+});
