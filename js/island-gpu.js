@@ -1,24 +1,25 @@
+import {createTerrainFrameBuilder,waterRenderEligible as waterEligible,TERRAIN_TEXTURE_WIDTH,TERRAIN_TEXTURE_HEIGHT} from "./island-terrain-render.js?v=worker-1";
 import {clampViewZoom,viewProjection} from "./island-camera.js?v=zoom-1";
-import {lowPlantState,treeBoleGeometry,BOLE_TOP,TREE_TOP} from "./island-allometry.js?v=layout-36";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
-import {WORLD} from "./island-core.js?v=layout-36";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-36";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-36-zoom1";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-36";
-import {surfaceWaterSample} from "./island-surface-water.js?v=layout-36";
-import {createPeople} from "./island-people-render.js?v=behavior-1";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-36";
-import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-36";
+import {lowPlantState,treeBoleGeometry,BOLE_TOP,TREE_TOP} from "./island-allometry.js?v=worker-1";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=worker-1";
+import {WORLD} from "./island-core.js?v=worker-1";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=worker-1";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=worker-1";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=worker-1";
+import {surfaceWaterSample} from "./island-surface-water.js?v=worker-1";
+import {createPeople} from "./island-people-render.js?v=worker-1";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=worker-1";
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=worker-1";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-36";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=worker-1";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=behavior-1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-36";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=worker-1";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,treeKinds,treeNeedle,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-36";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,treeKinds,treeNeedle,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=worker-1";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -43,7 +44,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   for(let j=0;j<envH;j++)for(let i=0;i<envW;i++){const v=j/(envH-1),h=Math.sin(v*Math.PI),idx=(j*envW+i)*4;const top=[117,171,211],horizon=[230,232,208],ground=[88,105,90];const a=v<.5?top:ground,b=horizon,f=Math.pow(h,4);for(let k=0;k<3;k++)envBytes[idx+k]=Math.round(a[k]*(1-f)+b[k]*f);envBytes[idx+3]=255;}
   const env=new THREE.DataTexture(envBytes,envW,envH);env.colorSpace=THREE.SRGBColorSpace;env.mapping=THREE.EquirectangularReflectionMapping;env.needsUpdate=true;
   const pmrem=new THREE.PMREMGenerator(renderer),environment=pmrem.fromEquirectangular(env);scene.environment=environment.texture;scene.environmentIntensity=.42;env.dispose();pmrem.dispose();
-  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),pickable=[],tmp=new THREE.Object3D(),color=new THREE.Color(),scratch=new THREE.Color(),up=new THREE.Vector3(0,1,0);
+  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),pickable=[],tmp=new THREE.Object3D(),color=new THREE.Color(),scratch=new THREE.Color(),up=new THREE.Vector3(0,1,0);ray.layers.enable(1);
   const material=(c,opts={})=>new THREE.MeshStandardMaterial({color:c,roughness:.82,metalness:0,...opts}),physical=(c,opts={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.82,metalness:0,ior:1.46,clearcoat:.08,clearcoatRoughness:.27,...opts});
   const sphere=new THREE.SphereGeometry(1,24,16),smallSphere=new THREE.SphereGeometry(1,10,8),ico=new THREE.IcosahedronGeometry(1,1),cube=new THREE.BoxGeometry(1,1,1),cylinder=new THREE.CylinderGeometry(1,1,1,12),flatCircle=new THREE.CircleGeometry(1,40),ringGeo=new THREE.RingGeometry(.94,1,48),footGeo=new THREE.CircleGeometry(1,8);
   function mesh(g,m,parent=scene,x=0,y=0,z=0,sx=1,sy=1,sz=1,shadow=true){
@@ -65,12 +66,11 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     if(!withPond){const g=new THREE.ShapeGeometry(shapeOf(outline));g.rotateX(-Math.PI/2);return g;}
     const data=terrainMesh(),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(data.vertices),3));g.setIndex(new THREE.BufferAttribute(data.indices,1));const p=g.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push((p.getX(i)-ACTIVE_LAYOUT.textureBounds.x)/ACTIVE_LAYOUT.textureBounds.width,(p.getZ(i)-ACTIVE_LAYOUT.textureBounds.z)/ACTIVE_LAYOUT.textureBounds.depth);g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
   }
-  const TX=Math.round(240*ACTIVE_LAYOUT.sx),TZ=Math.round(144*ACTIVE_LAYOUT.sz),texData=new Uint8Array(TX*TZ*4),roughData=new Uint8Array(TX*TZ*4),tex=new THREE.DataTexture(texData,TX,TZ),roughTex=new THREE.DataTexture(roughData,TX,TZ);
+  const TX=TERRAIN_TEXTURE_WIDTH,TZ=TERRAIN_TEXTURE_HEIGHT,texData=new Uint8Array(TX*TZ*4),roughData=new Uint8Array(TX*TZ*4),tex=new THREE.DataTexture(texData,TX,TZ),roughTex=new THREE.DataTexture(roughData,TX,TZ);
   tex.colorSpace=THREE.SRGBColorSpace;for(const q of [tex,roughTex]){q.magFilter=THREE.LinearFilter;q.minFilter=THREE.LinearFilter;q.generateMipmaps=false;q.needsUpdate=true;}
   const soilMicro=textureRepeat(microSurface("soil"),22,14),stoneMicro=textureRepeat(microSurface("rock"),2,2),plasterMicro=microSurface("plaster"),barkMicro=textureRepeat(microSurface("bark"),1,3),downMicro=microSurface("feather");
   const opticalField=fieldOpticalTexture(),opticalCloud={value:0};let lastOpticalField=-100;
   const soilMat=new THREE.MeshPhysicalMaterial({color:0xffffff,map:tex,roughnessMap:roughTex,normalMap:soilMicro.normalMap,normalScale:new THREE.Vector2(.40,.40),roughness:1,clearcoat:.15,clearcoatRoughness:.32});
-  const soilNoise=new Float32Array(TX*TZ);for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++)soilNoise[j*TX+i]=fbm(i*.22,j*.22,123)*.65+random01(i+j*TX+31784)*.35;
   // The soil mesh is physically unchanged. Only the portion that would
   // intersect a settled slab's exposed top is clipped from the colour pass.
   const foundationInv={value:buildingZones.map(()=>new THREE.Vector4())},foundationCenter={value:buildingZones.map(()=>new THREE.Vector2())},foundationPlane={value:buildingZones.map(()=>new THREE.Vector3())};
@@ -85,7 +85,6 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   };soilMat.customProgramCacheKey=()=>"island-foundation-clip-v1";augmentSoilShader(soilMat,opticalField,opticalCloud);
   const surface=tag(mesh(terrainGeo(),soilMat,scene,0,0,0,1,1,1,false),{kind:"ground"});
   const surfacePos=surface.geometry.attributes.position,baseVertexHeights=new Float64Array(surfacePos.count),vertexPoints=Array.from({length:surfacePos.count},(_,i)=>[surfacePos.getX(i),surfacePos.getZ(i)]);for(let i=0;i<vertexPoints.length;i++)baseVertexHeights[i]=baseTerrainHeight(vertexPoints[i]);
-  const soilRaster=createSoilRaster(TX,TZ,soilNoise,trailZ,random01,{extendTrail:true});
   // Subdivided natural cliff side. The upper boundary stays exactly aligned
   // with the shared terrain; lower geological strata vary independently.
   const edgeSamples=[];for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],n=Math.ceil(dist(a,b)/.25);for(let j=0;j<n;j++){const f=j/n;edgeSamples.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);}}
@@ -274,7 +273,6 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   for(let i=0;i<9;i++){const a=i*2.399963,r=.22+.46*random01(i+8203),size=.054+.046*random01(i+927);const o=mesh(padGeo,padMat,padRoot,pond.x+pond.rx*r*Math.cos(a),.052,pond.z+pond.rz*r*Math.sin(a),size,size,size,false);o.rotation.y=a;pads.push(o);}
   const puddleMat=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:1,ior:1.333,roughness:.18,clearcoat:.48,clearcoatRoughness:.18,side:THREE.DoubleSide,depthWrite:false});
   const groundWaterGeo=new THREE.BufferGeometry(),waterBase=terrainMesh(),waterPos=new Float32Array(waterBase.vertices),waterColors=new Float32Array(waterPos.length/3*4);groundWaterGeo.setAttribute("position",new THREE.BufferAttribute(waterPos,3));groundWaterGeo.setAttribute("color",new THREE.BufferAttribute(waterColors,4));const wetIndices=new Uint32Array(waterBase.indices.length),wetIndexAttribute=new THREE.BufferAttribute(wetIndices,1).setUsage(THREE.DynamicDrawUsage);groundWaterGeo.setIndex(wetIndexAttribute);const waterNormals=new Float32Array(waterPos.length);for(let i=1;i<waterNormals.length;i+=3)waterNormals[i]=1;groundWaterGeo.setAttribute("normal",new THREE.BufferAttribute(waterNormals,3));groundWaterGeo.setDrawRange(0,0);const groundWater=new THREE.Mesh(groundWaterGeo,puddleMat);groundWater.frustumCulled=false;groundWater.visible=false;scene.add(groundWater);reflectionHidden.push(groundWater);
-  const waterEligible=p=>onIsland(p)&&pondFactor(p)>1.06&&!buildingZones.some(b=>p[0]>=b.x1-.04&&p[0]<=b.x2+.04&&p[1]>=b.z1-.04&&p[1]<=b.z2+.04);
   // Sculpted organic duck proportions. Parametric volumes, layered feathers
   // and flexible foot webbing replace the earlier collection of simple balls.
   const duck=tag(new THREE.Group(),{kind:"duck"});scene.add(duck);duck.scale.setScalar(.94*DUCK_SCALE);canvas.dataset.duckLinearScale=String(DUCK_SCALE);
@@ -353,8 +351,31 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   let detailScale=1,fieldGrid=[],lastField=-100,lastTex=-100,lastGrass=-100,lastFieldCells=null;
   const cellAt=(x,z)=>gridAt(fieldGrid,Math.round(fieldFractionX(x)),Math.round(fieldFractionZ(z)));
   function staticHeight(p,base){return terrainHeight.offset?base+terrainHeight.offset(p):base;}
-  function updateGroundWater(){if(!fieldGrid.some(c=>c&&!c.pondCell&&(c.surfaceV+c.iceV)/.36>.001125&&waterEligible(c.p))){groundWater.visible=false;groundWaterGeo.setDrawRange(0,0);canvas.dataset.dynamicPuddles="0,0";return;}let visible=0,depth=0;const liquid=new THREE.Color(0x729ca3),frozen=new THREE.Color(0xd7e9e7);for(let i=0;i<waterPos.length/3;i++){const x=waterBase.vertices[3*i],z=waterBase.vertices[3*i+2],y=staticHeight([x,z],waterBase.vertices[3*i+1]),q=surfaceWaterSample((a,b)=>gridAt(fieldGrid,a,b),x,z,y,waterEligible);waterPos[3*i+1]=y+q.depth+.004;const c=color.copy(liquid).lerp(frozen,q.ice);waterColors[4*i]=c.r;waterColors[4*i+1]=c.g;waterColors[4*i+2]=c.b;waterColors[4*i+3]=q.alpha;if(q.alpha>.03){visible++;depth=Math.max(depth,q.depth);}}groundWater.visible=visible>0;groundWaterGeo.attributes.position.needsUpdate=true;groundWaterGeo.attributes.color.needsUpdate=true;let count=0;const idx=waterBase.indices;for(let i=0;i<idx.length;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];if(Math.max(waterColors[4*a+3],waterColors[4*b+3],waterColors[4*c+3])>0){wetIndices[count++]=a;wetIndices[count++]=b;wetIndices[count++]=c;}}groundWaterGeo.setDrawRange(0,count);wetIndexAttribute.needsUpdate=true;canvas.dataset.dynamicPuddles=visible+","+depth;}
-  function updateSoil(v){soilRaster.paint(fieldGrid,v.renderPalette,texData,roughData,{vegetation:true});tex.needsUpdate=roughTex.needsUpdate=true;updateGroundWater();}
+  let terrainWorker=null,terrainBuilder=null,terrainBusy=false,terrainNext=null,terrainLatest=null,terrainJobId=0,terrainMinimumId=0,terrainFirst=true,terrainWorkerFrames=0;
+  function applyTerrainFrame(result){
+    texData.set(result.tex);roughData.set(result.rough);tex.needsUpdate=roughTex.needsUpdate=true;
+    const q=result.water;groundWater.visible=q.visible>0;groundWaterGeo.setDrawRange(0,q.count);
+    if(q.pos){waterPos.set(q.pos);waterColors.set(q.colors);wetIndices.set(q.indices);groundWaterGeo.attributes.position.needsUpdate=true;groundWaterGeo.attributes.color.needsUpdate=true;wetIndexAttribute.needsUpdate=true;}
+    canvas.dataset.dynamicPuddles=q.visible+","+q.depth;
+  }
+  function computeTerrain(input){terrainBuilder??=createTerrainFrameBuilder(waterBase);return terrainBuilder(input);}
+  function terrainFailure(){
+    terrainWorker?.terminate();terrainWorker=null;terrainBusy=false;terrainNext=null;canvas.dataset.terrainThread="local";
+    if(!disposed&&terrainLatest){applyTerrainFrame(computeTerrain(terrainLatest));if(reducedMotion())draw(false);}
+  }
+  function sendTerrain(input){terrainBusy=true;try{terrainWorker.postMessage({id:++terrainJobId,input});}catch{terrainFailure();}}
+  if(typeof Worker==="function")try{
+    terrainWorker=new Worker(new URL("./island-terrain-worker.js?v=worker-1&layout="+ACTIVE_LAYOUT.id,import.meta.url),{type:"module",name:"island-terrain"});
+    terrainWorker.onmessage=({data:m})=>{if(disposed)return;if(m.error){terrainFailure();return;}terrainBusy=false;
+      if(m.id>=terrainMinimumId&&m.terrainRevision===terrainVersion){applyTerrainFrame(m.result);canvas.dataset.terrainWorkerFrames=String(++terrainWorkerFrames);if(reducedMotion())draw(false);}if(terrainNext){const next=terrainNext;terrainNext=null;sendTerrain(next);}};
+    terrainWorker.onerror=terrainFailure;terrainWorker.onmessageerror=terrainFailure;
+  }catch{}
+  canvas.dataset.terrainThread=terrainWorker?"worker":"local";
+  function updateSoil(v){const input={cells:v.fieldCells,palette:v.renderPalette,terrainRevision:v.terrainRevision||0};terrainLatest=input;
+    // First frame and deliberately paused point-inspection get immediate exact visuals.
+    if(terrainFirst||reducedMotion()||!terrainWorker){terrainFirst=false;terrainNext=null;terrainMinimumId=++terrainJobId;applyTerrainFrame(computeTerrain(input));return;}
+    if(terrainBusy)terrainNext=input;else sendTerrain(input);
+  }
   function smoothTurf(x,z){const fi=fieldFractionX(x),fj=fieldFractionZ(z),ix=Math.floor(fi),iz=Math.floor(fj),dx=fi-ix,dz=fj-iz;let total=0,grassShoot=0,snow=0,soilTemp=0,moisture=0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const c=gridAt(fieldGrid,ix+a,iz+b);if(!c)continue;const w=(a?dx:1-dx)*(b?dz:1-dz);total+=w;grassShoot+=w*(c.grassShoot??.0056);snow+=w*c.snow;soilTemp+=w*c.soilTemp;moisture+=w*c.moisture;}return total?{grassShoot:grassShoot/total,snow:snow/total,soilTemp:soilTemp/total,moisture:moisture/total}:cellAt(x,z);}
   function updateLitterGround(v){let count=0;for(const c of v.fieldCells){if(c.pondCell)continue;const fresh=c.freshLeafC||0,old=c.agedLeafC||0,total=fresh+old;if(total<.0002)continue;const n=Math.min(45,Math.ceil(total/.0006));for(let k=0;k<n&&count<leafGround.instanceMatrix.count;k++){const id=c.i*10009+c.j*601+k*13,x=c.p[0]+(random01(id+1)-.5)*.56,z=c.p[1]+(random01(id+2)-.5)*.56;if(!onIsland([x,z])||pondFactor([x,z])<1.04||buildingZones.some(b=>x>b.x1&&x<b.x2&&z>b.z1&&z<b.z2))continue;const aged=random01(id+3)<old/total;if(c.snow>.15&&random01(id+4)<c.snow)continue;const scale=(.065+random01(id+7)*.06)*(aged?.65:1)*Math.min(1,Math.sqrt(total/.0006));tmp.position.set(x,terrainHeight([x,z])+.012+Math.min(.045,total*.28)*random01(id+6),z);tmp.rotation.set(-Math.PI/2+.18*(random01(id+9)-.5),0,random01(id+10)*6.28);tmp.scale.set(scale,scale*(aged?.74:1.1),scale);tmp.updateMatrix();leafGround.setMatrixAt(count,tmp.matrix);color.set(aged?0x70533a:0xc69542).lerp(scratch.set(0x8f613c),random01(id+11)*.65+c.moisture*.18);leafGround.setColorAt(count++,color);}}leafGround.count=count;leafGround.instanceMatrix.needsUpdate=true;if(leafGround.instanceColor)leafGround.instanceColor.needsUpdate=true;canvas.dataset.groundLitter=String(count);}
   function updateAirLitter(v){let count=0;for(const p of v.fallingLeaves||[]){if(count>=100)break;tmp.position.set(p.x,p.y,p.z);tmp.rotation.set(p.age*2.4+p.phase,p.phase+p.age*.9,Math.sin(p.phase+p.age*4)*.8);const s=p.tree===0?.085:.14;tmp.scale.set(s,s*(p.tree===0?1.8:1.1),s);tmp.updateMatrix();leafAir.setMatrixAt(count,tmp.matrix);color.set(p.tree===0?0x856d40:0xc69847);leafAir.setColorAt(count++,color);}leafAir.count=count;leafAir.instanceMatrix.needsUpdate=true;if(leafAir.instanceColor)leafAir.instanceColor.needsUpdate=true;canvas.dataset.fallingLeaves=String(count);}
@@ -446,7 +467,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     const gas=gasEmitter.sample(t,(aq.carbon?.methaneFlux||0)*45,reducedMotion()||v.iceCover>.65);let gasCount=0;for(const d of gas){if(gasCount>=22||eco.pondLiquid<.01)break;const angle=random01(d.id+583)*6.283,r=Math.sqrt(random01(d.id+728))*.64*extent,x=pond.x+Math.cos(angle)*pond.rx*r,z=pond.z+Math.sin(angle)*pond.rz*r,age=clamp(t-d.born,0,1),y=terrainHeight([x,z])+.02+(level-terrainHeight([x,z])-.02)*age;if(y>=level-.005)continue;tmp.position.set(x,y,z);tmp.rotation.set(0,0,0);tmp.scale.setScalar(.012+.012*random01(d.id+886));tmp.updateMatrix();gasBubble.setMatrixAt(gasCount++,tmp.matrix);}gasBubble.count=gasCount;gasBubble.instanceMatrix.needsUpdate=true;canvas.dataset.pondGasBubbles=String(gasCount);
     const bed=terrainHeight(v.duckPos),swim=v.iceCover>.58||eco.pondLiquid<.01||(ACTIVE_LAYOUT.expanded&&pondFactor(v.duckPos)>extent)?0:clamp((level-bed)/(.17*DUCK_SCALE),0,1)*(1-smooth(v.iceCover/.58));const dead=v.duckLifecycle?.phase&&v.duckLifecycle.phase!=="alive",hop=dead?-1:(t-v.hop)/.55,jump=hop>=0&&hop<1?Math.sin(hop*Math.PI)*.48*DUCK_SCALE:0,walk=v.walking&&!reducedMotion(),stride=walk?Math.sin(t*12/Math.sqrt(DUCK_SCALE)):0;
     duck.position.set(v.duckPos[0],bed*(1-swim)+level*swim+jump-swim*.15*DUCK_SCALE,v.duckPos[1]);duck.rotation.y=-v.duckYaw;duck.visible=v.duckLifecycle?.phase!=="decomposed";duck.scale.setScalar(.94*DUCK_SCALE*(dead?Math.max(.20,Math.cbrt(Math.max(0,1-(v.duckLifecycle.returnedC||0)/Math.max(1e-12,v.duckLifecycle.initialC)))):1));duckBody.position.y=Math.abs(stride)*.025;duckBody.rotation.z=walk?stride*.027:0;head.rotation.z=t<v.peckUntil&&!reducedMotion()?-Math.abs(Math.sin(t*10))*.27:0;tail.rotation.y=Math.sin(t*3)*.08;wings.forEach((g,i)=>g.rotation.x=(i?1:-1)*stride*.09);feet.forEach((f,i)=>{f.visible=swim<.45;f.position.x=(i?1:-1)*stride*.12;f.position.y=Math.max(0,(i?1:-1)*stride)*.07;});eyes.forEach(e=>e.scale.y=t%5.9>5.74?.010:.064);plumage.color.set(0xf4d36a).lerp(scratch.set(0xad9057),v.duckWet*.28);wingMat.roughness=.76-v.duckWet*.20;plumage.roughness=.73-v.duckWet*.17;if(dead){duckBody.position.y=0;duckBody.rotation.z=-.18;head.rotation.z=-.42;tail.rotation.y=0;eyes.forEach(e=>e.scale.y=.010);feet.forEach(f=>f.visible=false);plumage.color.set(0xb6a479);}
-    const visiblePeople=people.update(v,terrainHeight,buildings,reducedMotion());canvas.dataset.residentsVisible=String(visiblePeople);canvas.dataset.residentOpacity=people.models.map(m=>m.root.visible?m.materials[0].opacity:0).join(",");canvas.dataset.residentStates=(v.residents||[]).map(r=>r.mode).join(",");
+    const visiblePeople=people.update(v,terrainHeight,buildings,reducedMotion());canvas.dataset.residentsVisible=String(visiblePeople);canvas.dataset.residentBatches=String(people.batches.filter(b=>b.mesh.count>0).length);canvas.dataset.residentInstances=String(people.batches.reduce((n,b)=>n+b.mesh.count,0));canvas.dataset.residentOpacity=people.models.map(m=>m.root.visible?m.materials[0].opacity:0).join(",");canvas.dataset.residentStates=(v.residents||[]).map(r=>r.mode).join(",");
     syncItems(v);const inspected=v.worldItems.find(o=>o.id===hoverId);hoverRing.visible=!!inspected;if(inspected)hoverRing.position.set(inspected.p[0],terrainHeight(inspected.p)+.068,inspected.p[1]);
     aimGuide.visible=!!aim;
     if(aim){const {p,kind,strength}=aim,r=["rain","wind","heat","cold","shade"].includes(kind)?1.65+.65*strength:kind==="nutrient"?.55:Math.max(.22,(Math.round(1+strength*3)-1)*.19);
@@ -486,5 +507,5 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     return null;
   }
   const contextLost=e=>{e.preventDefault();onLost();};canvas.addEventListener("webglcontextlost",contextLost);let disposed=false;
-  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,setZoom,homeAngle,revision:THREE.REVISION,dispose(){if(disposed)return;disposed=true;canvas.removeEventListener("webglcontextlost",contextLost);const geos=new Set(),mats=new Set(),textures=new Set(cloudTextures);scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){mats.add(m);for(const x of Object.values(m))if(x?.isTexture)textures.add(x);}});for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();opticalField.dispose();pondOptics.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss();}});
+  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,setZoom,homeAngle,revision:THREE.REVISION,dispose(){if(disposed)return;disposed=true;terrainWorker?.terminate();terrainWorker=null;canvas.removeEventListener("webglcontextlost",contextLost);const geos=new Set(),mats=new Set(),textures=new Set(cloudTextures);scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){mats.add(m);for(const x of Object.values(m))if(x?.isTexture)textures.add(x);}});for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();opticalField.dispose();pondOptics.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss();}});
 }

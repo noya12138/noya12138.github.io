@@ -15,5 +15,5 @@ export function createIslandLayout(id="compact"){
  let cellCount=0;for(let i=0;i<fieldColumns;i++)for(let j=0;j<fieldRows;j++)if(polygonContains(outline,fieldPoint(i,j)))cellCount++;
  return Object.freeze({id,expanded,mosaic,sx,sz,areaScale,outline,fieldOrigin:Object.freeze(fieldOrigin),fieldColumns,fieldRows,fieldPoint,offset:Object.freeze(offset),cellCount,textureBounds,terrainBounds,navOrigin,navWidth,navDepth});
 }
-const requested=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("layout"):typeof process!=="undefined"?process.env.ISLAND_LAYOUT:null;
+const requested=typeof location!=="undefined"?new URLSearchParams(location.search).get("layout"):typeof process!=="undefined"?process.env.ISLAND_LAYOUT:null;
 export const ACTIVE_LAYOUT=createIslandLayout(requested==="mosaic"?"mosaic":requested==="expanded"?"expanded":"compact");

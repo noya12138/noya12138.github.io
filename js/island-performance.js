@@ -1,5 +1,5 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-36";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=worker-1";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=worker-1";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;
@@ -30,6 +30,22 @@ export function createFieldSnapshotter(cells){
    current[i]=Object.freeze(next);counts[i]=count;changed=true;
   }
   if(changed)previous=Object.freeze(current);return previous;
+ };
+}
+// Explicit browser display/inspection contract. Solver checkpoints retain every field.
+export const RENDER_FIELD_KEYS=Object.freeze("i j p pondCell height meshRelief relief moisture nutrient soilTemp rootOxygen shelter compaction surfaceDepth water ice snow surfaceV iceV grassHabitat grassShoot mossC erosion freshLeafC agedLeafC fungalC woodC woodAz airCloud airHumidity cloudBase cloudTop cloudWater cloudRain cloudSnow cloudWindX cloudWindZ rain wind windX windZ flowRate flowTo".split(" "));
+export function createRenderFieldSnapshotter(cells){
+ let prior=null;
+ return ()=>{
+  let changed=!prior;const current=new Array(cells.length);
+  for(let i=0;i<cells.length;i++){
+   const c=cells[i],old=prior?.[i];let same=!!old;
+   if(same)for(const key of RENDER_FIELD_KEYS)if(!sameValue(c[key],old[key])){same=false;break;}
+   if(same){current[i]=old;continue;}
+   const next={};for(const key of RENDER_FIELD_KEYS)next[key]=old&&sameValue(c[key],old[key])?old[key]:immutableCopy(c[key]);
+   current[i]=Object.freeze(next);changed=true;
+  }
+  if(changed)prior=Object.freeze(current);return prior;
  };
 }
 const C=(x,a,b)=>Math.max(a,Math.min(b,x));

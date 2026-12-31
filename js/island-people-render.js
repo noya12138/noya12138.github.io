@@ -30,10 +30,21 @@ export function createPeople(scene,layout){
   const unique=new Map(),fading=[];root.traverse(o=>{if(!o.isMesh)return;const original=o.material;if(!unique.has(original))unique.set(original,original.clone());o.material=unique.get(original);fading.push({mesh:o,shadow:o.castShadow});});
   root.visible=false;return {root,body,fading,materials:[...unique.values()],hips,torso,jacket,head,hat,hairCap,scarf,legs,arms,satchel,umbrella,lantern,shirt:unique.get(shirt),coat:unique.get(coat),umbrellaMat:unique.get(umbrellaMat),base:colors[id%5]};
  });
+ // Pool opaque articulated pieces across residents. Source meshes retain
+ // their exact joints and remain raycast targets on layer 1; translucent
+ // arrivals use their original meshes for correct independent fade/sorting.
+ const batches=new Map();
+ for(const model of models)for(const part of model.fading){
+  const o=part.mesh,m=o.material,key=[o.geometry.uuid,m.roughness,m.metalness,m.emissive.getHex(),m.emissiveIntensity,part.shadow,o.receiveShadow].join("|");
+  let b=batches.get(key);if(!b){const mat=m.clone();mat.color.set(0xffffff);mat.opacity=1;mat.transparent=false;mat.depthWrite=true;b={geometry:o.geometry,material:mat,cast:part.shadow,receive:o.receiveShadow,capacity:0,count:0};batches.set(key,b);}
+  b.capacity++;part.batch=b;part.instance=-1;
+ }
+ for(const b of batches.values()){const m=new THREE.InstancedMesh(b.geometry,b.material,b.capacity);m.frustumCulled=false;m.castShadow=b.cast;m.receiveShadow=b.receive;m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);b.mesh=m;scene.add(m);}
+ function shown(o,root){for(let p=o;p;p=p.parent){if(!p.visible)return false;if(p===root)return true;}return false;}
  const rot=new THREE.Vector3(),wetColor=new THREE.Color(0x434b48);
  function update(v,terrainHeight,buildings,reduced){
-  let actual=0;
-  for(let i=0;i<models.length;i++){const m=models[i],p=v.residents?.[i];m.root.visible=!!p?.visible;if(!p?.visible)continue;actual++;
+  let actual=0;for(const b of batches.values())b.count=0;
+  for(let i=0;i<models.length;i++){const m=models[i],p=v.residents?.[i];m.root.visible=!!p?.visible;for(const part of m.fading)part.instance=-1;if(!p?.visible)continue;actual++;
    const alpha=p.arrival??1,fade=alpha<.999;for(const mat of m.materials){if(mat.transparent!==fade){mat.transparent=fade;mat.depthWrite=!fade;mat.needsUpdate=true;}mat.opacity=alpha;}for(const o of m.fading)o.mesh.castShadow=o.shadow&&alpha>.5;
    const [x,z]=p.p;let y=terrainHeight([x,z]);
    if(p.distance<.75){const b=buildings[p.building],home=layout.plans[i].home;rot.set(home[0],.09,home[1]).applyQuaternion(b.group.quaternion).add(b.group.position);y=rot.y*(1-smooth(p.distance/.75))+y*smooth(p.distance/.75);}
@@ -44,8 +55,10 @@ export function createPeople(scene,layout){
    m.shirt.color.set(m.base).lerp(wetColor,wet*.25);m.coat.color.copy(m.shirt.color).multiplyScalar(p.coat?.86:1);
    for(let j=0;j<2;j++){const s=j===0?1:-1,leg=m.legs[j],arm=m.arms[j];leg.hip.rotation.x=s*stride*.58;leg.knee.rotation.x=walk?Math.max(0,-s*stride)*.62:0;arm.a.rotation.x=(j===1&&p.umbrella)?-.82:(j===0&&p.lantern)?-.25:-s*stride*.42;arm.elbow.rotation.x=(j===1&&p.umbrella)?-.7:-.13;arm.sleeve.visible=!p.shortSleeves;arm.forearm.visible=p.shortSleeves;}
    m.umbrella.rotation.z=(v.weatherNow.wind||0)*.10;m.head.rotation.y=p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):0;
+   if(fade){for(const part of m.fading)part.mesh.layers.set(0);}else{m.root.updateMatrixWorld(true);for(const part of m.fading){const o=part.mesh;o.layers.set(1);if(!shown(o,m.root))continue;const b=part.batch,index=b.count++;b.mesh.setMatrixAt(index,o.matrixWorld);b.mesh.setColorAt(index,o.material.color);part.instance=index;}}
   }
+  for(const b of batches.values()){b.mesh.count=b.count;if(b.count){b.mesh.instanceMatrix.needsUpdate=true;if(b.mesh.instanceColor)b.mesh.instanceColor.needsUpdate=true;}}
   return actual;
  }
- return {models,update};
+ return {models,update,batches:[...batches.values()]};
 }

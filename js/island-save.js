@@ -1,4 +1,4 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=worker-1";
 import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=behavior-1";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
@@ -39,13 +39,13 @@ export function createIslandSave(storage){
     if(initial!==null||backup!==null)blocked=true;
     return blocked?"Save unavailable · existing data retained":"Local autosave ready";
   }
-  function save(world,{force=false}={}){
+  function save(world,{force=false,prepared=null}={}){
     if(blocked)return {ok:false,message:"Autosave paused · stored data protected"};
     if(!world.snapshot().physics?.enabled)return {ok:false,message:"Waiting for 3D world"};
-    if(!force&&world.snapshot().revision===revision)return {ok:true,skipped:true};
+    if(world.snapshot().revision<revision||!force&&world.snapshot().revision===revision)return {ok:true,skipped:true};
     try{
       if(storage.getItem(SAVE_KEY)!==initial){blocked=true;return {ok:false,message:"Autosave paused · another tab saved"};}
-      const next=encodeCheckpoint(world.saveState());
+      const next=prepared??encodeCheckpoint(world.saveState());
       // Backup failure (quota, security) must not destroy the current save.
       if(lastGood!==null&&storage.getItem(BACKUP_KEY)!==lastGood)storage.setItem(BACKUP_KEY,lastGood);
       storage.setItem(SAVE_KEY,next);
@@ -53,7 +53,8 @@ export function createIslandSave(storage){
       return {ok:true,message:"Saved locally · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})};
     }catch{return {ok:false,message:"Autosave failed · previous save retained"};}
   }
-  return {options,accept,save};
+  function savePrepared(raw,rev,{force=false}={}){if(typeof raw!=="string"||!Number.isSafeInteger(rev)||rev<0)return {ok:false,message:"Invalid prepared checkpoint"};return save({snapshot:()=>({revision:rev,physics:{enabled:true}})},{force,prepared:raw});}
+  return {options,accept,save,savePrepared};
 }
 
 
@@ -80,13 +81,13 @@ export function createExpandedIslandSave(indexedDB){
   };
  });
  function accept(option,world){if(option){lastGood=option.raw;revision=world.snapshot().revision;return blocked?"Expanded restore — autosave paused":option.isBackup?"Expanded backup restored":"Expanded world restored";}if(initial!==null||backup!==null)blocked=true;return blocked?"Expanded save unavailable — earlier data retained":"Expanded autosave ready";}
- async function save(world,{force=false}={}){
+ async function save(world,{force=false,prepared=null}={}){
   await ready;
   if(blocked||!db)return {ok:false,message:"Expanded autosave paused — stored data protected"};
   if(pending)return {ok:true,skipped:true};
   if(!world.snapshot().physics?.enabled)return {ok:false,message:"Waiting for 3D world"};
-  const rev=world.snapshot().revision;if(!force&&rev===revision)return {ok:true,skipped:true};
-  let next;try{next=encodeCheckpoint(world.saveState());}catch{return {ok:false,message:"Expanded checkpoint failed — previous save retained"};}
+  const rev=world.snapshot().revision;if(rev<revision||!force&&rev===revision)return {ok:true,skipped:true};
+  let next;try{next=prepared??encodeCheckpoint(world.saveState());}catch{return {ok:false,message:"Expanded checkpoint failed — previous save retained"};}
   pending=true;return new Promise(resolve=>{
    let conflict=false,prior=lastGood;
    const finish=result=>{pending=false;resolve(result);};
@@ -97,7 +98,8 @@ export function createExpandedIslandSave(indexedDB){
    }catch{finish({ok:false,message:"Expanded autosave failed — previous save retained"});}
   });
  }
- return {ready,options,accept,save,canBootstrap:()=>!blocked&&initial===null&&backup===null};
+ function savePrepared(raw,rev,{force=false}={}){if(typeof raw!=="string"||!Number.isSafeInteger(rev)||rev<0)return Promise.resolve({ok:false,message:"Invalid prepared checkpoint"});return save({snapshot:()=>({revision:rev,physics:{enabled:true}})},{force,prepared:raw});}
+ return {ready,options,accept,save,savePrepared,canBootstrap:()=>!blocked&&initial===null&&backup===null};
 }
 // A read-only source for a one-time expansion. Never modifies localStorage;
 // current is preferred, backup can be tried if current fails validation.

@@ -1,19 +1,19 @@
-import {faunaC,faunaN} from "./island-food-web.js?v=layout-36";
-import {forestCellC,forestCellN} from "./island-forest.js?v=layout-36";
-import {seedBankC,seedBankN} from "./island-habitat.js?v=layout-36";
+import {faunaC,faunaN} from "./island-food-web.js?v=worker-1";
+import {forestCellC,forestCellN} from "./island-forest.js?v=worker-1";
+import {seedBankC,seedBankN} from "./island-habitat.js?v=worker-1";
 // Explicit compact -> expanded domain migration, never weather/resource
 // replenishment. All old concentrations and inventories are retained; only
 // the geographically new cells and organisms add a documented baseline.
-import {createIslandLayout,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-36";
-import {ENV} from "./island-environment.js?v=layout-36";
-import {landEnthalpy,equilibratePorePhase,equilibrateSurfacePhase} from "./island-transport.js?v=layout-36";
-import {landCarbon,landOrganicN} from "./island-aquatic-carbon.js?v=layout-36";
-import {soilLifeC,soilLifeN} from "./island-soil-life.js?v=layout-36";
-import {turfCarbon} from "./island-vegetation.js?v=layout-36";
+import {createIslandLayout,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=worker-1";
+import {ENV} from "./island-environment.js?v=worker-1";
+import {landEnthalpy,equilibratePorePhase,equilibrateSurfacePhase} from "./island-transport.js?v=worker-1";
+import {landCarbon,landOrganicN} from "./island-aquatic-carbon.js?v=worker-1";
+import {soilLifeC,soilLifeN} from "./island-soil-life.js?v=worker-1";
+import {turfCarbon} from "./island-vegetation.js?v=worker-1";
 import {nutrientN} from "./island-litter.js?v=ecology-8";
-import {biomassTotal,itemCarbon} from "./island-biology.js?v=layout-36";
-import {P_FIELDS} from "./island-chemistry.js?v=layout-36";
-import {residentPosition} from "./island-residents.js?v=layout-36";
+import {biomassTotal,itemCarbon} from "./island-biology.js?v=worker-1";
+import {P_FIELDS} from "./island-chemistry.js?v=worker-1";
+import {residentPosition} from "./island-residents.js?v=worker-1";
 const C=(x,a,b)=>Math.max(a,Math.min(b,x)),key=(i,j)=>i+","+j,sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0);
 const cellWater=c=>c.soilV+c.surfaceV+c.snowV+c.iceV+c.groundV+(c.vadoseV||0)+c.cloudWater;
 const cellC=c=>c.soilCarbon+c.humusC+c.freshLeafC+c.agedLeafC+landCarbon(c)+turfCarbon(c)+soilLifeC(c)+seedBankC(c)+forestCellC(c)+faunaC(c);
