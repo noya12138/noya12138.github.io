@@ -24,6 +24,25 @@ export function faceGraph(width,height,mask=null){
   }
   return {width,height,count,ids,from:from.subarray(0,n),to:to.subarray(0,n),axis:axis.subarray(0,n),boundaryCells:boundaryCells.subarray(0,b),boundarySides:boundarySides.subarray(0,b)};
 }
+// Sparse typed-array transfer queue. One operation can carry any subset of
+// stocks; no big graph of per-cell JS objects is needed. Grow geometrically,
+// reuse across intervals. Port names are interned once.
+export function createFluxBatch(fieldCount,capacity=1024,terms=capacity*4){
+ if(!Number.isSafeInteger(fieldCount)||fieldCount<=0||fieldCount>65535||!Number.isSafeInteger(capacity)||capacity<=0||!Number.isSafeInteger(terms)||terms<=0)throw Error("Invalid batch capacity");
+ let from=new Int32Array(capacity),to=new Int32Array(capacity),port=new Int32Array(capacity),offset=new Int32Array(capacity+1),indices=new Uint16Array(terms),values=new Float64Array(terms),size=0,used=0;
+ const ports=[],portIds=new Map(),grow=(source,n)=>{const next=new source.constructor(n);next.set(source);return next;};
+ function add(a,b,keys,q,tag=null){
+  if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<BOUNDARY||b<BOUNDARY||keys.length!==q.length||!keys.length||a===BOUNDARY&&b===BOUNDARY||((a===BOUNDARY||b===BOUNDARY)&&(typeof tag!=="string"||!tag)))throw Error("Invalid sparse exchange");
+  for(let k=0;k<keys.length;k++){if(!Number.isSafeInteger(keys[k])||keys[k]<0||keys[k]>=fieldCount||!Number.isFinite(q[k]))throw Error("Invalid sparse term");for(let m=0;m<k;m++)if(keys[k]===keys[m])throw Error("Duplicate sparse term");}
+  if(size===from.length){const n=from.length*2;from=grow(from,n);to=grow(to,n);port=grow(port,n);offset=grow(offset,n+1);}
+  if(used+keys.length>indices.length){const n=Math.max(used+keys.length,indices.length*2);indices=grow(indices,n);values=grow(values,n);}
+  let id=-1;if(a===BOUNDARY||b===BOUNDARY){if(!portIds.has(tag)){portIds.set(tag,ports.length);ports.push(tag);}id=portIds.get(tag);}
+  from[size]=a;to[size]=b;port[size]=id;offset[size]=used;indices.set(keys,used);values.set(q,used);used+=keys.length;offset[++size]=used;
+ }
+ function reset(){size=used=0;offset[0]=0;}
+ function view(){return {from,to,port,offset,indices,values,size,used,ports,fieldCount};}
+ return {add,reset,view};
+}
 // Fields are extensive SI quantities, not concentrations. A packet represents
 // a physical transfer carrying all constituents together. Outgoing packets use
 // the same donor snapshot, and share one limiting factor if any mass/energy
@@ -43,45 +62,44 @@ export function createVolumeLedger(count,schema,initial={}){
   const outgoing=names.map(()=>new Float64Array(count)),delta=names.map(()=>new Float64Array(count)),factors=new Float64Array(count);
   let steps=0;
   function checkId(i){if(!Number.isSafeInteger(i)||i<BOUNDARY||i>=count)throw Error("Invalid control volume");}
+  const buffer=createFluxBatch(names.length),groupIndex=groups.map(g=>groupNames.indexOf(g)),sums=new Float64Array(groupNames.length),magnitudes=new Float64Array(groupNames.length);
   function step(packets,reactions=[]){
+    buffer.reset();
+    for(const p of packets){if(p.from===p.to||p.q.length!==names.length)throw Error("Invalid transfer packet");const keys=[],q=[];for(let k=0;k<names.length;k++){if(!Number.isFinite(p.q[k]))throw Error("Invalid transfer amount");if(p.q[k]!==0){keys.push(k);q.push(p.q[k]);}}checkId(p.from);checkId(p.to);if(keys.length)buffer.add(p.from,p.to,keys,q,p.port);}
+    for(const r of reactions){if(r.cell<0||r.q.length!==names.length)throw Error("Invalid local conversion");checkId(r.cell);const keys=[],q=[];for(let k=0;k<names.length;k++){if(!Number.isFinite(r.q[k]))throw Error("Invalid local conversion");if(r.q[k]!==0){keys.push(k);q.push(r.q[k]);}}if(keys.length)buffer.add(r.cell,r.cell,keys,q);}
+    return stepBatch(buffer);
+  }
+  function stepBatch(batch){
+    const {from,to,port,offset,indices,values,size,ports:tags,fieldCount}=batch.view();
+    if(fieldCount!==names.length)throw Error("Batch schema mismatch");
     for(const a of outgoing)a.fill(0);for(const a of delta)a.fill(0);factors.fill(1);
-    for(const p of packets){
-      checkId(p.from);checkId(p.to);
-      if(p.from===p.to||((p.from===BOUNDARY||p.to===BOUNDARY)&&(!p.port||typeof p.port!=="string"))||p.q.length!==names.length)throw Error("Invalid transfer packet");
-      for(let k=0;k<names.length;k++){
-        const q=p.q[k];if(!Number.isFinite(q)||nonnegative[k]&&q<0)throw Error("Invalid transfer amount");
-        if(nonnegative[k]&&p.from!==BOUNDARY){outgoing[k][p.from]+=q;if(!Number.isFinite(outgoing[k][p.from]))throw Error("Nonfinite donor demand");}
+    for(let op=0;op<size;op++){
+      const a=from[op],b=to[op],reaction=a===b;checkId(a);checkId(b);if(reaction){if(a<0)throw Error("Invalid local conversion");sums.fill(0);magnitudes.fill(0);}
+      for(let j=offset[op];j<offset[op+1];j++){
+        const k=indices[j],q=values[j];
+        if(!Number.isFinite(q)||!reaction&&nonnegative[k]&&q<0)throw Error("Invalid transfer amount");
+        if(reaction){const g=groupIndex[k];sums[g]+=q;magnitudes[g]+=Math.abs(q);}
+        const demand=reaction?-q:q;
+        if(a!==BOUNDARY&&nonnegative[k]&&demand>0){outgoing[k][a]+=demand;if(!Number.isFinite(outgoing[k][a]))throw Error("Nonfinite donor demand");}
       }
+      if(reaction)for(let g=0;g<groupNames.length;g++)if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])throw Error("Unbalanced conversion "+groupNames[g]);
     }
-    // Local reaction amounts are signed changes to extensive stocks. Each
-    // conserved group (e.g. thermal + chemical + kinetic energy in joules)
-    // must balance independently. Species transformations must carry explicit
-    // elemental mass groups, not arbitrary source terms.
-    for(const r of reactions){
-      checkId(r.cell);if(r.cell<0||r.q.length!==names.length)throw Error("Invalid local conversion");
-      for(const g of groupNames){const values=r.q.filter((_,k)=>groups[k]===g);if(values.some(q=>!Number.isFinite(q))||Math.abs(stableSum(values))>8*Number.EPSILON*stableSum(values.map(Math.abs)))throw Error("Unbalanced conversion "+g);}
-      for(let k=0;k<names.length;k++)if(nonnegative[k]&&r.q[k]<0){outgoing[k][r.cell]-=r.q[k];if(!Number.isFinite(outgoing[k][r.cell]))throw Error("Nonfinite reaction demand");}
+    for(let k=0;k<names.length;k++)if(nonnegative[k]){const source=fields[names[k]],demand=outgoing[k];for(let i=0;i<count;i++)if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}
+    for(let op=0;op<size;op++){
+      const a=from[op],b=to[op],f=a===BOUNDARY?1:factors[a];
+      for(let j=offset[op];j<offset[op+1];j++){const d=delta[indices[j]],q=values[j]*f;if(a===b)d[a]+=q;else pairFlux(d,a,b,q);}
     }
-    for(let k=0;k<names.length;k++)if(nonnegative[k]){
-      const source=fields[names[k]],demand=outgoing[k];for(let i=0;i<count;i++)if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);
-    }
-    for(const p of packets){
-      const f=p.from===BOUNDARY?1:factors[p.from];
-      for(let k=0;k<names.length;k++)pairFlux(delta[k],p.from,p.to,p.q[k]*f);
-    }
-    for(const r of reactions){const f=factors[r.cell];for(let k=0;k<names.length;k++)delta[k][r.cell]+=r.q[k]*f;}
-    // Validate all final stocks before changing any persistent state or boundary
-    // account. Roundoff of a bounded donor uses a documented ULP tolerance;
-    // a materially negative or non-finite result is an error, not a clamp.
     for(let k=0;k<names.length;k++)for(let i=0;i<count;i++){
       const a=fields[names[k]][i],d=delta[k][i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);
       if(!Number.isFinite(v)||(nonnegative[k]&&v< -16*Number.EPSILON*scale))throw Error("Invalid resulting stock "+names[k]);
     }
-    for(const p of packets)if(p.from===BOUNDARY||p.to===BOUNDARY){
-      const port=p.port;if(!Object.hasOwn(ports,port)){ports[port]=Object.fromEntries(names.map(k=>[k,0]));corrections[port]=Object.fromEntries(names.map(k=>[k,0]));}
-      const f=p.from===BOUNDARY?1:-factors[p.from];for(let k=0;k<names.length;k++)compensatedAdd(ports[port],corrections[port],names[k],f*p.q[k]);
+    for(let op=0;op<size;op++){
+      const a=from[op],b=to[op];if(a!==b&&a!==BOUNDARY&&b!==BOUNDARY)continue;
+      const reaction=a===b,tag=tags[port[op]],f=a===BOUNDARY?1:factors[a];
+      if(!reaction&&!Object.hasOwn(ports,tag)){ports[tag]=Object.fromEntries(names.map(k=>[k,0]));corrections[tag]=Object.fromEntries(names.map(k=>[k,0]));}
+      const totals=reaction?conversion:ports[tag],correction=reaction?conversionCorrection:corrections[tag],sign=reaction||a===BOUNDARY?1:-1;
+      for(let j=offset[op];j<offset[op+1];j++)compensatedAdd(totals,correction,names[indices[j]],sign*f*values[j]);
     }
-    for(const r of reactions){const f=factors[r.cell];for(let k=0;k<names.length;k++)compensatedAdd(conversion,conversionCorrection,names[k],r.q[k]*f);}
     for(let k=0;k<names.length;k++)for(let i=0;i<count;i++){const a=fields[names[k]],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
     steps++;return factors;
   }
@@ -100,5 +118,5 @@ export function createVolumeLedger(count,schema,initial={}){
     for(const p of Object.keys(ports)){delete ports[p];delete corrections[p];}
     Object.assign(ports,structuredClone(saved.ports));Object.assign(corrections,structuredClone(saved.corrections));steps=saved.steps;
   }
-  return {fields,step,audit,save,restore};
+  return {fields,step,stepBatch,audit,save,restore};
 }

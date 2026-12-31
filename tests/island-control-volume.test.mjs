@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createVolumeLedger,faceGraph,pairFlux,BOUNDARY} from "../js/island-control-volume.js";
+import {createVolumeLedger,createFluxBatch,faceGraph,pairFlux,BOUNDARY} from "../js/island-control-volume.js";
 const schema=[{name:"mass",group:"water"},{name:"heat",group:"energy",nonnegative:false},{name:"chemical",group:"energy"},{name:"kinetic",group:"energy"},{name:"px",nonnegative:false}];
 const initial={mass:[10,0,0],heat:[-20,0,0],chemical:[100,0,0],kinetic:[0,0,0],px:[2,0,0]};
 const close=(a,b,t=1e-12)=>assert(Math.abs(a-b)<=t,Math.abs(a-b)+" residual");
@@ -29,4 +29,20 @@ test("open boundaries, signed enthalpy, and save/restore ledger remain independe
 test("110,000 active 1m cells and 219,000 faces fit compact typed-array topology",()=>{
  const start=performance.now(),g=faceGraph(440,250);assert.equal(g.count,110000);assert.equal(g.from.length,219310);assert.equal(g.boundaryCells.length,1380);
  console.log("Grid initialization ms",Math.round(performance.now()-start),"typed bytes",[g.ids,g.from,g.to,g.axis,g.boundaryCells,g.boundarySides].reduce((s,a)=>s+a.byteLength,0));
+});
+
+test("sparse and dense paths produce identical checkpoints with boundary and reaction",()=>{
+ const a=createVolumeLedger(3,schema,initial),b=createVolumeLedger(3,schema,initial),batch=createFluxBatch(schema.length,1,1);
+ const packets=[{from:0,to:1,q:[3,-6,30,0,.6]},{from:BOUNDARY,to:2,port:"sun",q:[0,8,0,0,0]}],reactions=[{cell:0,q:[0,50,-50,0,0]}];
+ batch.add(0,1,[0,1,2,4],[3,-6,30,.6]);batch.add(BOUNDARY,2,[1],[8],"sun");batch.add(0,0,[1,2],[50,-50]);
+ a.step(packets,reactions);b.stepBatch(batch);assert.deepEqual(a.save(),b.save());
+ batch.reset();batch.add(1,1,[1],[10]);const before=b.save();assert.throws(()=>b.stepBatch(batch),/Unbalanced/);assert.deepEqual(b.save(),before);
+});
+test("full regional grid processes one real conservative packet per internal face",()=>{
+ const g=faceGraph(440,250),count=g.count,water=new Float64Array(count).fill(1),heat=new Float64Array(count).fill(41860);
+ const w=createVolumeLedger(count,[{name:"water"},{name:"heat",group:"energy",nonnegative:false}],{water,heat}),batch=createFluxBatch(2,g.from.length,2*g.from.length);
+ const fields=[0,1],amount=[.1,4186],start=performance.now();for(let j=0;j<g.from.length;j++)batch.add(g.from[j],g.to[j],fields,amount);
+ const build=performance.now()-start,t=performance.now();w.stepBatch(batch);const elapsed=performance.now()-t,a=w.audit();
+ close(a.conserved.water.residual,0,1e-8);close(a.conserved.energy.residual,0,1e-5);assert(w.fields.water.every(x=>x>=0));
+ console.log("Full region face exchange",{cells:count,faces:g.from.length,buildMs:+build.toFixed(2),solveMs:+elapsed.toFixed(2)});
 });
