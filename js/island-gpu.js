@@ -1,8 +1,9 @@
+import {clampViewZoom,viewProjection} from "./island-camera.js?v=zoom-1";
 import {lowPlantState,treeBoleGeometry,BOLE_TOP,TREE_TOP} from "./island-allometry.js?v=layout-36";
 import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
 import {WORLD} from "./island-core.js?v=layout-36";
 import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-36";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-36";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-36-zoom1";
 import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-36";
 import {surfaceWaterSample} from "./island-surface-water.js?v=layout-36";
 import {createPeople} from "./island-people-render.js?v=behavior-1";
@@ -30,7 +31,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-10,10,6,-6,.1,100);
   const cameraHome=new THREE.Vector3(10,11.77,16),cameraTarget=new THREE.Vector3(0,.02,0),orbitAxis=new THREE.Vector3(0,1,0);
   const homeAngle=Math.atan2(cameraHome.x-cameraTarget.x,cameraHome.z-cameraTarget.z)*180/Math.PI;
-  let orbitAngle=homeAngle,viewWidth=1,viewHeight=1,orbitEnvelope=null;
+  let orbitAngle=homeAngle,viewZoom=1,viewWidth=1,viewHeight=1,orbitEnvelope=null;
   camera.position.copy(cameraHome);camera.lookAt(cameraTarget);camera.updateMatrixWorld(true);
   const hemi=new THREE.HemisphereLight(0xfff5d9,0x657c75,1.5),sun=new THREE.DirectionalLight(0xffedc1,2.0),moon=new THREE.DirectionalLight(0xa7c6ff,.22);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -473,7 +474,8 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function orientCamera(angle){camera.position.copy(cameraHome).sub(cameraTarget).applyAxisAngle(orbitAxis,(angle-homeAngle)*Math.PI/180).add(cameraTarget);camera.lookAt(cameraTarget);camera.updateMatrixWorld(true);}
   orbitEnvelope=[0,0,0];
   for(let a=-80;a<=80;a+=.5){orientCamera(a);const b=projectedBounds();for(let k=0;k<3;k++)orbitEnvelope[k]=Math.max(orbitEnvelope[k],b[k]);}
-  function updateProjection(){const w=viewWidth,h=viewHeight,oy=h*(w<600?.43:.51),margin=.20,scale=Math.min(w/18.25,h/10.25,w/2/(orbitEnvelope[0]+margin),oy/(orbitEnvelope[1]+margin),(h-oy)/(orbitEnvelope[2]+margin));const vw=w/scale;camera.left=-vw/2;camera.right=vw/2;camera.top=oy/scale;camera.bottom=-(h-oy)/scale;camera.updateProjectionMatrix();canvas.dataset.cameraScale=String(scale);canvas.dataset.cameraFrustum=[camera.left,camera.right,camera.top,camera.bottom].join(",");}
+  function updateProjection(){const {scale,left,right,top,bottom}=viewProjection(viewWidth,viewHeight,orbitEnvelope,viewZoom);Object.assign(camera,{left,right,top,bottom});camera.updateProjectionMatrix();canvas.dataset.cameraScale=String(scale);canvas.dataset.cameraZoom=String(viewZoom);canvas.dataset.cameraFrustum=[left,right,top,bottom].join(",");}
+  function setZoom(value){const next=clampViewZoom(value);if(next!==viewZoom){viewZoom=next;updateProjection();}return viewZoom;}
   function setOrbit(angle){orbitAngle=clamp(Number.isFinite(angle)?angle:homeAngle,-80,80);orientCamera(orbitAngle);canvas.dataset.orbitAngle=String(orbitAngle);canvas.dataset.cameraPosition=camera.position.toArray().join(",");return orbitAngle;}
   function resize(){const r=canvas.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);viewWidth=w;viewHeight=h;detailScale=w<600?.56:1;lastGrass=-100;renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<600?1.4:1.8));renderer.setSize(w,h,false);pondOptics.resize(w<600);updateProjection();scene.updateMatrixWorld(true);}
   setOrbit(homeAngle);
@@ -484,5 +486,5 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     return null;
   }
   const contextLost=e=>{e.preventDefault();onLost();};canvas.addEventListener("webglcontextlost",contextLost);let disposed=false;
-  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,homeAngle,revision:THREE.REVISION,dispose(){if(disposed)return;disposed=true;canvas.removeEventListener("webglcontextlost",contextLost);const geos=new Set(),mats=new Set(),textures=new Set(cloudTextures);scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){mats.add(m);for(const x of Object.values(m))if(x?.isTexture)textures.add(x);}});for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();opticalField.dispose();pondOptics.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss();}});
+  return Object.freeze({render,redraw:()=>draw(false),resize,pick,setOrbit,setZoom,homeAngle,revision:THREE.REVISION,dispose(){if(disposed)return;disposed=true;canvas.removeEventListener("webglcontextlost",contextLost);const geos=new Set(),mats=new Set(),textures=new Set(cloudTextures);scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){mats.add(m);for(const x of Object.values(m))if(x?.isTexture)textures.add(x);}});for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();opticalField.dispose();pondOptics.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss();}});
 }

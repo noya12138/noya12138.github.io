@@ -1,3 +1,4 @@
+import {wheelViewZoom} from "./island-camera.js?v=zoom-1";
 import {precipitationIntensityMmHr} from "./island-cloud-cycle.js?v=layout-36";
 import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-36";
 import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-36";
@@ -20,15 +21,22 @@ import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
 
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 let active=false,loading=false,gpu=null,raf=0,last=null,influenceMode="observe",pendingForce="observe",inspectionHit=null,inspectPoint=null,hoverItem=null,lifeUiAt=-100,worldStyleKey="",aimPoint=null;
-let orbitAngle=null,orbitHome=0,orbitDrag=null,suppressPointerClick=false;
+let orbitAngle=null,orbitHome=0,viewZoom=1,orbitDrag=null,suppressPointerClick=false;
 const orbitReset=document.getElementById("orbit-reset");
 function setViewAngle(value){
   orbitAngle=clamp(Number.isFinite(Number(value))?Number(value):orbitHome,-80,80);
-  if(orbitReset){const rounded=Math.round(orbitAngle);orbitReset.textContent=(rounded>0?"+":rounded<0?"−":"")+Math.abs(rounded)+"°";orbitReset.setAttribute("aria-label","View angle "+rounded+" degrees. Reset to initial view.");}
+  if(orbitReset){const rounded=Math.round(orbitAngle);orbitReset.textContent=(rounded>0?"+":rounded<0?"−":"")+Math.abs(rounded)+"°";orbitReset.setAttribute("aria-label","View angle "+rounded+" degrees. Reset initial view and zoom.");}
   hoverItem=null;aimPoint=null;inspectPoint=pointForHit(inspectionHit)||null;
   if(gpu){gpu.setOrbit(orbitAngle);paint();}
 }
-orbitReset?.addEventListener("click",()=>setViewAngle(orbitHome));
+function setViewZoom(value){
+  if(!gpu)return;const before=viewZoom;viewZoom=gpu.setZoom(value);if(before===viewZoom)return;
+  hoverItem=null;aimPoint=null;inspectPoint=pointForHit(inspectionHit)||null;
+  // The normal animation loop draws the new projection; paused/reduced-motion views redraw on demand.
+  if(reduced.matches)paint();
+}
+function resetView(){setViewZoom(1);setViewAngle(orbitHome);}
+orbitReset?.addEventListener("click",resetView);
 let simulation=createIslandWorld();
 let storage=null;try{storage=window.localStorage;}catch{}
 let idb=null;try{idb=window.indexedDB;}catch{}
@@ -160,13 +168,13 @@ async function changeMode(to3D){
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
   loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
-  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-36"),import("./island-physics.js?v=layout-36")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.id==="expanded"){
+  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-36-zoom1"),import("./island-physics.js?v=layout-36")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.id==="expanded"){
       if(!saves.canBootstrap())throw Error("Expanded save retained. Unable to restore it; the classic world remains available at ?layout=compact.");
       const sources=classicExpansionSources(storage);
       for(const option of sources.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,checkpoint:option.checkpoint,physics,expandCompact:true});break;}catch(err){physics.dispose();console.warn("Classic expansion rejected",err);}}
       if(!restored&&sources.present)throw Error("Expanded save not created. Open ?layout=compact once to upgrade the classic save, then try again.");
     }
-    if(!restored&&ACTIVE_LAYOUT.mosaic&&!saves.canBootstrap())throw Error("Mosaic save retained: unable to restore it.");if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;setViewAngle(orbitAngle??orbitHome);setMode(true);}
+    if(!restored&&ACTIVE_LAYOUT.mosaic&&!saves.canBootstrap())throw Error("Mosaic save retained: unable to restore it.");if(!restored){const physics=await createIslandPhysics();restored=createIslandWorld({seed:view.seed,physics});}simulation.dispose();simulation=restored;syncView();saveStatus.textContent=saves.accept(chosen,simulation);for(const [key,select] of Object.entries({season:seasonSelect,weather:weatherSelect,intensity:intensitySelect,time:timeSelect}))select.value=view.config[key];saveAt=performance.now();if(!chosen)saveWorld();}gpu=createIslandRenderer(canvas,{reducedMotion:()=>reduced.matches,onLost:()=>{gpu?.dispose();gpu=null;failure("WebGL context lost");}});document.getElementById("pet-status").textContent="";orbitHome=gpu.homeAngle;gpu.setZoom(viewZoom);setViewAngle(orbitAngle??orbitHome);setMode(true);}
   catch(err){gpu=null;failure(err);}
   finally{loading=false;toggle.disabled=false;toggle.removeAttribute("aria-busy");if(viewLoadStatus?.dataset.state!=="error")showViewLoad("idle");}
 }
@@ -209,7 +217,11 @@ const pick=e=>active&&gpu?gpu.pick(e):null;
         orbitDrag=null;canvas.style.cursor=influenceMode==="observe"?"grab":"crosshair";
       }
       for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,endOrbitDrag);
-      canvas.addEventListener("keydown",e=>{if(!active||!gpu)return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();setViewAngle(orbitAngle+(e.key==="ArrowLeft"?-5:5));}else if(e.key==="Home"){e.preventDefault();setViewAngle(orbitHome);}else if(e.key==="0"){e.preventDefault();setViewAngle(0);}});
+      canvas.addEventListener("wheel",e=>{
+        if(!active||!gpu||e.ctrlKey||e.metaKey||!Number.isFinite(e.deltaY)||e.deltaY===0)return;
+        e.preventDefault();setViewZoom(wheelViewZoom(viewZoom,e.deltaY,e.deltaMode,canvas.clientHeight));
+      },{passive:false});
+      canvas.addEventListener("keydown",e=>{if(!active||!gpu||e.ctrlKey||e.metaKey)return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();setViewAngle(orbitAngle+(e.key==="ArrowLeft"?-5:5));}else if(e.key==="Home"){e.preventDefault();resetView();}else if(e.key==="0"){e.preventDefault();setViewAngle(0);}else if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();setViewZoom(viewZoom*(e.key==="-"?1/1.18:1.18));}});
       canvas.addEventListener("pointermove",e=>{
         if(orbitDrag?.id===e.pointerId){
           const dx=e.clientX-orbitDrag.x,dy=e.clientY-orbitDrag.y;

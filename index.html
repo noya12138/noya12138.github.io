@@ -421,10 +421,10 @@
   </main>
 
   <section class="island-view" id="island-view" hidden aria-label="3D island rendered with Three.js">
-    <canvas id="island-canvas" width="1060" height="620" tabindex="0" role="button" aria-label="Autonomous island. Drag horizontally to rotate; tap to inspect or apply an active environmental influence.">
+    <canvas id="island-canvas" width="1060" height="620" tabindex="0" role="button" aria-label="Autonomous island. Drag horizontally to rotate; scroll to zoom; tap to inspect or apply an active environmental influence.">
       A floating 3D island with noya and a little duck; WebGL 2 is required.
     </canvas>
-    <div class="view-orbit" aria-label="Horizontal camera rotation"><button id="orbit-reset" type="button" aria-label="Reset view to initial angle" title="Reset initial view">+32°</button></div>
+    <div class="view-orbit" aria-label="Horizontal camera rotation"><button id="orbit-reset" type="button" aria-label="Reset view to initial angle and zoom" title="Reset initial view and zoom">+32°</button></div>
     <div class="island-caption">
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
       <span>noya · island</span>
@@ -663,7 +663,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=layout-36"></script>
+  <script type="module" src="./js/island-renderer.js?v=layout-36-zoom1"></script>
 
 </body>
 </html>
