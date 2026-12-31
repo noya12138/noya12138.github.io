@@ -1,8 +1,11 @@
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.4.2";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.4.3";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
+// Optical cover per living shoot carbon, reflecting overlapping tillers.
+// Display calibration only; no change to the stored mass or growth budget.
+export const TURF_COVER_COEFFICIENT=3.8;
 // Smooth terrain-scale variation in establishment, not an independent visual mask.
 // No new state or nutrients; every gram still comes from the original local soil.
 const hash=(i,j)=>{let h=Math.imul(i+8791,1597334677)^Math.imul(j-4937,3812015801);h=Math.imul(h^(h>>>16),2246822507);return ((h^(h>>>13))>>>0)/4294967296;};
@@ -52,7 +55,7 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
 export function turfAppearance(c){
  const shoot=Math.max(0,c?.grassShoot??0),mass=C(shoot/.0085,0,1.45),snow=C(c?.snow||0),cold=C((10-(c?.soilTemp??13))/14),arid=C((.36-(c?.moisture??.45))/.30);
  // Cover rises smoothly with live mass. Zero biomass cannot leave phantom leaves.
- return {density:C(1-Math.exp(-2.6*mass),0,1),height:mass>0?C(.20+1.15*Math.sqrt(mass),.20,1.55)*(1-.94*snow):0,dry:C(arid*.65+cold*.50+(1-C(mass))*.32),snow};
+ return {density:C(1-Math.exp(-TURF_COVER_COEFFICIENT*mass),0,1),height:mass>0?C(.20+1.15*Math.sqrt(mass),.20,1.55)*(1-.94*snow):0,dry:C(arid*.65+cold*.50+(1-C(mass))*.32),snow};
 }
 export function crownAppearance(b,season,vital,stress,needle){
  const wood=C((b?.stem??.34125)/.34125,.18,2.3),leaf=C((b?.leaf??.585)/.585,0,1.6),width=C(Math.sqrt(wood),.70,1.25),height=C(Math.cbrt(wood),.72,1.22);

@@ -1,5 +1,5 @@
-import {turfAppearance} from "./island-vegetation.js?v=0.1.4.2";
-import {toMeters} from "./island-core.js?v=0.1.4.2";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.4.3";
+import {toMeters} from "./island-core.js?v=0.1.4.3";
 // Presentation-only field station. Each metric has one owner, one label and
 // a separate value/unit. The UI never changes model state.
 export const number=(v,decimals=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-decimals?0:v).toFixed(decimals):"—";

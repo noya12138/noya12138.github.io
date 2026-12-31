@@ -262,7 +262,6 @@
     .island-view .island-caption a {font-size:.84rem;font-weight:550;color:#183c29;text-underline-offset:4px;text-decoration:none}
     .island-view .island-caption a:hover {text-decoration:underline}
     body.world-mode {display:block;width:100%;height:100dvh;min-height:0;margin:0;padding:0;overflow:hidden;background:var(--world-bg,var(--ground));--station-paper:#f0efe7;--station-ink:#263c32;--station-muted:#596b60;--station-rule:#c7c9bc;--station-field:#e5e7dc;--station-active:#344b3d;--station-accent:#8d632b;--station-accent-bg:#eee0bf;--station-meter:#647d67;--station-button-ink:#fff}
-    body.world-mode[data-station-tone="night"] {--station-paper:#202a31;--station-ink:#e8e9e1;--station-muted:#b5c1bd;--station-rule:#50615f;--station-field:#2b373d;--station-active:#9cbda9;--station-accent:#edc183;--station-accent-bg:#4b3a24;--station-meter:#98b6a3;--station-button-ink:#172720}
     .world-mode .island-caption,.world-mode .island-caption a {color:var(--world-text,#365e48)}
     .world-mode .view-switch {background:var(--station-paper);color:var(--station-muted);border-color:var(--station-rule)}
     .world-mode .view-switch[aria-pressed="true"] .choice-3d{background:var(--station-active);color:var(--station-button-ink)}
@@ -279,7 +278,7 @@
     body.world-page-open .island-caption{bottom:2%;left:2%}
     body.world-page-open .view-orbit{bottom:2%;right:2%}
     .world-entry #world-open[aria-expanded="true"]{background:var(--station-field);border-color:var(--station-muted)}
-    .world-page{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--sidebar-width,370px);height:100dvh;max-width:100%;margin:0;overflow:hidden;overscroll-behavior:contain;background:var(--station-paper,#f0efe7);color:var(--station-ink,#263c32);border-right:1px solid var(--station-rule,#c7c9bc);font:400 .875rem/1.45 system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--station-rule) transparent;animation:station-enter .18s ease-out}
+    .world-page{color-scheme:light;position:fixed;inset:0 auto 0 0;z-index:30;width:var(--sidebar-width,370px);height:100dvh;max-width:100%;margin:0;overflow:hidden;overscroll-behavior:contain;background:var(--station-paper,#f0efe7);color:var(--station-ink,#263c32);border-right:1px solid var(--station-rule,#c7c9bc);font:400 .875rem/1.45 system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--station-rule) transparent;animation:station-enter .18s ease-out}
     @keyframes station-enter{from{opacity:.6;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
     .world-page-shell{height:100%;min-height:0;display:flex;flex-direction:column;padding:0 22px}
     .world-page-header{padding:20px 0 0;flex:none;background:var(--station-paper)}
@@ -428,7 +427,7 @@
     <div class="island-caption">
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
       <span>noya · island</span>
-      <span id="island-version" aria-label="Island version">0.1.4.2</span>
+      <span id="island-version" aria-label="Island version">0.1.4.3</span>
     </div>
     <nav class="world-entry" id="world-entry" aria-label="World interface">
       <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M9 4.5v15M5.5 9h1M5.5 12h1M5.5 15h1"/></svg><span id="world-entry-label">World</span></button>
@@ -664,7 +663,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=0.1.4.2"></script>
+  <script type="module" src="./js/island-renderer.js?v=0.1.4.3"></script>
 
 </body>
 </html>

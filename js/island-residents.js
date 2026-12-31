@@ -1,5 +1,5 @@
-import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=0.1.4.2";
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=0.1.4.2";
+import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=0.1.4.3";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=0.1.4.3";
 // Commutes use the local mechanical clock, not the accelerated calendar.
 // Calendar departure/return are intentions; a physical trip can take longer
 // than the compressed work window. Never reverse merely to catch the clock.

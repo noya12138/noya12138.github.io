@@ -1,4 +1,4 @@
-# noya12138.github.io - 0.1.4.2
+# noya12138.github.io - 0.1.4.3
 
 A self-contained 2D homepage and accelerated miniature 3D ecological sandbox.
 
@@ -345,3 +345,7 @@ The independent Gregorian island calendar begins at 0000-04-15 (the original spr
 Grass establishment varies coherently with site quality; canopy growth draws actual water, C and N, roots remobilize reserves, and seed dormancy, wind-biased dispersal, competition and flood/drought/trampling govern recruitment. The renderer uses a stable jittered grid of potential tillers; actual living biomass sets local coverage and height, including true exposed soil. No random reshuffling, forced germination or added nutrient stocks. Native donor/receiver bounds eliminate sub-ULP groundwater transfer underflow without changing audit tolerances.
 
 Growth audit: herb growth and reproduction, grass shoots/roots/seeds, woody organs/seasonal canopy, soil moss/microbes and pooled aquatic life are represented. The duck has metabolic body/reserve condition and mortality/decomposition but not a juvenile-to-adult morphology or reproductive lifecycle; fish are pooled biomass proxies rather than individual aging fish, residents are not growing/aging humans. The model is still reduced-order, not measured ecology.
+
+## Fixed field-station theme and richer turf 0.1.4.3
+
+The field-station panel, controls and UI colors use one fixed light palette across day and night; the 3D world still changes lighting normally. Turf potential sites are spaced at .080 rather than .105 world units, with a higher calibrated optical coverage coefficient for overlapping live tillers. Existing biological C/N/water inventories, nutrient transfers, growth and mortality are unchanged, and zero living shoots still produce zero grass geometry. The existing path and bare-habitat constraints remain intact.

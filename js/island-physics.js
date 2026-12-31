@@ -1,10 +1,10 @@
-import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=0.1.4.2";
-import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=0.1.4.2";
-import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.4.2";
+import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=0.1.4.3";
+import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=0.1.4.3";
+import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.4.3";
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=0.1.4.2";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=0.1.4.3";
 
 let boot;
 export async function createIslandPhysics(){

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {initTurf,advanceTurf,turfCarbon,turfPatch,turfCapacity,turfAppearance,turfEstablishment} from "../js/island-vegetation.js";
+import {initTurf,advanceTurf,turfCarbon,turfPatch,turfCapacity,turfAppearance,turfEstablishment,TURF_COVER_COEFFICIENT} from "../js/island-vegetation.js";
 import {spreadGroundLife} from "../js/island-soil-life.js";
 const cell=(x,z,habitat=1)=>({p:[x,z],i:Math.round(x/.6),j:Math.round(z/.6),grassHabitat:habitat,grassShoot:0,grassRoot:0,grassN:0,grassSeedC:0,grassSeedN:0,mossC:0,mossN:0,soilCarbon:.08,nMass:.05,soilTemp:21,sun:.9,snow:0,water:0,moisture:.51,rootOxygen:.95,compaction:0,windX:0,windZ:0,neighbors:[]});
 function ledger(cells){
@@ -15,7 +15,7 @@ test("initial biomass is spatially coherent and heterogeneous, path stays sparse
  const cells=[];for(let i=0;i<25;i++)for(let j=0;j<15;j++)cells.push(cell(-7.2+i*.6,-4.2+j*.6));
  const {hydro,totals}=ledger(cells),initial=totals();for(const c of cells)initTurf(c,hydro);
  let density=cells.map(c=>turfAppearance(c).density).sort((a,b)=>a-b);
- assert(density[20]<.1&&density.at(-20)>.55);assert(density.at(-20)-density[20]>.45);
+ assert(density[20]<.15&&density.at(-20)>.75);assert(density.at(-20)-density[20]>.55);assert.equal(TURF_COVER_COEFFICIENT,3.8);
  const mean=cells.reduce((s,c)=>s+turfPatch(c),0)/cells.length;
  let self=0,adj=0;for(let i=0;i<24;i++)for(let j=0;j<15;j++){const a=turfPatch(cells[i*15+j])-mean,b=turfPatch(cells[(i+1)*15+j])-mean;self+=a*a;adj+=a*b;}
  assert(adj/self>.65);
