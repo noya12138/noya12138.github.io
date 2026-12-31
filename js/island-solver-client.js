@@ -1,6 +1,6 @@
 // One outstanding snapshot request, with ordered commands and independent
 // render scheduling. No SharedArrayBuffer or cross-origin isolation needed.
-export function createSolverClient({onError=()=>{},workerFactory=()=>new Worker(new URL("./island-solver-worker.js?v=0.1.11.1",import.meta.url),{type:"module",name:"island-solver"})}={}){
+export function createSolverClient({onError=()=>{},workerFactory=()=>new Worker(new URL("./island-solver-worker.js?v=0.1.11.2",import.meta.url),{type:"module",name:"island-solver"})}={}){
  const worker=workerFactory(),pending=new Map();let sequence=0,view=null,viewPending=false,failed=false,diagnostics={running:false,stepMs:0,lagMs:0},snapshots=0;
  function fail(error){if(failed)return;failed=true;for(const p of pending.values())p.reject(error);pending.clear();worker.terminate();onError(error);}
  worker.onmessage=event=>{

@@ -3,10 +3,10 @@
 // Only static addresses, orientation and terrain revision-dependent heights
 // are cached. No simulation or render cadence changes.
 import * as THREE from "../vendor/three/three.module.js";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.11.1";
-import {fieldIndex} from "./island-performance.js?v=0.1.11.1";
-import {turfAppearance} from "./island-vegetation.js?v=0.1.11.1";
-import {REFUGE,clamp,smooth,dist} from "./island-world.js?v=0.1.11.1";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.11.2";
+import {fieldIndex} from "./island-performance.js?v=0.1.11.2";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.11.2";
+import {REFUGE,clamp,smooth,dist} from "./island-world.js?v=0.1.11.2";
 function prepare(entries){
  const n=entries.length,indices=new Int16Array(n*4),weights=new Float64Array(n*4),nearest=new Int16Array(n),exclude=new Uint8Array(n),height=new Float64Array(n),heightRevision=new Float64Array(n).fill(NaN),orientation=[];
  for(let i=0;i<n;i++){

@@ -1,7 +1,7 @@
 // Initial seasonal water conditions and conservative cover-based separation
 // of soil evaporation from plant transpiration. These functions do not add
 // any water or energy: allocation and all transfers remain in hydrology.
-import {WORLD,SOIL_PROFILE} from "./island-core.js?v=0.1.11.1";
+import {WORLD,SOIL_PROFILE} from "./island-core.js?v=0.1.11.2";
 const C=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 
 // Effective field capacity estimates by representative horizon, used ONLY

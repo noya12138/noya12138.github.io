@@ -1,6 +1,6 @@
-import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=0.1.11.1";
-import {islandCalendar} from "./island-calendar.js?v=0.1.11.1";
-import {WORLD,VELOCITY_TO_MS,CALENDAR_RATE} from "./island-core.js?v=0.1.11.1";
+import {initResidentNeeds,validNeeds,stepResidentNeeds} from "./island-behavior.js?v=0.1.11.2";
+import {islandCalendar} from "./island-calendar.js?v=0.1.11.2";
+import {WORLD,VELOCITY_TO_MS,CALENDAR_RATE} from "./island-core.js?v=0.1.11.2";
 // Residents advance along actual paths. The civil integrator maps both time
 // modes to the same SI duration; fast playback is a time lapse, not running.
 // The low-level integrator also supports the original local-motion callers.
