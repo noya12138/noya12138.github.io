@@ -19,6 +19,6 @@ export function regionWeather(time,settings=REGION_DEFAULTS,seed=12138){
 export function regionalForcing(world,weather){
  const t=world.terrain,n=t.count,sw=new Float64Array(n),lw=new Float64Array(n),f=world.columns.ledger.fields,air=weather.regionalTemp,solar=weather.solar;
  for(let i=0;i<n;i++){const depth=f.surfaceWater[i]/1000,ice=f.surfaceIce[i]/1000,albedo=ice>.008?.62:depth>.008?.08:t.habitat[i]===6?.27:t.habitat[i]===7?.23:.18;
-  const r=radiationBudget(solar,{cloud:weather.cloud,albedo,airTemp:air,surfaceTemp:world.columns.local("surface",i).T,humidity:weather.regionalRH});let shade=0;for(const q of weather.setting.shades??[]){const d=Math.hypot(t.x[i]-q.x,t.z[i]-q.z);if(d<q.radius)shade=Math.max(shade,q.strength*(1-d/q.radius));}sw[i]=r.shortwave*(1-shade);lw[i]=r.longwave;}
+  const r=radiationBudget(solar,{cloud:weather.cloud,albedo,airTemp:air,surfaceTemp:world.buildings?.geometry.cover[i]?world.buildings.temperature(i):world.columns.local("surface",i).T,humidity:weather.regionalRH});let shade=0;for(const q of weather.setting.shades??[]){const d=Math.hypot(t.x[i]-q.x,t.z[i]-q.z);if(d<q.radius)shade=Math.max(shade,q.strength*(1-d/q.radius));}sw[i]=r.shortwave*(1-shade);lw[i]=r.longwave;}
  return {...weather,shortwave:sw,longwave:lw};
 }
