@@ -1,7 +1,8 @@
+import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-31";
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {WORLD} from "./island-core.js?v=layout-30";
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-30";
+import {WORLD} from "./island-core.js?v=layout-31";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-31";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
@@ -43,8 +44,8 @@ export function turfAppearance(c){
  const shoot=Math.max(0,c?.grassShoot??.0056),mass=C(shoot/.0085,0,1.45),snow=C(c?.snow||0),cold=C((10-(c?.soilTemp??13))/14),arid=C((.36-(c?.moisture??.45))/.30);
  return {density:C(mass*1.30,0,1),height:C(.24+1.05*Math.sqrt(mass),.24,1.55)*(1-.94*snow),dry:C(arid*.65+cold*.50+(1-C(mass))*.32),snow};
 }
-export function crownAppearance(b,season,vital,stress,needle){
- const wood=C((b?.stem??.34125)/.34125,.18,2.3),leaf=C((b?.leaf??.585)/.585,0,1.6),width=C(Math.sqrt(wood),.70,1.25),height=C(Math.cbrt(wood),.72,1.22);
+export function crownAppearance(b,season,vital,stress,needle,size=1.43,initialC=1.625){
+ const shape=treeCrownState(b??matureTreeBiomass(initialC,size,needle),size,needle,initialC),leaf=C(shape.lai/(needle?5:3.5),0,1.6),{width,height}=shape;
  // The simulated foliage mass already includes dormancy and shedding.
  const phenology=1;
  const fill=C(leaf*phenology*(.50+.50*vital)*(1-.25*stress),0,1),leafSize=C(.68+.32*Math.sqrt(leaf),.68,1.08);

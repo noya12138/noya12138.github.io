@@ -25,7 +25,8 @@
 | 28（本地完成） | 降水与旱涝恢复 | 降水强度及雨带、根区供氧、耐旱耐涝与食物网恢复；同面积短周期对照与存档验证 |
 | 29 (local complete) | Plant maintenance and carbon allocation | Calendar tissue respiration, construction cost and reserves; paired six-day audit passed; plant carbon retained 92.36%, woody water access and turf decline remain |
 | 30 (local complete) | Canopy radiation and shared water uptake | Finite layered PAR interception and group root quotas; 59 checks and paired audits passed; lower absolute fixation reveals allometry/leaf-area mismatch |
-| 31 (planned) | Physical plant allometry and leaf-area balance | Reconcile tissue mass, crown size, SLA and respiration against representative measured ranges; preserve inventories, avoid imposed recovery |
+| 31 (local complete) | Physical adult-tree allometry and leaf-area balance | Same initial W/C/N/P; realistic reference LAI, root fractions and wood allocation; 71 targeted checks and two paired audits passed; legacy storm-hollow test remains failing on both baselines |
+| 32 (planned) | Herb/juvenile canopy scale and physiological limitations | Quantify and reconcile leaf stocks, projected footprints and gross uptake with representative functional types; investigate wet soil/root aeration and controlled puddling |
 
 顺序可根据发现的物理瓶颈调整，必要时合并相近机制，避免重复实现和无价值测试。区域 20 到 21 的任务必须先解决存档兼容性，不能以静默重置旧岛作为迁移。
 

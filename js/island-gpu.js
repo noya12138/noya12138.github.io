@@ -1,22 +1,22 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-30";
-import {WORLD} from "./island-core.js?v=layout-30";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-30";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-30";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-30";
-import {surfaceWaterSample} from "./island-surface-water.js?v=layout-30";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-31";
+import {WORLD} from "./island-core.js?v=layout-31";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-31";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-31";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-31";
+import {surfaceWaterSample} from "./island-surface-water.js?v=layout-31";
 import {createPeople} from "./island-people-render.js?v=behavior-1";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-30";
-import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-30";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-31";
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-31";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-30";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-31";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=behavior-1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-30";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-31";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,treeKinds,treeNeedle,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-30";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,treeKinds,treeNeedle,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-31";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -421,7 +421,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     for(let i=0;i<buildings.length;i++){const b=buildings[i],s=v.buildingState[i],tform=buildingTransform(s,b.cx,b.z);if(tform.key!==b.transformKey){b.group.quaternion.fromArray(tform.q);b.group.position.fromArray(tform.offset);const projection=foundationProjection(tform,b.cx,b.z);foundationInv.value[i].fromArray(projection.inverse);foundationCenter.value[i].fromArray(projection.center);foundationPlane.value[i].fromArray(projection.plane);b.transformKey=tform.key;}const damage=s.structure?.crack||0,corrosion=s.structure?.corrosion||0,n=Math.min(b.segments,Math.floor(damage*b.segments*.85));b.crackGeo.setDrawRange(0,n*2);b.cracks.visible=n>0;b.cracks.material.opacity=.20+.44*damage;b.metal.color.copy(b.metalBase).lerp(scratch.set(0x94603f),corrosion*.85);b.metal.roughness=.46+corrosion*.48;b.wall.color.copy(b.wallBase).lerp(scratch.set(0x63766d),s.wet*.27);b.wall.color.lerp(scratch.set(0x897965),clamp((s.weathering||0)*.35+damage*.30,0,.75));b.wall.roughness=clamp(.86-s.wet*.42+(s.weathering||0)*.13,.30,1);b.wall.clearcoat=.01+.30*clamp(s.wallWater/.028)*(1-clamp(s.wallIce/.028));b.wall.clearcoatRoughness=.25+.20*corrosion;b.roof.color.set(0xbdb6a2).lerp(scratch.set(0x6d7e75),s.wet*.35).lerp(scratch.set(0xf1f8f6),s.snow);b.roof.color.lerp(scratch.set(0x746c5f),(s.weathering||0)*.32);b.roof.roughness=clamp(.85-s.wet*.42+(s.weathering||0)*.12,.30,1);b.roof.clearcoat=.01+.42*clamp(s.roofWater/.026+s.wet*.4)*(1-clamp(s.snow));b.glass.color.set(0x627f84).lerp(scratch.set(0xffcc7e),s.light*.72);const occupants=v.residents?.filter(person=>person.building===i)||[],home=occupants.filter(person=>person.mode==="home"||person.mode==="sheltering").length;
       const dew=windowDew(s.room,s.wallTemp);b.glass.color.lerp(scratch.set(0xbfcac5),dew*.62);b.glass.roughness=clamp(.12+.57*dew,.12,.69);b.glass.emissiveIntensity=s.light*(.35+night*1.6)*(occupants.length?.16+.84*home/occupants.length:1);
       for(const door of b.doorLeaves){const distance=Math.min(10,...occupants.filter(person=>person.door===door.c&&person.visible).map(person=>person.distance)),open=distance<.55?smooth(1-distance/.55):0;const dt=door.last===null?0:clamp(t-door.last,0,.25);door.last=t;door.angle=reducedMotion()?open*1.43:door.angle+(open*1.43-door.angle)*(1-Math.exp(-dt/.09));door.leaf.rotation.y=-door.angle;}}
-    for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),stress=v.shakeStress[i],vital=v.treeVital[i],grown=crownAppearance(v.treeBiomass?.[i],p,vital,stress,treeNeedle(i));
+    for(let i=0;i<trees.length;i++){const tree=trees[i],[x,z]=treeSpecs[i],local=influenceAtPoint(v.disturbances,[x,z]),stress=v.shakeStress[i],vital=v.treeVital[i],grown=crownAppearance(v.treeBiomass?.[i],p,vital,stress,treeNeedle(i),treeSpecs[i][2],v.treeLifecycle?.[i]?.initialC??1.625);
       const airCell=cellAt(x,z),wx=airCell?.windX??at.windX??0,wz=airCell?.windZ??at.windZ??0,strength=clamp(.48*w.wind*(1-(airCell?.shelter??0)*.45)+.52*(airCell?.wind??Math.hypot(wx,wz)/5.8)+.30*local.wind,0,1);
       const flex=clamp((.76+.24*grown.fill)*grown.width,.70,1.15),scale=[grown.width,grown.height,grown.width];
       tree.flutterTarget=strength*(.75+.25*grown.fill);tree.bend=tree.motion.sample(t,{windX:wx,windZ:wz,strength,shake:v.treeShake[i],flexibility:flex,reduced:reducedMotion()});

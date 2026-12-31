@@ -1,9 +1,9 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-30";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-31";
 // Reduced-order woody cohorts and differentiated soil fungal guilds.
 // All stocks remain reference-equivalent elemental mass, not calibrated field inventories.
-import {WORLD} from "./island-core.js?v=layout-30";
-import {PN} from "./island-chemistry.js?v=layout-30";
-import {biomassTotal,makeBiomass} from "./island-biology.js?v=layout-30";
+import {WORLD} from "./island-core.js?v=layout-31";
+import {PN} from "./island-chemistry.js?v=layout-31";
+import {biomassTotal,makeBiomass} from "./island-biology.js?v=layout-31";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const days=dt=>dt/WORLD.activeSecondsPerDay;
 export const WOODY=Object.freeze({conifer:{depthM:2.15,temp:14,heat:37,moist:.47,drought:.24,flood:.25,light:.64,roots:1.15,frost:-25,quiescence:.70,criticalDays:10,maturity:.55,needle:true},broadleaf:{depthM:2.35,temp:18,heat:41,moist:.62,drought:.31,flood:.35,light:.46,roots:1.20,frost:-19,quiescence:.75,criticalDays:10,maturity:.55},shrub:{depthM:1.35,temp:20,heat:45,moist:.43,drought:.20,flood:.25,light:.54,roots:1.05,frost:-17,quiescence:.80,criticalDays:12,maturity:.48},...(ACTIVE_LAYOUT.mosaic?{riparian:{depthM:2.05,temp:18,heat:42,moist:.82,drought:.45,flood:.88,light:.60,roots:1.35,frost:-23,quiescence:.65,criticalDays:12,maturity:.50,wetAdapted:true},xeric:{depthM:2.5,temp:22,heat:49,moist:.37,drought:.12,flood:.16,light:.78,roots:1.45,frost:-17,quiescence:.87,criticalDays:18,maturity:.52}}:{})});

@@ -1,5 +1,5 @@
 // Reduced-order shared resource and stress response; physical stocks remain in their owning ledgers.
-import {WORLD} from "./island-core.js?v=layout-30";
+import {WORLD} from "./island-core.js?v=layout-31";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function rootGasState(c){
  const sat=C(c.soilSaturation??c.moisture??0),air=1-sat,compaction=C(c.compaction||0),cover=C(c.water||0),ice=C(c.ice||0);

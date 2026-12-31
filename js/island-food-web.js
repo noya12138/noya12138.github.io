@@ -1,8 +1,8 @@
-import {faunaHabitat,faunaResourceFit} from "./island-stress.js?v=layout-30";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-30";
-import {MOSAIC_CONTROL} from "./island-mosaic.js?v=layout-30";
-import {WORLD} from "./island-core.js?v=layout-30";
-import {PN} from "./island-chemistry.js?v=layout-30";
+import {faunaHabitat,faunaResourceFit} from "./island-stress.js?v=layout-31";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-31";
+import {MOSAIC_CONTROL} from "./island-mosaic.js?v=layout-31";
+import {WORLD} from "./island-core.js?v=layout-31";
+import {PN} from "./island-chemistry.js?v=layout-31";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const FAUNA_FIELDS=["detritivoreC","detritivoreN","pDetritivore","arthropodC","arthropodN","pArthropod",...(ACTIVE_LAYOUT.mosaic?["shoreC","shoreN","pShore"]:[])];
 export const faunaC=c=>(c.detritivoreC||0)+(c.arthropodC||0)+(c.shoreC||0);
