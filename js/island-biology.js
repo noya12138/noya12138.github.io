@@ -1,8 +1,8 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-29";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-30";
 // Reduced-order carbon and physiology. All carbon pools in kg C, time is
 // accelerated; the rates are illustrative, not calibrated plant/duck biology.
-import {WORLD} from "./island-core.js?v=layout-29";
-import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-29";
+import {WORLD} from "./island-core.js?v=layout-30";
+import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-30";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const organKeys=["leaf","root","stem","reserve","fruit"];
 export const HERB_CN=15,TREE_CN=25,FOOD_CN=12;
@@ -44,9 +44,9 @@ export function plantMaintenanceRate(b,{temp=20,tree=false,traits=null,dormancy=
 }
 export const GROWTH_RESPIRATION_FRACTION=.25;
 export function growthCarbonCapacity(b,{tree=false,traits=null}={}){const buffer=3*WORLD.activeSecondsPerDay*plantMaintenanceRate(b,{tree,traits,temp:20})+.02*(b.leaf+b.root+b.stem);return Math.max(0,b.reserve-buffer)/(1+GROWTH_RESPIRATION_FRACTION);}
-export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,dormancy=0,soilCell=null,waterSupply=null,waterEfficiency=4,traits=null},cycle){
+export function plantMetabolism(b,dt,{sun,temp,moistureFit,rootAeration,nutrientFit,competition=1,stress=0,tree=false,dormancy=0,soilCell=null,waterSupply=null,waterEfficiency=4,traits=null,lightCapacity=Infinity},cycle){
  const light=sun<=0?0:C(1.22*sun/(sun+(traits?traits.light*.36:.22))),thermal=C(1-Math.abs(temp-(traits?.temp??22))/(traits?traits.heat-traits.temp:27)),hydraulic=C(moistureFit)*C(rootAeration);
- const storageCap=(tree?.012:traits?.00002:.012)+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),0,1),rate=tree?.015*(1-.35*dormancy):.075,potential=dt*rate*b.leaf*light*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor(),waterLimited=waterSupply?waterLimitedCarbon(potential,waterSupply,waterEfficiency):potential,photosynthesis=cycle.fix(waterLimited);b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
+ const storageCap=(tree?.012:traits?.00002:.012)+(tree?.75:.55)*(b.leaf+b.root+b.stem),sink=C(1-b.reserve/(storageCap*1.8),0,1),rate=tree?.015*(1-.35*dormancy):.075,potential=Math.min(dt*rate*b.leaf*light,dt*Math.max(0,lightCapacity))*thermal*hydraulic*C(nutrientFit,.05,1)*competition*(1-.55*stress)*sink*cycle.co2Factor(),waterLimited=waterSupply?waterLimitedCarbon(potential,waterSupply,waterEfficiency):potential,photosynthesis=cycle.fix(waterLimited);b.reserve+=photosynthesis;if(soilCell){const exudate=Math.min(b.reserve,dt*.016*Math.max(0,b.reserve-storageCap));b.reserve-=exudate;cycle.deposit(soilCell,exudate);}
  const demand=dt*plantMaintenanceRate(b,{temp,tree,traits,dormancy});
  let respiration;if(traits){respiration=Math.min(b.reserve,demand);b.reserve-=respiration;const remaining=Math.max(0,demand-respiration),sum=b.leaf+b.root*(tree?.45:.55)+b.stem*(tree?.15:1.3);if(remaining>0&&sum>0){for(const [k,weight] of [["leaf",1],["root",tree?.45:.55],["stem",tree?.15:1.3]]){const q=Math.min(b[k],remaining*b[k]*weight/sum);b[k]-=q;respiration+=q;}respiration+=takeBiomass(b,Math.max(0,demand-respiration),["stem","leaf","root"]);}}else respiration=takeBiomass(b,demand);cycle.respire(respiration);cycle.recordPlant?.(tree?"tree":"herb",potential,waterLimited,photosynthesis,demand,respiration);
  return {photosynthesis,respiration,potential,waterLimited,maintenanceDemand:demand,shortfall:demand>1e-12?C(1-respiration/demand):0};

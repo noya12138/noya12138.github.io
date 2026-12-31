@@ -1,7 +1,7 @@
 
 import * as THREE from "../vendor/three/three.module.js";
-import {WORLD} from "./island-core.js?v=layout-29";
-import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=layout-29";
+import {WORLD} from "./island-core.js?v=layout-30";
+import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=layout-30";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function fieldOpticalTexture(){
  const w=WORLD.fieldColumns,h=WORLD.fieldRows,bytes=new Uint8Array(w*h*4),windBytes=new Uint8Array(w*h*4),tex=new THREE.DataTexture(bytes,w,h),windTex=new THREE.DataTexture(windBytes,w,h);

@@ -24,7 +24,8 @@
 | 27（本地完成） | 统一数值与空间性能 | 保持世界尺度、时钟与守恒；按区域/活跃度优化空间查找、GPU实例化、渲染LOD、多频率调度，先用剖析找瓶颈；独立试验并行，连续物理仿真仍确定性。 |
 | 28（本地完成） | 降水与旱涝恢复 | 降水强度及雨带、根区供氧、耐旱耐涝与食物网恢复；同面积短周期对照与存档验证 |
 | 29 (local complete) | Plant maintenance and carbon allocation | Calendar tissue respiration, construction cost and reserves; paired six-day audit passed; plant carbon retained 92.36%, woody water access and turf decline remain |
-| 30 (planned) | Canopy radiation and shared water uptake | Diagnose radiation, plant transpiration partition and root competition with finite water/energy; avoid imposed recovery |
+| 30 (local complete) | Canopy radiation and shared water uptake | Finite layered PAR interception and group root quotas; 59 checks and paired audits passed; lower absolute fixation reveals allometry/leaf-area mismatch |
+| 31 (planned) | Physical plant allometry and leaf-area balance | Reconcile tissue mass, crown size, SLA and respiration against representative measured ranges; preserve inventories, avoid imposed recovery |
 
 顺序可根据发现的物理瓶颈调整，必要时合并相近机制，避免重复实现和无价值测试。区域 20 到 21 的任务必须先解决存档兼容性，不能以静默重置旧岛作为迁移。
 

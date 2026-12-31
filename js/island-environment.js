@@ -1,6 +1,6 @@
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=layout-29";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=layout-30";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:CALENDAR_RATE,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
@@ -37,12 +37,12 @@ export function radiationBudget(solar,{cloud=0,shade=0,albedo=.20,airTemp=13,sur
  const cos=solar.cosZenith||0,toa=ENV.solarConstant*(solar.distanceFactor||1)*cos;
  const clear=cos>0?Math.exp(-.16/Math.max(.065,cos)):0,covered=C(cloud),transmission=Math.exp(-2.2*covered*covered);
  const incident=Math.max(0,solar.vector[0]*normal[0]+solar.vector[1]*normal[1]+solar.vector[2]*normal[2]);
- const direct=Math.max(0,ENV.solarConstant*(solar.distanceFactor||1)*clear*transmission*incident*(1-C(shade)));
- const diffuse=toa*(.10+.27*covered)*(1-.25*C(shade)),short=Math.max(0,(direct+diffuse)*(1-C(albedo,0,.95)));
+ const directUnshaded=Math.max(0,ENV.solarConstant*(solar.distanceFactor||1)*clear*transmission*incident),direct=directUnshaded*(1-C(shade));
+ const diffuseUnshaded=toa*(.10+.27*covered),diffuse=diffuseUnshaded*(1-.25*C(shade)),short=Math.max(0,(direct+diffuse)*(1-C(albedo,0,.95)));
  const Tk=C(airTemp,-60,70)+273.15,Ts=C(surfaceTemp,-60,85)+273.15,actualHpa=saturationVaporPa(airTemp)*C(humidity)/100;
  const emissivity=C(1.24*Math.pow(Math.max(.02,actualHpa)/Tk,1/7),.45,.98),sky=emissivity+(1-emissivity)*covered*covered;
  const down=sky*ENV.stefanBoltzmann*Tk**4,up=.96*ENV.stefanBoltzmann*Ts**4,long=down-up;
- return {direct,diffuse,shortwave:short,longwave:long,net:short+long,albedo:C(albedo,0,.95),skyEmissivity:sky,toa};
+ return {direct,diffuse,directUnshaded,diffuseUnshaded,shortwave:short,longwave:long,net:short+long,albedo:C(albedo,0,.95),skyEmissivity:sky,toa};
 }
 export function terrainNormal(c){let dx=0,dz=0,nx=0,nz=0;for(const b of c.neighbors||[]){const x=b.p[0]-c.p[0],z=b.p[1]-c.p[1];if(Math.abs(x)>1e-8){dx+=(b.height-c.height)/x;nx++;}if(Math.abs(z)>1e-8){dz+=(b.height-c.height)/z;nz++;}}dx/=Math.max(1,nx);dz/=Math.max(1,nz);const m=Math.hypot(dx,1,dz);return [-dx/m,1/m,-dz/m];}
 // Net available energy and aerodynamic vapor-pressure deficit constrain demand.
