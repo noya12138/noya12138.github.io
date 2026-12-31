@@ -1,5 +1,6 @@
 import {WORLD,VELOCITY_TO_MS,TRANSPORT_DT,CALENDAR_RATE,SOIL_PROFILE} from "./island-core.js?v=worker-1";
 import {ENV,sensibleFlux,soilRoughness,manningFlow} from "./island-environment.js?v=worker-1";
+import {pairFlux} from "./island-control-volume.js?v=control-1";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 // Conservative surface transfers and a reduced-order land heat budget.
 // Heat in J relative to 0 C; coefficients are accelerated effective rates,
@@ -115,9 +116,9 @@ export function createLandHeat(cells){
     for(const [i,j] of edges){
       const a=land[i],b=land[j],wet=(a.moisture+b.moisture)/2,insulation=1-.5*Math.max(a.snow,b.snow);
       const k=conductivity(wet)*conversion;const q=dt*k*zs*insulation*(a.surfaceTemp-b.surfaceTemp);
-      ds[i]-=q;ds[j]+=q;
+      pairFlux(ds,i,j,q);
       const qd=dt*k*zd*(a.soilTemp-b.soilTemp);
-      dd[i]-=qd;dd[j]+=qd;
+      pairFlux(dd,i,j,qd);
     }
     for(let i=0;i<land.length;i++){const c=land[i];c.surfaceTemp+=ds[i]/surfaceCapacity(c);c.soilTemp+=dd[i]/rootCapacity(c);equilibrateSurfacePhase(c);equilibratePorePhase(c);}
     for(const c of cells)if(c.pondCell){c.surfaceTemp=c.temp;c.soilTemp=c.temp;c.latentPending=0;}
