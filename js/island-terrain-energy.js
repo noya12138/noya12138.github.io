@@ -4,13 +4,14 @@
 // vertical phase/biochemical transfers exchange with an explicit heat node.
 // Hydrostatic free-surface and unconfined-aquifer potential use integrated head.
 import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
+import {aquaticMass,soilBioticMass} from "./island-regional-foodweb.js?v=control-1";
 export const GRAVITY=9.81;
 const RHO=1000;
-export const GRAVITY_FIELDS=Object.freeze(["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof"].map(p=>({name:p+"G",group:"energy",nonnegative:false})));
+export const GRAVITY_FIELDS=Object.freeze(["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof","aquatic","microbe"].map(p=>({name:p+"G",group:"energy",nonnegative:false})));
 const massSpecies=["dryAir","o2","co2C","co2O","vapor"];
 export function geometryPotential(elevation,area,airDepth,{aquiferYield=.24,cloudHeight=800,roofHeight=null}={}){
  if(!Number.isFinite(area)||area<=0||!Number.isFinite(airDepth)||airDepth<=0||!(aquiferYield>0&&aquiferYield<=1)||!(cloudHeight>=airDepth/2)||!elevation?.length||Array.from(elevation).some(v=>!Number.isFinite(v)))throw Error("Invalid gravitational geometry");
- const medium=["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof"],at=(f,k,i)=>f[k]?.[i]??0;
+ const medium=["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof","aquatic","microbe"],at=(f,k,i)=>f[k]?.[i]??0;
  const water=(f,p,i)=>at(f,p+"Water",i)+at(f,p+"Ice",i),surfaceU=(m,z,A=area)=>GRAVITY*m*(z+m/(2*RHO*A));
  function value(f,i,p){const z=elevation[i];
   if(p==="surface"||p==="pool")return surfaceU(water(f,p,i),z);
@@ -20,6 +21,8 @@ export function geometryPotential(elevation,area,airDepth,{aquiferYield=.24,clou
   if(p==="air"){let m=0;for(const k of massSpecies)m+=at(f,k,i);return GRAVITY*m*(z+airDepth/2);}
   if(p==="cloud")return GRAVITY*(at(f,"cloud",i)+at(f,"cloudIce",i))*(z+cloudHeight);
   if(p==="plant"||p==="litter")return GRAVITY*(at(f,p+"C",i)+at(f,p+"WE",i)+at(f,p+"N",i)+at(f,p+"P",i))*(z+(p==="plant"?.35:0));
+  if(p==="aquatic")return GRAVITY*aquaticMass(f,i)*(z+water(f,"surface",i)/(2*RHO*area));
+  if(p==="microbe")return GRAVITY*soilBioticMass(f,i)*(z-.15);
   if(p==="roof")return GRAVITY*water(f,p,i)*(z+(roofHeight?.[i]??0));
   if(p==="mineral")return GRAVITY*(at(f,"mineralN",i)+at(f,"mineralP",i))*(z-.3);
   throw Error("Unknown gravity medium");

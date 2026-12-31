@@ -42,9 +42,9 @@ export function createBiochemistry({ledger,schema,count,area,airVolume,airTemp,l
    const base=-Math.expm1(-dt/(365*86400)*(1+clamp(seasonStress,0,1)*4));
    for(let i=0;i<count;i++){const m=f.plantC[i];if(m<=0)continue;const changes={};for(const key of ["C","WE","N","P","Chemical","H"]){const q=f["plant"+key][i]*base;changes["plant"+key]=-q;changes["litter"+key]=q;}reaction(i,changes);}commit();
  }
- function respire(dt){
+ function respire(dt,{includeLitter=true}={}){
    if(!Number.isFinite(dt)||dt<0)throw Error("Invalid respiration");
-   for(const p of ["plant","litter"]){
+   for(const p of includeLitter?["plant","litter"]:["plant"]){
     for(let i=0;i<count;i++){
      const carbon=f[p+"C"][i];if(carbon<=0)continue;
      const T=airTemp(i),r=local("root",i),water=clamp(r.liquid/(area*60),0,1),temp=Math.pow(2,clamp((T-20)/10,-4,3)),rate=p==="plant"?1/(150*86400):water/(180*86400),m=Math.min(carbon*(-Math.expm1(-rate*temp*dt)),f.o2[i]/C.oxygenPerC),frac=m/carbon;

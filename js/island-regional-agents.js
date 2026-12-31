@@ -52,15 +52,16 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
    batch.reset();used.clear();touched.clear();
  }
  function change(a,delta,cell=a.cell){for(const k of AK){const v=a.stores[k]+(delta[k]??0);if(!Number.isFinite(v)||(k!=="animalG"&&k!=="animalH"&&v< -1e-10))throw Error("Animal body overdraw "+k);a.stores[k]=k==="animalH"||k==="animalG"?v:Math.max(0,v);}a.cell=cell;}
+ function support(a,cell,stores=a.stores){const depth=f.surfaceWater[cell]/1000,draft=mass(stores)/(1000*.035);return t.elevation[cell]+(a.kind==="duck"?Math.max(0,depth-draft):0)+height(a);}
  function addGravity(a,ch,cell=a.cell){
    const post={};for(const key of AK)post[key]=a.stores[key]+(ch[key]??0);
-   const d=GRAVITY*mass(post)*(t.elevation[cell]+height(a))-a.stores.animalG;ch.animalG=d;return d;
+   const d=GRAVITY*mass(post)*support(a,cell,post)-a.stores.animalG;ch.animalG=d;return d;
  }
  function active(){return agents.filter(a=>!a.away&&a.alive);}
  function feedAndDrink(dt){
    const settled=active(),cells=[...new Set(settled.map(a=>a.cell))];for(const a of settled){
     const i=a.cell,duck=a.kind==="duck",home=!duck&&i===a.home,r=a.stores.animalReserveC,goal=duck?.028:.26;let ch={};
-    let source=duck?(t.habitat[i]!==7?"plant":null):home?"pantry":null;
+    let source=duck?(f.preyC[i]>1e-6?"prey":t.habitat[i]!==7?"plant":null):home?"pantry":null;
     if(source&&r<goal){
       const c=available(source+"C",i),stock=f[source+"C"][i],m=Math.min(c,Math.max(0,goal-r),dt*(duck?.000014:.00010));if(m>0&&stock>0){
        const ratio=m/stock,digest=duck?.78:.88;let srcG=0;
@@ -76,7 +77,7 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
       if(m>0){const h=m*CP*(duck?columns.local("surface",i).T:f.pantryH[i]/Math.max(1,CP*(f.pantryWE[i]+f.pantryWater[i]))),sourceH=duck?"surfaceH":"pantryH";ch={[sourceWater]:-m,[sourceH]:-h,animalWater:m,animalH:h};let sg=0;if(!duck){sg=GRAVITY*m*(t.elevation[i]+1);ch.pantryG=-sg;}const dg=addGravity(a,ch);ch.airH=sg-dg;emit(i,i,ch);change(a,ch);a.action=duck?"Drinking":"Drinking at home";}
     }
    }
-   commit();columns.gravity?.reconcile({only:["plant","litter","surface"],heat:"surfaceH",cells});
+   commit();columns.gravity?.reconcile({only:["plant","litter","surface","aquatic"],heat:"surfaceH",cells});
  }
  function chooseDuck(a){
    const origin=a.cell,grid=t.cellGrid[origin],r=Math.floor(grid/t.width),c=grid%t.width,thirst=a.stores.animalWater<.59,hunger=a.stores.animalReserveC<.018;
@@ -109,7 +110,7 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
     const i=a.cell,duck=a.kind==="duck",body=a.stores,M=mass(body),T=temp(a),sheltered=!duck&&i===a.home,ambient=sheltered&&columns.buildingTemperature?columns.buildingTemperature(i):columns.airTemp(i);
     const power=(duck?3.8:85)+(duck?Math.max(0,18-ambient)*.12:Math.max(0,18-ambient)*1.7),availableEnergy=Math.min(body.animalReserveC*J,body.animalChemical,available("o2",i)*J/OX),basal=Math.min(availableEnergy,power*dt),path=phaseFor(a,phase,weather),speed=(duck?.58:1.15)*(weather==="storm"?.55:1)*clamp(body.animalWater/(duck?.62:36),.0,1),distanceBudget=dt*speed+a.carry;
     let dest=i,travel=0,work=0;const trail=[i];
-    for(let j=1;j<path.length;j++){const p=path[j-1],next=path[j],d=stepDistance(t,p,next),cost=M*(duck?11:3.6)*d+Math.max(0,t.elevation[next]-t.elevation[p])*GRAVITY*M;
+    for(let j=1;j<path.length;j++){const p=path[j-1],next=path[j],d=stepDistance(t,p,next),cost=M*(duck?11:3.6)*d+Math.max(0,support(a,next)-support(a,p))*GRAVITY*M;
       if(travel+d>distanceBudget||basal+work+cost>availableEnergy+1e-7)break;travel+=d;work+=cost;dest=next;trail.push(next);
     }
     a.trail=trail;a.carry=dest!==i?Math.min(1,distanceBudget-travel):Math.min(1,distanceBudget);
@@ -138,11 +139,11 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
   importReturning(phase,weather);replenish();feedAndDrink(dt);metabolismAndMovement(dt,phase,weather);death();physSeconds+=dt;
   return views();
  }
- function views(){return agents.map(a=>({id:a.id,kind:a.kind,cell:a.cell,home:a.home,x:t.x[a.cell],z:t.z[a.cell],y:t.elevation[a.cell],yaw:a.yaw,away:a.away,alive:a.alive,action:a.action,trail:(a.trail??[a.cell]).map(i=>[t.x[i],t.elevation[i],t.z[i]]),health:a.health,energy:clamp(a.stores.animalReserveC/(a.kind==="duck"?.028:.26),0,1),hydration:clamp(a.stores.animalWater/(a.kind==="duck"?.70:40),0,1),bodyTemp:temp(a)}));}
+ function views(){return agents.map(a=>({id:a.id,kind:a.kind,cell:a.cell,home:a.home,x:t.x[a.cell],z:t.z[a.cell],y:support(a,a.cell)-height(a),swimming:a.kind==="duck"&&f.surfaceWater[a.cell]/1000>mass(a.stores)/(1000*.035),yaw:a.yaw,away:a.away,alive:a.alive,action:a.action,trail:(a.trail??[a.cell]).map(i=>[t.x[i],support(a,i)-height(a),t.z[i]]),health:a.health,energy:clamp(a.stores.animalReserveC/(a.kind==="duck"?.028:.26),0,1),hydration:clamp(a.stores.animalWater/(a.kind==="duck"?.70:40),0,1),bodyTemp:temp(a)}));}
  function audit(){
   const totals=new Map(),found=new Set();for(const a of active()){const i=a.cell,prior=totals.get(i)??Object.fromEntries(AK.map(k=>[k,0]));for(const k of AK)prior[k]+=a.stores[k];totals.set(i,prior);found.add(i);}
   let max=0,gravityError=0;for(const k of AK){const stock=f[k];for(let i=0;i<stock.length;i++)max=Math.max(max,Math.abs(stock[i]-(totals.get(i)?.[k]??0)));}
-  for(const a of active())gravityError=Math.max(gravityError,Math.abs(a.stores.animalG-GRAVITY*mass(a.stores)*(t.elevation[a.cell]+height(a))));
+  for(const a of active())gravityError=Math.max(gravityError,Math.abs(a.stores.animalG-GRAVITY*mass(a.stores)*support(a,a.cell)));
   return {maxRecordError:max,gravityError,active:active().length,away:agents.filter(a=>a.away).length,aliveDuck:agents.find(a=>a.kind==="duck")?.alive??false};
  }
  function save(){return {version:1,physSeconds,agents:structuredClone(agents)};}
