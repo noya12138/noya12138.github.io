@@ -397,6 +397,8 @@
     @media(max-height:650px) and (max-width:560px){.world-page-header{padding-top:4px}.station-heading{margin-bottom:1px}.world-back{height:30px;min-height:30px}.station-dayline{padding-bottom:2px}.station-tabs button{min-height:34px}.station-panel{padding-top:9px}.eco-nav{margin-bottom:10px}.eco-nav button{min-height:32px}}
     @media(max-width:480px){.station-records>div{gap:8px;padding:7px 0}.station-records dd{max-width:148px}.station-details summary{padding:11px 0}.resident-ledger span{font-size:.68rem}}
     @media(prefers-reduced-motion:reduce){.world-page,.station-panel{animation:none}}
+      .identity .regional-link{font-size:.76rem;opacity:.8;min-height:24px;margin-top:-16px}
+    .region-buttons{display:flex;flex-wrap:wrap;gap:7px}.region-buttons button{min-width:72px;width:auto;margin:0}.region-buttons button:disabled{opacity:.5}
   </style>
 </head>
 <body>
@@ -408,6 +410,7 @@
     <div class="identity">
       <h1>noya</h1>
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
+      <a href="?layout=regional&amp;view=3d" class="regional-link">Explore regional island · 11 ha</a>
     </div>
     <div class="field" id="field">
       <div class="chart" aria-hidden="true"><span class="chart-dot"></span></div>
@@ -428,6 +431,7 @@
     <div class="island-caption">
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
       <span>noya · island</span>
+      <a class="regional-link" href="?layout=regional&amp;view=3d">Regional island</a>
     </div>
     <nav class="world-entry" id="world-entry" aria-label="World interface">
       <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M9 4.5v15M5.5 9h1M5.5 12h1M5.5 15h1"/></svg><span id="world-entry-label">World</span></button>
@@ -663,7 +667,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=worker-1"></script>
+  <script type="module">if(new URLSearchParams(location.search).get("layout")==="regional"){import("./js/island-region-controller.js?v=region-1");}else{import("./js/island-renderer.js?v=worker-1");}</script>
 
 </body>
 </html>

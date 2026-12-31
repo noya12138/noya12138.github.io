@@ -109,10 +109,10 @@ export function createVolumeLedger(count,schema,initial={}){
     const conserved=Object.fromEntries(groupNames.map(g=>{const members=names.filter((_,k)=>groups[k]===g).map(k=>accounts[k]),initial=stableSum(members.map(v=>v.initial)),stock=stableSum(members.map(v=>v.stock)),boundary=stableSum(members.map(v=>v.boundary));return [g,{initial,stock,boundary,residual:stableSum([stock,-initial,-boundary])}];}));
     return {steps,accounts,conserved,ports:structuredClone(ports)};
   }
-  function save(){return {version:1,count,schema:schema.map(s=>({...s})),steps,baseline:{...baseline},fields:Object.fromEntries(names.map(k=>[k,Array.from(fields[k])])),ports:structuredClone(ports),corrections:structuredClone(corrections),conversion:{...conversion},conversionCorrection:{...conversionCorrection}};}
+  function save({typed=false}={}){return {version:1,count,schema:schema.map(s=>({...s})),steps,baseline:{...baseline},fields:Object.fromEntries(names.map(k=>[k,typed?new Float64Array(fields[k]):Array.from(fields[k])])),ports:structuredClone(ports),corrections:structuredClone(corrections),conversion:{...conversion},conversionCorrection:{...conversionCorrection}};}
   function restore(saved){
     if(!saved||saved.version!==1||saved.count!==count||JSON.stringify(saved.schema)!==JSON.stringify(schema)||!Number.isSafeInteger(saved.steps)||saved.steps<0)throw Error("Invalid ledger checkpoint");
-    const next=createVolumeLedger(count,schema,saved.fields);
+    const next={fields:{}};for(let j=0;j<names.length;j++){const k=names[j],raw=saved.fields?.[k];if(!raw||raw.length!==count)throw Error("Invalid checkpoint field "+k);const a=raw instanceof Float64Array?raw:Float64Array.from(raw);if(a.some(v=>!Number.isFinite(v)||(nonnegative[j]&&v<0)))throw Error("Invalid checkpoint stock "+k);next.fields[k]=a;}
     for(const k of names)if(![saved.baseline?.[k],saved.conversion?.[k],saved.conversionCorrection?.[k]].every(Number.isFinite))throw Error("Invalid audit baseline");
     if(!saved.ports||!saved.corrections||Object.keys(saved.ports).some(p=>names.some(k=>!Number.isFinite(saved.ports[p]?.[k])||!Number.isFinite(saved.corrections[p]?.[k]))))throw Error("Invalid boundary ledger");
     for(const k of names){fields[k].set(next.fields[k]);baseline[k]=saved.baseline[k];conversion[k]=saved.conversion[k];conversionCorrection[k]=saved.conversionCorrection[k];}

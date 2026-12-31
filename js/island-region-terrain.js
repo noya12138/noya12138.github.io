@@ -5,6 +5,7 @@ import {faceGraph} from "./island-control-volume.js?v=control-1";
 export const REGION_AREA=109991,REGION_WIDTH=440,REGION_HEIGHT=340;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);},gauss=(x,z,cx,cz,sx,sz)=>Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
 const hash=(a,b,seed)=>{let n=Math.imul(a+137,73856093)^Math.imul(b+271,19349663)^seed;n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296;};
+function noise2(x,z,seed){const a=Math.floor(x),b=Math.floor(z),u=smooth(x-a),v=smooth(z-b),ab=hash(a,b,seed)*(1-u)+hash(a+1,b,seed)*u,cd=hash(a,b+1,seed)*(1-u)+hash(a+1,b+1,seed)*u;return ab*(1-v)+cd*v;}
 class Heap{
  constructor(){this.ids=[];this.cost=[];}
  push(id,c){let i=this.ids.length;this.ids.push(id);this.cost.push(c);while(i){const p=(i-1)>>1;if(this.cost[p]<=c)break;this.ids[i]=this.ids[p];this.cost[i]=this.cost[p];i=p;}this.ids[i]=id;this.cost[i]=c;}
@@ -54,7 +55,7 @@ export function createRegionalTerrain(seed=12138,{width=REGION_WIDTH,height=REGI
    else if(max>.14&&contributing[i]>45){l=LANDFORM.GULLY;hab=HABITAT.RIPARIAN;}
    else if(elevation[i]>17){l=LANDFORM.HILL;hab=HABITAT.WOODLAND;}
    else if(dist<22&&max<.12){l=LANDFORM.FLOODPLAIN;hab=HABITAT.MEADOW;}
-   else if(hash(Math.floor(X/14),Math.floor(Z/14),seed)>.56){hab=HABITAT.WOODLAND;}
+   else if((.63*noise2(X/28,Z/28,seed)+.27*noise2(X/11,Z/11,seed+31)+.10*noise2(X/4,Z/4,seed+71))>.52){hab=HABITAT.WOODLAND;}
    if(!lake&&!wet&&!channel&&max<.18&&Math.hypot((X-82)/30,(Z-57)/25)<1&&elevation[i]>5)hab=HABITAT.SETTLEMENT;
    landform[i]=l;habitat[i]=hab;
  }
@@ -69,9 +70,10 @@ export function createRegionalTerrain(seed=12138,{width=REGION_WIDTH,height=REGI
    rootWaterDepth[i]=.60*porosity[i]*(wet?.88:.58);vadoseWaterDepth[i]=.80*porosity[i]*(wet?.82:.48);aquiferWaterDepth[i]=1.6*.24*(wet?.8:.48);
    plantC[i]=hab===HABITAT.WOODLAND?1.2:hab===HABITAT.MEADOW?.35:hab===HABITAT.RIPARIAN?.5:hab===HABITAT.WETLAND?.45:hab===HABITAT.DRY_GRASS?.12:hab===HABITAT.OPEN_WATER?.06:rock?.025:urban?.015:0;
    litterC[i]=hab===HABITAT.WOODLAND?1.4:urban?.025:wet?.6:.3;mineralN[i]=wet?.025:.012;mineralP[i]=wet?.004:.002;
-   if(hab===HABITAT.WOODLAND&&colOf[i]%9===4&&rowOf[i]%9===4&&hash(colOf[i],rowOf[i],seed)>.15){const height=4+hash(colOf[i],rowOf[i],seed+1)*7,radius=.07+height*.013;trees.push({cell:i,x:x[i],z:z[i],height,radius});}
+   if(hab===HABITAT.WOODLAND&&colOf[i]%9===2+Math.floor(5*hash(Math.floor(colOf[i]/9),Math.floor(rowOf[i]/9),seed+81))&&rowOf[i]%9===2+Math.floor(5*hash(Math.floor(colOf[i]/9),Math.floor(rowOf[i]/9),seed+91))&&hash(colOf[i],rowOf[i],seed)>.12){const height=4+hash(colOf[i],rowOf[i],seed+1)*7,radius=.07+height*.013;trees.push({cell:i,x:x[i],z:z[i],height,radius});}
    if(hab===HABITAT.SETTLEMENT&&colOf[i]%12===6&&rowOf[i]%12===6&&slope[i]<.13){let ok=true;for(let rr=-3;rr<=3;rr++)for(let cc=-3;cc<=3;cc++){const j=graph.ids[(rowOf[i]+rr)*width+colOf[i]+cc];if(j===undefined||j<0||habitat[j]!==HABITAT.SETTLEMENT)ok=false;}if(ok)buildings.push({cell:i,x:x[i],z:z[i],width:6,depth:7,height:5.5});}
  }
  let min=Infinity,max=-Infinity,lakeArea=0,lakeVolume=0;const landformCounts=Array(10).fill(0),habitatCounts=Array(9).fill(0);for(let i=0;i<n;i++){min=Math.min(min,elevation[i]);max=Math.max(max,elevation[i]);landformCounts[landform[i]]++;habitatCounts[habitat[i]]++;lakeArea+=poolCover[i];lakeVolume+=poolWaterDepth[i];}
- return {seed,width,height,count:n,areaM2:n,cellSizeM:1,graph,mask,cellGrid,x,z,elevation,filled,downstream,order,contributing,slope,depth,landform,habitat,conductivity,hydraulicK,porosity,poolCover,waterDepths:{surface:surfaceWaterDepth,root:rootWaterDepth,vadose:vadoseWaterDepth,aquifer:aquiferWaterDepth,pool:poolWaterDepth},biology:{plantC,litterC,mineralN,mineralP},trees,buildings,route,stats:{minElevation:min,maxElevation:max,lakeArea,lakeVolume,landformCounts,habitatCounts,treeCount:trees.length,buildingCount:buildings.length,roadLength:Math.max(0,route.length-1)}};
+ let signature=2166136261;const hashByte=b=>{signature=Math.imul(signature^b,16777619);};for(const a of [mask,elevation,landform,habitat])for(const b of new Uint8Array(a.buffer,a.byteOffset,a.byteLength))hashByte(b);for(const p of trees)for(const b of new Uint8Array(new Float64Array([p.cell,p.height,p.radius]).buffer))hashByte(b);const terrainSignature=(signature>>>0).toString(16).padStart(8,"0");
+ return {seed,terrainSignature,width,height,count:n,areaM2:n,cellSizeM:1,graph,mask,cellGrid,x,z,elevation,filled,downstream,order,contributing,slope,depth,landform,habitat,conductivity,hydraulicK,porosity,poolCover,waterDepths:{surface:surfaceWaterDepth,root:rootWaterDepth,vadose:vadoseWaterDepth,aquifer:aquiferWaterDepth,pool:poolWaterDepth},biology:{plantC,litterC,mineralN,mineralP},trees,buildings,route,stats:{minElevation:min,maxElevation:max,lakeArea,lakeVolume,landformCounts,habitatCounts,treeCount:trees.length,buildingCount:buildings.length,roadLength:Math.max(0,route.length-1)}};
 }

@@ -106,7 +106,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  // physically defined transfer type; each pass uses one immutable donor
  // snapshot, commits once, and then updates the next process. Never call
  // a full-volume ledger commit separately for every cell in a large grid.
- const batch=createFluxBatch(COLUMN_SCHEMA.length,Math.max(64,count*2),Math.max(128,count*4));
+ const precipitationLiquid=new Float32Array(count),precipitationIce=new Float32Array(count),batch=createFluxBatch(COLUMN_SCHEMA.length,Math.max(64,count*2),Math.max(128,count*4));
  const single=[0],singleQ=[0],double=[0,0],doubleQ=[0,0],quad=[0,0,0,0],quadQ=[0,0,0,0],heatKeys=Object.fromEntries(MEDIA.map(p=>[p,indexes[p+"H"]]));
  const waterKeys=Object.fromEntries(MEDIA.map(p=>[p,indexes[p+"Water"]])),iceKeys=Object.fromEntries(MEDIA.map(p=>[p,indexes[p+"Ice"]]));
  const xfer1=(i,k,q,port)=>{if(q===0)return;single[0]=k;singleQ[0]=q;batch.add(BOUNDARY,i,single,singleQ,port);};
@@ -171,13 +171,13 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
     const m=lo*(-Math.expm1(-dt/180));reaction4(i,indexes.vapor,T<0?indexes.cloudIce:indexes.cloud,indexes.airH,indexes.cloudH,m,cloudSpecific*m);
   }
   commit();gravity?.reconcile({heat:"airH",only:["air","cloud"]});phaseBatch();airMechanics?.snapshot();
-  const fall=-Math.expm1(-dt/1200);
+  const fall=-Math.expm1(-dt/1200);precipitationLiquid.fill(0);precipitationIce.fill(0);
   for(let i=0;i<count;i++){
     const p=absorption(i),liquid=get("cloud",i),ice=get("cloudIce",i);
-    if(liquid+ice>0){const l=liquid*fall,s=ice*fall,h=get("cloudH",i)*fall;batch.add(i,i,[indexes.cloud,waterKeys[p],indexes.cloudIce,iceKeys[p],indexes.cloudH,heatKeys[p]],[-l,l,-s,s,-h,h]);}
+    if(liquid+ice>0){const l=liquid*fall,s=ice*fall,h=get("cloudH",i)*fall;precipitationLiquid[i]=l;precipitationIce[i]=s;batch.add(i,i,[indexes.cloud,waterKeys[p],indexes.cloudIce,iceKeys[p],indexes.cloudH,heatKeys[p]],[-l,l,-s,s,-h,h]);}
   }
   commit();airMechanics?.massExchange();gravity?.reconcile({heat:"surfaceH",only:["cloud","surface","pool"]});phaseBatch();bio.turnover(dt,{seasonStress:forcing.seasonStress??0});airMechanics?.snapshot();bio.respire(dt);airMechanics?.massExchange();gravity?.reconcile({heat:"rootH",only:["air","root","plant","litter","mineral"]});phaseBatch();
  }
  function domainCheck(){for(let i=0;i<count;i++){if(!Number.isFinite(airTemp(i)))throw Error("Invalid air temperature");for(const p of MEDIA)if(!Number.isFinite(local(p,i).T))throw Error("Invalid "+p+" temperature");}}
- return {ledger,mat,area,airVolume,airTemp,local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,domainCheck,bio,dryMass,airMechanics,gravity};
+ return {ledger,mat,area,airVolume,airTemp,local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,domainCheck,bio,dryMass,airMechanics,gravity,precipitationLiquid,precipitationIce};
 }

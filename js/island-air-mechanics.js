@@ -41,22 +41,22 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,g
    else add(i,i,{airPx:-px,airPz:-pz,airK:-K,groundPx:px,groundPz:pz,airH:K});
   }commit();return reconcileMixing();
  }
- function regionalWind(dt,{windX=0,windZ=0,renewalSeconds=120}={}){
+ function regionalWind(dt,{windX=0,windZ=0,renewalSeconds=120,cells=null,port="regional-wind-work"}={}){
   if(!Number.isFinite(dt)||dt<0||!Number.isFinite(renewalSeconds)||renewalSeconds<=0)throw Error("Invalid wind renewal");
   const r=-Math.expm1(-dt/renewalSeconds);
-  for(let i=0;i<count;i++){
+  for(let j=0;j<(cells?.length??count);j++){const i=cells?cells[j]:j;if(!Number.isSafeInteger(i)||i<0||i>=count)throw Error("Invalid wind cell");
    const m=mass(i);if(m<=0)continue;const px=f.airPx[i],pz=f.airPz[i],nx=px+(m*windAt(windX,i)-px)*r,nz=pz+(m*windAt(windZ,i)-pz)*r,dk=sq(nx,nz)/(2*m)-f.airK[i],dx=nx-px,dz=nz-pz;
    // Prescribed regional pressure/wind does boundary work; negative work is
    // exported, not hidden in a thermal correction.
-   if(dk<0)add(i,BOUNDARY,{airPx:-dx,airPz:-dz,airK:-dk},"regional-wind-work");
-   else add(BOUNDARY,i,{airPx:dx,airPz:dz,airK:dk},"regional-wind-work");
+   if(dk<0)add(i,BOUNDARY,{airPx:-dx,airPz:-dz,airK:-dk},port);
+   else add(BOUNDARY,i,{airPx:dx,airPz:dz,airK:dk},port);
   }commit();
  }
  // Uniform mean-flow conservative semi-Lagrangian remap. A translated unit
  // square overlaps at most four cells, including arbitrarily large shifts.
  // Destination holes are supplied only from the explicitly open boundary.
- function advectUniform(grid,{dt,windX,windZ,regionalTemp=15,regionalRH=.6,regionalCO2ppm=420,cellSize=1}){
-  if(![dt,windX,windZ,regionalTemp,regionalRH,regionalCO2ppm,cellSize].every(Number.isFinite)||dt<0||cellSize<=0||grid.count!==count)throw Error("Invalid mean-flow transport");
+ function advectUniform(grid,{dt,windX,windZ,regionalTemp=15,regionalRH=.6,regionalCO2ppm=420,regionalCloudKg=0,regionalCloudIceFraction=0,cellSize=1}){
+  if(![dt,windX,windZ,regionalTemp,regionalRH,regionalCO2ppm,regionalCloudKg,regionalCloudIceFraction,cellSize].every(Number.isFinite)||dt<0||cellSize<=0||grid.count!==count)throw Error("Invalid mean-flow transport");
   if(dt===0||windX===0&&windZ===0)return 0;
   const dx=windX*dt/cellSize,dz=windZ*dt/cellSize,ix=Math.floor(dx),iz=Math.floor(dz),fx=dx-ix,fz=dz-iz,w=grid.width,h=grid.height,ids=grid.ids,coverage=new Float64Array(count),channels=[...species,"airH","cloudH","airPx","airPz","airK",...(gravity?["airG","cloudG"]:[])],indices=channels.map(v=>k[v]),amount=new Float64Array(channels.length),weights=[(1-fx)*(1-fz),fx*(1-fz),(1-fx)*fz,fx*fz];
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
@@ -66,9 +66,9 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,g
       for(let c=0;c<channels.length;c++)amount[c]=f[channels[c]][i]*u;batch.add(i,j,indices,amount,j<0?"mean-flow-out":null);
     }
   }
-  const dry=1.2*airVolume,co2=dry*regionalCO2ppm*1e-6*44/28.97,o=dry*.2314,v=saturationKg(regionalTemp,airVolume)*Math.min(1,Math.max(0,regionalRH)),m=dry+v,H=(1005*dry+1850*v)*regionalTemp+2450000*v;
-  const incoming=[dry-co2-o,co2*12/44,co2*32/44,o,v,0,0,H,0,m*windX,m*windZ,.5*m*sq(windX,windZ)];
-  for(let i=0;i<count;i++){const fill=Math.max(0,1-coverage[i]);if(fill<=1e-15)continue;for(let c=0;c<channels.length;c++)amount[c]=incoming[c]*fill;if(gravity){amount[12]=9.81*m*(gravity.geometry.elevation[i]+gravity.geometry.airDepth/2)*fill;amount[13]=0;}batch.add(BOUNDARY,i,indices,amount,"mean-flow-in");}
+  const dry=1.2*airVolume,co2=dry*regionalCO2ppm*1e-6*44/28.97,o=dry*.2314,v=saturationKg(regionalTemp,airVolume)*Math.min(1,Math.max(0,regionalRH)),cloud=Math.max(0,regionalCloudKg),ice=cloud*Math.min(1,Math.max(0,regionalCloudIceFraction)),liquid=cloud-ice,cloudH=(4186*liquid+2100*ice)*Math.min(regionalTemp,0)-333700*ice,m=dry+v+cloud,H=(1005*dry+1850*v)*regionalTemp+2450000*v;
+  const incoming=[dry-co2-o,co2*12/44,co2*32/44,o,v,liquid,ice,H,cloudH,m*windX,m*windZ,.5*m*sq(windX,windZ)];
+  for(let i=0;i<count;i++){const fill=Math.max(0,1-coverage[i]);if(fill<=1e-15)continue;for(let c=0;c<channels.length;c++)amount[c]=incoming[c]*fill;if(gravity){amount[12]=9.81*(dry+v)*(gravity.geometry.elevation[i]+gravity.geometry.airDepth/2)*fill;amount[13]=9.81*cloud*(gravity.geometry.elevation[i]+gravity.geometry.cloudHeight)*fill;}batch.add(BOUNDARY,i,indices,amount,"mean-flow-in");}
   commit();const error=reconcileMixing();gravity?.reconcile({heat:"airH",only:["air","cloud"]});return error;
  }
  // One resolved elastic mode per registered tree/control volume. The
