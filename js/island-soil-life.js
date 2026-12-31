@@ -1,7 +1,7 @@
 // Persistent, simplified soil food web. C and N pools use kg of element.
 // Microbial biomass is explicit, not a rendered population of individuals.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.5.0";
-import {turfCapacity,turfEstablishment,turfPatch} from "./island-vegetation.js?v=0.1.5.0";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.6.0";
+import {turfCapacity,turfEstablishment,turfPatch} from "./island-vegetation.js?v=0.1.6.0";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const CN=9,MOSS_CN=24,GRASS_CN=18;
 const turfMass=c=>(c.grassShoot||0)+(c.grassRoot||0);

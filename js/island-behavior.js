@@ -1,8 +1,8 @@
 // Coupled local human needs, indoor control volumes and animal learned risk.
 // SI indoor stocks are separate from ecosystem reference inventories; only
 // condensate crosses to the water ledger via an explicit boundary transfer.
-import {WORLD,CALENDAR_RATE,toMechanicalSeconds} from "./island-core.js?v=0.1.5.0";
-import {saturationDensity} from "./island-environment.js?v=0.1.5.0";
+import {WORLD,CALENDAR_RATE,toMechanicalSeconds} from "./island-core.js?v=0.1.6.0";
+import {saturationDensity} from "./island-environment.js?v=0.1.6.0";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function roomGeometry(zone,height,solid=.65){const w=(zone.x2-zone.x1)*WORLD.lengthMeters,d=(zone.z2-zone.z1)*WORLD.lengthMeters,h=height*WORLD.lengthMeters;
  const volume=Math.max(20,w*d*h*solid*.58),area=(2*(w*d+w*h+d*h))*solid;return {volume,area,capacity:volume*1200+area*40000};}
@@ -38,17 +38,17 @@ export function serviceBuilding(b,dt,{occupants,daylight,rain,storm}){
 }
 export function initResidentNeeds(){return {hunger:.22,thirst:.20,fatigue:.24,sleepPressure:.18,health:1,stress:.06,workDelay:0,encounters:0,encounterAt:0,slipRisk:0,missedTrips:0,lastMissedDay:-1};}
 export function validNeeds(n){return n&&Object.keys(initResidentNeeds()).every(k=>Number.isFinite(n[k]))&&["hunger","thirst","fatigue","sleepPressure","health","stress","slipRisk"].every(k=>n[k]>=0&&n[k]<=1)&&n.workDelay>=0&&Number.isSafeInteger(n.encounters)&&n.encounters>=0&&Number.isSafeInteger(n.missedTrips)&&n.missedTrips>=0;}
-export function stepResidentNeeds(n,dt,{atHome,atExit,phase,walking,temp,wet,wind,room,yielding,ice,water,slope,elapsed,socializing=false,leisure=false}){
- const sleeping=atHome&&(phase<.23||phase>.91),resting=atHome&&!walking,meal=(atHome&&(phase<.30||phase>.72))||(atExit&&((phase>.44&&phase<.64)||n.hunger>.62)),drink=atHome||atExit,comfort=atHome?(room?.comfort??C(1-Math.abs(temp-20)*.035)):C(1-Math.abs(temp-19)*.027-wet*.24-wind*.12);
+export function stepResidentNeeds(n,dt,{atHome,atExit,phase,walking,temp,wet,wind,room,yielding,ice,water,slope,elapsed,socializing=false,leisure=false,calendarRate=CALENDAR_RATE}){
+ const civil=calendarRate!==CALENDAR_RATE,hour=phase*24,sleeping=atHome&&(civil?(hour<6||hour>=22):(phase<.23||phase>.91)),resting=atHome&&!walking,meal=(atHome&&(civil?((hour>=6&&hour<8)||(hour>=11.5&&hour<13.5)||(hour>=18&&hour<20)||n.hunger>.72):(phase<.30||phase>.72)))||(atExit&&((phase>.44&&phase<.64)||n.hunger>.62)),drink=atHome||atExit,comfort=atHome?(room?.comfort??C(1-Math.abs(temp-20)*.035)):C(1-Math.abs(temp-19)*.027-wet*.24-wind*.12);
  // Home and off-island work are calendar-scale processes; a real visible
  // commute or local wait consumes mechanical rather than 2880x calendar
  // seconds. This prevents 30 metres of walking causing hours of dehydration.
- const local=!atHome&&!atExit,mechanicalSeconds=toMechanicalSeconds(dt),hours=local?mechanicalSeconds/3600:dt*CALENDAR_RATE/3600,work=walking?1:atExit?.52:.12;
+ const local=!atHome&&!atExit,mechanicalSeconds=toMechanicalSeconds(dt),hours=local?mechanicalSeconds/3600:dt*calendarRate/3600,work=walking?1:atExit?.52:.12;
  n.hunger=C(n.hunger+hours*(.042+.016*work-(meal?.56:0)*n.hunger));n.thirst=C(n.thirst+hours*(.045+.030*work+.003*Math.max(0,temp-24)-(drink?.72:0)*n.thirst));
  n.sleepPressure=C(n.sleepPressure+hours*(sleeping?-.52*n.sleepPressure:.019+.009*work));n.fatigue=C(n.fatigue+(walking?mechanicalSeconds*.0006*(1+.7*ice+.4*slope):hours*(atExit?.018:sleeping?-.52*n.fatigue:resting?-.23*n.fatigue:local?-.09*n.fatigue:0))); // Work/home on calendar; finite walking effort on local clock.
  const slip=C(.68*ice+.22*water+.4*slope+.24*n.fatigue);n.slipRisk=slip;
  n.stress=C(n.stress+hours*(.11*(1-comfort)+.055*slip+(yielding?.045:0)-(.27+(socializing?.20:leisure&&!walking?.10:0))*n.stress));n.health=C(n.health+hours*(.026*comfort*(1-n.health)-.015*Math.max(0,n.thirst-.7)-.014*Math.max(0,n.sleepPressure-.75)-.020*Math.max(0,n.stress-.78)),.35,1);
- if(yielding&&elapsed>=n.encounterAt){n.encounters++;n.encounterAt=elapsed+1.5;}
+ if(yielding&&elapsed>=n.encounterAt){n.encounters++;n.encounterAt=elapsed+(calendarRate===CALENDAR_RATE?1.5:10);}
  return {sleeping,comfort};
 }
 export function initDuckWellbeing(){return {sleepPressure:.18,humanAlert:0,habituation:.20,waterMemory:{},drinksFromPuddles:0,waterExperiences:0};}

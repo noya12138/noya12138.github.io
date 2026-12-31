@@ -1,10 +1,10 @@
-import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=0.1.5.0";
-import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=0.1.5.0";
-import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.5.0";
+import {WORLD,MODEL_GRAVITY,MECHANICAL_DT,MECHANICAL_SUBSTEPS,outsideSolverDomain,VELOCITY_TO_MS,MECHANICAL_J} from "./island-core.js?v=0.1.6.0";
+import {materialResponse,buildingTransform,transformPoint} from "./island-materials.js?v=0.1.6.0";
+import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.6.0";
 // Independent deterministic Rapier 3D rigid-body adapter.
 // Uses two fixed 60 Hz substeps per 30 Hz ecology tick. No rendering or user input.
 import * as RAPIER from "../vendor/rapier/rapier.mjs";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=0.1.5.0";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,letters,bw,bh,gap,startX,treeSpecs,buildingZones,pond,pondFactor,onIsland,clamp,terrainHeight,terrainMesh} from "./island-world.js?v=0.1.6.0";
 
 let boot;
 export async function createIslandPhysics(){
@@ -99,6 +99,7 @@ export async function createIslandPhysics(){
     if(soft&&rel>.35&&fraction<.95){const lever=.024*rec.shapeScale[0];b.addTorque({x:lever*(normal.y*fz-normal.z*fy),y:lever*(normal.z*fx-normal.x*fz),z:lever*(normal.x*fy-normal.y*fx)},Math.abs(fx)+Math.abs(fz)>.007);}
   }
   function step(items,env){
+    world.timestep=MECHANICAL_DT*(env.mechanicalScale??1);
     sync(items,env);updateIce(env);
     const duckCollider=duck.collider(0),present=env.duckPresent!==false;if(duckCollider.isEnabled()!==present)duckCollider.setEnabled(present);
     const y=(env.groundY??bed(env.duckPos,env))+.33*DUCK_SCALE+(env.jump||0)-(env.swim||0)*.15*DUCK_SCALE,translation={x:env.duckPos[0],y,z:env.duckPos[1]},rotation={x:0,y:Math.sin(-env.duckYaw/2),z:0,w:Math.cos(-env.duckYaw/2)};

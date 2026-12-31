@@ -1,6 +1,6 @@
-import {utcDate,formatYear} from "./island-date.js?v=0.1.5.0";
-import {solarPosition} from "./island-environment.js?v=0.1.5.0";
-import {WORLD} from "./island-core.js?v=0.1.5.0";
+import {utcDate,formatYear} from "./island-date.js?v=0.1.6.0";
+import {solarPosition} from "./island-environment.js?v=0.1.6.0";
+import {WORLD} from "./island-core.js?v=0.1.6.0";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.
 export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=utcDate(0,3,15),INITIAL_PHASE=.34;
@@ -26,8 +26,8 @@ const pad=n=>String(n).padStart(2,"0");
 export const seasonOfMonth=m=>m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"autumn":"winter";
 function dateParts(time){const d=new Date(time);if(!Number.isFinite(d.valueOf()))throw Error("Calendar date out of range");return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),weekday:d.getUTCDay()};}
 export function islandCalendar(seconds,offsetDays=0){
- const elapsed=INITIAL_PHASE+seconds/DAY_SECONDS,index=Math.floor(elapsed)+offsetDays,phase=elapsed-Math.floor(elapsed),date=dateParts(EPOCH_MS+index*DAY_MS),minutes=Math.min(1439,Math.floor(phase*1440+1e-8));
- return {...date,...islandDayType(date),dayIndex:index,phase,hour:Math.floor(minutes/60),minute:minutes%60,date:formatYear(date.year)+"-"+pad(date.month)+"-"+pad(date.day),clock:pad(Math.floor(minutes/60))+":"+pad(minutes%60),season:seasonOfMonth(date.month)};
+ const elapsed=INITIAL_PHASE+seconds/DAY_SECONDS,index=Math.floor(elapsed)+offsetDays,phase=elapsed-Math.floor(elapsed),date=dateParts(EPOCH_MS+index*DAY_MS),secondsOfDay=Math.min(86399,Math.floor(phase*86400+1e-6)),minutes=Math.floor(secondsOfDay/60);
+ return {...date,...islandDayType(date),dayIndex:index,phase,hour:Math.floor(minutes/60),minute:minutes%60,second:secondsOfDay%60,date:formatYear(date.year)+"-"+pad(date.month)+"-"+pad(date.day),clock:pad(Math.floor(minutes/60))+":"+pad(minutes%60),season:seasonOfMonth(date.month)};
 }
 const mid={spring:[3,15],summer:[6,15],autumn:[9,15],winter:[0,15]}; // zero-based months: Apr/Jul/Oct/Jan.
 export function seasonOffset(seconds,offset,season){
