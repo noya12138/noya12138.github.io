@@ -46,7 +46,7 @@ export function createRegionalTerrain(seed=12138,{width=REGION_WIDTH,height=REGI
    const X=x[i],Z=z[i],axis=-38+24*Math.sin(Z*.018)+.11*Z,dist=Math.abs(X-axis),lake=depth[i]>.30,wet=depth[i]>.035||contributing[i]>650&&max<.06,channel=contributing[i]>420&&downstream[i]>=0,shore=edge[i]||elevation[i]<1.2,high=elevation[i]>25;
    let l=LANDFORM.PLAIN,hab=HABITAT.MEADOW;
    if(lake){l=LANDFORM.LAKE;hab=HABITAT.OPEN_WATER;poolCover[i]=1;poolWaterDepth[i]=depth[i]-.12;}
-   else if(wet){l=LANDFORM.WETLAND;hab=HABITAT.WETLAND;surfaceWaterDepth[i]=Math.min(.035,depth[i]*.5);}
+   else if(wet){l=LANDFORM.WETLAND;hab=HABITAT.WETLAND;surfaceWaterDepth[i]=Math.max(0,depth[i]-.12);}
    else if(channel){l=LANDFORM.CHANNEL;hab=HABITAT.RIPARIAN;surfaceWaterDepth[i]=Math.min(.025,contributing[i]*.000006);}
    else if(shore){l=LANDFORM.SHORE;hab=HABITAT.DRY_GRASS;}
    else if(high&&max<.18){l=LANDFORM.RIDGE;hab=HABITAT.WOODLAND;}

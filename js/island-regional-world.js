@@ -26,10 +26,10 @@ export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,ini
    const windX=forcing.windX??2,windZ=forcing.windZ??.6,windSpeed=Math.hypot(windX,windZ);
    // Ordered flux phases: open mean advection, local atmosphere/land/biology,
    // water transport, then resolved elastic mechanics at physical substeps.
-   if(meanFlow)columns.airMechanics.advectUniform(geom.graph,{dt,windX,windZ,regionalTemp:forcing.regionalTemp??15,regionalRH:forcing.regionalRH??.65,regionalCO2ppm:forcing.regionalCO2ppm??420});
-   columns.advanceBatch(dt,{...forcing,windX,windZ,windSpeed},{surfaceOnly:1,poolCover:geom.poolCover,conductivity:geom.conductivity});
-   const flow=hydrology.step(dt,{surfaceSubsteps}),mechanics=enableBeams&&mechanical?columns.airMechanics.stepBeams(dt):null;
-   time+=dt;intervals++;last={flow,mechanics};return last;
+   const begin=performance.now();if(meanFlow)columns.airMechanics.advectUniform(geom.graph,{dt,windX,windZ,regionalTemp:forcing.regionalTemp??15,regionalRH:forcing.regionalRH??.65,regionalCO2ppm:forcing.regionalCO2ppm??420});
+   const advectionMs=performance.now()-begin,startClimate=performance.now();columns.advanceBatch(dt,{...forcing,windX,windZ,windSpeed},{surfaceOnly:1,poolCover:geom.poolCover,conductivity:geom.conductivity});
+   const climateMs=performance.now()-startClimate,startHydro=performance.now(),flow=hydrology.step(dt,{surfaceSubsteps}),hydrologyMs=performance.now()-startHydro,startMechanics=performance.now(),mechanics=enableBeams&&mechanical?columns.airMechanics.stepBeams(dt):null,mechanicsMs=performance.now()-startMechanics;
+   time+=dt;intervals++;last={flow,mechanics,performance:{advectionMs,climateMs,hydrologyMs,mechanicsMs,totalMs:performance.now()-begin}};return last;
  }
  function audit(){
    const a=columns.ledger.audit(),physical={gravityError:columns.gravity.maxError(),kineticError:columns.airMechanics.maxKineticError()};return {time,intervals,...a,physical};
