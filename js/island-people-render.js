@@ -1,5 +1,5 @@
-import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.7.0";
-import {RESIDENT_STEP_HEIGHT} from "./island-residents.js?v=0.1.7.0";
+import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.7.1";
+import {RESIDENT_STEP_HEIGHT} from "./island-residents.js?v=0.1.7.1";
 import * as THREE from "../vendor/three/three.module.js";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=C(v);return v*v*(3-2*v);};
