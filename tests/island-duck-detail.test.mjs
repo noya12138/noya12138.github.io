@@ -35,3 +35,30 @@ test("feather wind remains bounded, directional, and visual-only",()=>{
  assert.ok(Math.abs(d.tailSoft.rotation.y)<1e-8);
  assert.ok(d.duck.position.lengthSq()===0&&d.duck.scale.x===1);
 });
+test("bill, body, and three-toed web have full, distinct anatomical surfaces",()=>{
+ const d=make(),geometry=new Map();
+ d.duck.traverse(o=>{
+  if(!o.isMesh)return;
+  const g=o.geometry;
+  if(g.name)geometry.set(g.name,g);
+  for(const key of ["position","normal"]){
+   assert.ok(g.attributes[key]);
+   assert.ok(Array.from(g.attributes[key].array).every(Number.isFinite));
+  }
+ });
+ for(const part of ["Duckling body hull","Duckling head hull","Upper mandible","Lower mandible","Webbed foot membrane"])assert.ok(geometry.has(part),part);
+ const body=geometry.get("Duckling body hull"),head=geometry.get("Duckling head hull");
+ for(const g of [body,head]){
+  assert.ok(g.attributes.position.count>2400);
+  const blues=Array.from(g.attributes.color.array).filter((x,i)=>i%3===2);
+  assert.ok(Math.max(...blues)-Math.min(...blues)>.24);
+ }
+ const upper=geometry.get("Upper mandible");upper.computeBoundingBox();
+ const bill=upper.boundingBox.getSize(new THREE.Vector3());
+ assert.ok(bill.z>.23&&bill.x>.30&&bill.y<.13);
+ const web=geometry.get("Webbed foot membrane");web.computeBoundingBox();
+ const foot=web.boundingBox.getSize(new THREE.Vector3());
+ assert.ok(foot.z>.20&&foot.x>.25&&foot.y>.01&&foot.y<.05);
+ let down=0;d.duck.traverse(o=>{if(o.isInstancedMesh)down+=o.count;});
+ assert.ok(down>800,`expected dense distributed plumage, got ${down}`);
+});

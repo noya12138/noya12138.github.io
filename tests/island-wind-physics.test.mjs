@@ -32,22 +32,27 @@ test("actual rigid-body wind drives dry leaf in vector direction rather than fix
  finally{phy.dispose();}
 });
 
-test("native refuge snapshot migrates historical collider location without perturbing a current checkpoint",async()=>{
- const R=await import("../vendor/rapier/rapier.mjs"),{REFUGE,REFUGE_PARTS}=await import("../js/island-world.js?v=root-flow-19");
+test("native refuge snapshot removes only the four historical hut colliders without perturbing a current checkpoint",async()=>{
+ const R=await import("../vendor/rapier/rapier.mjs"),{REFUGE_PARTS}=await import("../js/island-world.js?v=0.1.4.0");
  const phy=await createIslandPhysics(),p2=await createIslandPhysics();
  try{
-  const original=phy.saveState();
+  const original=phy.saveState();assert.equal(REFUGE_PARTS.length,0);assert.deepEqual(original.refugeHandles,[]);
   p2.restoreState(original,[]);assert.deepEqual(p2.saveState(),original);
   const native=R.World.restoreSnapshot(Uint8Array.from(atob(original.data),c=>c.charCodeAt(0)));
-  let previous;
+  let previous,oldHandles;
   try{
-   for(const h of original.refugeHandles){const col=native.getCollider(h),v=col.translation();col.setTranslation({x:v.x-.75,y:v.y+.2,z:v.z-.3});}
-   const bytes=native.takeSnapshot();let binary="";for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));previous={...original,data:btoa(binary)};
+   // The real historical hut dimensions, created at its 0.1.4.0 location
+   // in the same native Rapier snapshot format and identified by save handles.
+   const parts=[[0,.27,.40,1.10,.54,.065],[-.52,.27,0,.065,.54,.80],[.52,.27,0,.065,.54,.80],[0,.59,0,1.19,.075,.94]];
+   oldHandles=parts.map(([x,y,z,w,h,d])=>native.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(4.2+x,.086+y,3.3+z)).handle);
+   const bytes=native.takeSnapshot();let binary="";for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));previous={...original,data:btoa(binary),refugeHandles:oldHandles};
   }finally{native.free();}
   p2.restoreState(previous,[],null,{height:()=>.123,terrainRevision:42});
-  const migrated=p2.saveState();assert.equal(migrated.refugeVersion,42);
+  const migrated=p2.saveState();assert.equal(migrated.refugeVersion,42);assert.deepEqual(migrated.refugeHandles,[]);
+  assert.equal(migrated.duck,original.duck);assert.equal(migrated.ground,original.ground);assert.deepEqual(migrated.buildingHandles,original.buildingHandles);assert.deepEqual(migrated.records,original.records);
   const migratedNative=R.World.restoreSnapshot(Uint8Array.from(atob(migrated.data),c=>c.charCodeAt(0)));
-  try{for(let i=0;i<REFUGE_PARTS.length;i++){const part=REFUGE_PARTS[i],v=migratedNative.getCollider(migrated.refugeHandles[i]).translation();assert(Math.abs(v.x-REFUGE.p[0]-part.x)<1e-6);assert(Math.abs(v.z-REFUGE.p[1]-part.z)<1e-6);assert(Math.abs(v.y-.123-part.y)<1e-6);}}
+  try{for(const h of oldHandles)assert(!migratedNative.getCollider(h)?.isValid());for(const h of original.buildingHandles.flat())assert(migratedNative.getCollider(h)?.isValid());assert(migratedNative.getRigidBody(original.duck)?.isValid());}
   finally{migratedNative.free();}
+  assert.throws(()=>p2.restoreState({...previous,refugeHandles:[original.ground,...oldHandles.slice(1)]},[]),/Invalid historical refuge collider/);
  }finally{phy.dispose();p2.dispose();}
 });

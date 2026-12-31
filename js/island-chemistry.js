@@ -2,7 +2,7 @@
 // Rates are illustrative effective kinetics, not calibrated field chemistry.
 // Soil P is lumped across the biological community; it does not pretend to
 // attach a separate elemental inventory to every rendered plant or animal.
-import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.4.0";
+import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.4.1";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const PN=.13;
 export const P_FIELDS=Object.freeze(["soilP","surfaceP","groundP","surfacePOP","pSorbed","pOrganic","pBiota","pMineral"]);

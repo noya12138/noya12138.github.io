@@ -1,4 +1,4 @@
-# noya12138.github.io - 0.1.4.0
+# noya12138.github.io - 0.1.4.1
 
 A self-contained 2D homepage and accelerated miniature 3D ecological sandbox.
 
@@ -333,3 +333,7 @@ Local wind speed and direction drive pressure-dependent flexible foliage, grass,
 ## Compact architectural finish 0.1.4.0
 
 The four original letter masks, foundations, door locations, Y transfer girders and their physical envelope are unchanged. Each building gains coordinated natural masonry and roofing colors, recessed glazed front/rear windows, exposed-side casements, stone jambs, lintels, drip sills, timber panel doors, metalwork, lanterns and fine staggered roof courses. Fascias, gutters and downpipes follow occupied wall segments. Existing building settlement, wetness, corrosion, snow, window illumination and roof-drip state still drive the finish. Decorative elements are finer than the existing coarse collider model; this is an architectural visualization refinement, not a new structural or hydraulic solver.
+
+## Compact refinement 0.1.4.1
+
+Shed foliage captures the source canopy's linear color at shedding, transports that appearance with the actual litter C/N, and preserves it after landing and fresh-litter drift. Aging changes the litter toward brown; narrow needles and broad leaves retain distinct shapes. Natural item leaves carry the source tone too. The pet is resculpted with visible continuous body/head shape, region-colored down, layered folded wings, spatulate bill, expressive eyes and rounded webbed feet. Pointer-anchored wheel zoom allows close observation while the default view and physical scale are preserved. The artificial winter hut is replaced with a shallow exposed grass/leaf/down ground nest; separate outdoor finite resident water and grain bowls have passive ambient exchange and no heater. Old roof water/snow is returned conservatively to ground, and obsolete hut colliders are removed on restore. Realism takes priority over guaranteeing animal survival.
