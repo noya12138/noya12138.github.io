@@ -11,7 +11,7 @@ export const AIR_MECHANICAL_FIELDS=Object.freeze([
 ]);
 const species=["dryAir","co2C","co2O","o2","vapor","cloud","cloudIce"];
 const sq=(x,z)=>x*x+z*z;
-export function createAirMechanics({ledger,schema,count,airVolume,saturationKg}){
+export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,gravity}){
  const f=ledger.fields,k=Object.fromEntries(schema.map((s,i)=>[s.name,i])),batch=createFluxBatch(schema.length,Math.max(64,count*2),Math.max(128,count*12));
  const past=species.map(()=>new Float64Array(count)),keys=[],q=[];
  function mass(i){let m=0;for(const s of species)m+=f[s][i];return m;}
@@ -58,7 +58,7 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg})
  function advectUniform(grid,{dt,windX,windZ,regionalTemp=15,regionalRH=.6,regionalCO2ppm=420,cellSize=1}){
   if(![dt,windX,windZ,regionalTemp,regionalRH,regionalCO2ppm,cellSize].every(Number.isFinite)||dt<0||cellSize<=0||grid.count!==count)throw Error("Invalid mean-flow transport");
   if(dt===0||windX===0&&windZ===0)return 0;
-  const dx=windX*dt/cellSize,dz=windZ*dt/cellSize,ix=Math.floor(dx),iz=Math.floor(dz),fx=dx-ix,fz=dz-iz,w=grid.width,h=grid.height,ids=grid.ids,coverage=new Float64Array(count),channels=[...species,"airH","cloudH","airPx","airPz","airK"],indices=channels.map(v=>k[v]),amount=new Float64Array(channels.length),weights=[(1-fx)*(1-fz),fx*(1-fz),(1-fx)*fz,fx*fz];
+  const dx=windX*dt/cellSize,dz=windZ*dt/cellSize,ix=Math.floor(dx),iz=Math.floor(dz),fx=dx-ix,fz=dz-iz,w=grid.width,h=grid.height,ids=grid.ids,coverage=new Float64Array(count),channels=[...species,"airH","cloudH","airPx","airPz","airK",...(gravity?["airG","cloudG"]:[])],indices=channels.map(v=>k[v]),amount=new Float64Array(channels.length),weights=[(1-fx)*(1-fz),fx*(1-fz),(1-fx)*fz,fx*fz];
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
     const i=ids[row*w+col];if(i<0)continue;
     for(let n=0;n<4;n++){const u=weights[n];if(u<=0)continue;const x=col+ix+(n&1),z=row+iz+(n>>1),j=x>=0&&x<w&&z>=0&&z<h?ids[z*w+x]:-1;
@@ -68,8 +68,8 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg})
   }
   const dry=1.2*airVolume,co2=dry*regionalCO2ppm*1e-6*44/28.97,o=dry*.2314,v=saturationKg(regionalTemp,airVolume)*Math.min(1,Math.max(0,regionalRH)),m=dry+v,H=(1005*dry+1850*v)*regionalTemp+2450000*v;
   const incoming=[dry-co2-o,co2*12/44,co2*32/44,o,v,0,0,H,0,m*windX,m*windZ,.5*m*sq(windX,windZ)];
-  for(let i=0;i<count;i++){const fill=Math.max(0,1-coverage[i]);if(fill<=1e-15)continue;for(let c=0;c<channels.length;c++)amount[c]=incoming[c]*fill;batch.add(BOUNDARY,i,indices,amount,"mean-flow-in");}
-  commit();return reconcileMixing();
+  for(let i=0;i<count;i++){const fill=Math.max(0,1-coverage[i]);if(fill<=1e-15)continue;for(let c=0;c<channels.length;c++)amount[c]=incoming[c]*fill;if(gravity){amount[12]=9.81*m*(gravity.geometry.elevation[i]+gravity.geometry.airDepth/2)*fill;amount[13]=0;}batch.add(BOUNDARY,i,indices,amount,"mean-flow-in");}
+  commit();const error=reconcileMixing();gravity?.reconcile({heat:"airH",only:["air","cloud"]});return error;
  }
  // One resolved elastic mode per registered tree/control volume. The
  // prescribed surrounding column mass is finite and the tree momentum is
@@ -91,14 +91,14 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg})
      for(let j=0;j<steps;j++){
        const x=beamAirStep(state,p,{airMass:m,airDensity:m/airVolume,dt:sub});state=x;heat+=x.heat;gx+=x.groundImpulse[0];gz+=x.groundImpulse[1];maxStress=Math.max(maxStress,x.rootStressPa);if(!x.smallDeflection)invalid++;
      }
-     const air=m*sq(...state.wind)/2,beam=p.mass*sq(...state.v)/2,elastic=p.stiffness*sq(...state.x)/2,loss=prior-air-beam-elastic,err=Math.abs(loss-heat);maxWorkResidual=Math.max(maxWorkResidual,err);
+     const air=m*sq(...state.wind)/2,beam=p.mass*sq(...state.v)/2,elastic=p.stiffness*sq(...state.x)/2,dAir=air-f.airK[i],dBeam=beam-f.beamK[i],dElastic=elastic-f.beamElastic[i],book=f.airK[i]+f.beamK[i]+f.beamElastic[i],loss=-(dAir+dBeam+dElastic),err=Math.abs(loss-heat);if(Math.abs(book-prior)>1e-8*Math.max(1,prior))throw Error("Stored beam energy differs from independent physical state");maxWorkResidual=Math.max(maxWorkResidual,err);
      if(loss< -1e-9*Math.max(1,prior)||err>1e-8*Math.max(1,prior))throw Error("Elastic solver work / dissipation mismatch");
      // Discrete dissipative work, independently crosschecked against the
      // integrated positive drag and damping powers above. No arbitrary thermal
      // correction or numerical energy creation to hide a broken trajectory.
      const dp=m*state.wind[0]-f.airPx[i],dz=m*state.wind[1]-f.airPz[i],bp=p.mass*state.v[0]-f.beamPx[i],bz=p.mass*state.v[1]-f.beamPz[i];
      const rx=-dp-bp,rz=-dz-bz;if(Math.abs(rx-gx)>1e-8*Math.max(1,Math.abs(gx))||Math.abs(rz-gz)>1e-8*Math.max(1,Math.abs(gz)))throw Error("Support impulse mismatch");
-     add(i,i,{airPx:dp,airPz:dz,beamPx:bp,beamPz:bz,groundPx:rx,groundPz:rz,airK:air-f.airK[i],beamK:beam-f.beamK[i],beamElastic:elastic-f.beamElastic[i],airH:loss});
+     add(i,i,{airPx:dp,airPz:dz,beamPx:bp,beamPz:bz,groundPx:rx,groundPz:rz,airK:dAir,beamK:dBeam,beamElastic:dElastic,airH:loss});
      nextX[b]=state.x[0];nextZ[b]=state.x[1];maxDeflection=Math.max(maxDeflection,Math.hypot(...state.x));
    }
    commit();displacementX=nextX;displacementZ=nextZ;
