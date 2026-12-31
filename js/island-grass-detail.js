@@ -2,7 +2,7 @@
 // A leaf is a curved, folded ribbon with a single tapered tip. Grass blades
 // grow from a cluster of basal tillers and remain individual under wind.
 import * as THREE from "../vendor/three/three.module.js";
-import {seededRandom} from "./island-detail.js?v=0.1.6.0";
+import {seededRandom} from "./island-detail.js?v=0.1.7.0";
 
 const TAU=2*Math.PI;
 const FORMS=[

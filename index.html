@@ -423,11 +423,11 @@
     <canvas id="island-canvas" width="1060" height="620" tabindex="0" role="button" aria-label="Autonomous island. Drag horizontally to rotate; tap to inspect or apply an active environmental influence.">
       A floating 3D island with noya and a little duck; WebGL 2 is required.
     </canvas>
-    <div class="view-orbit" aria-label="World time and camera"><button id="time-rate" type="button" aria-pressed="false" title="Switch between real time and accelerated time">2880×</button><button id="orbit-reset" type="button" aria-label="Reset view to initial angle" title="Reset initial view">+32°</button></div>
+    <div class="view-orbit" aria-label="World time and camera"><button id="time-rate" type="button" title="Switch time rate: 1×, 8×, 2880×">2880×</button><button id="orbit-reset" type="button" aria-label="Reset view to initial angle" title="Reset initial view">+32°</button></div>
     <div class="island-caption">
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
       <span>noya · island</span>
-      <span id="island-version" aria-label="Island version">0.1.6.0</span>
+      <span id="island-version" aria-label="Island version">0.1.7.0</span>
     </div>
     <nav class="world-entry" id="world-entry" aria-label="World interface">
       <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M9 4.5v15M5.5 9h1M5.5 12h1M5.5 15h1"/></svg><span id="world-entry-label">World</span></button>
@@ -664,7 +664,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=0.1.6.0"></script>
+  <script type="module" src="./js/island-renderer.js?v=0.1.7.0"></script>
 
 </body>
 </html>

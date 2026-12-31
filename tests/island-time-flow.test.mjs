@@ -5,14 +5,14 @@ import {createIslandWorld,islandResidents} from "../js/island-world.js";
 import {makeResidents,advanceResidentsCivil,residentViews} from "../js/island-residents.js";
 const near=(a,b,t=1e-7)=>assert(Math.abs(a-b)<t,`${a} != ${b}`);
 const {plans}=islandResidents;
-const env={weather:{rain:0,snow:0,wind:.12,storm:0},airTemperature:18,night:0,localEnv:()=>({temp:18,wind:.12,ice:0,water:0}),duckPos:null,pondPos:null};
+const env={seed:43,weather:{rain:0,snow:0,wind:.12,storm:0},airTemperature:18,night:0,localEnv:()=>({temp:18,wind:.12,ice:0,water:0}),duckPos:null,pondPos:null};
 test("clock keeps exact mixed field intervals and does not jump on toggling",()=>{
  const c=createCivilClock();c.step();c.step();let old=c.seconds;c.setMode("normal");assert.equal(c.seconds,old);for(let i=0;i<4;i++)c.step();
  near(c.consumeField()*CALENDAR_RATE,192+4/30);const save=c.save(),copy=createCivilClock(save);for(let i=0;i<30;i++){c.step();copy.step();}assert.deepEqual(c.save(),copy.save());near((c.seconds-old)*CALENDAR_RATE,34/30);
 });
 test("real-time resident uses SI metres per second and resumes travel after changing calendar rate",()=>{
- const residents=makeResidents(plans,.4,"spring",0,{isWorkday:false});
- const start=(.4-.34)*30;advanceResidentsCivil(residents,plans,start,start+10/CALENDAR_RATE,0,env);
+ const residents=makeResidents(plans,.34,"spring",0,{isWorkday:false,civilMotion:true});
+ const start=0;advanceResidentsCivil(residents,plans,start,start+10/CALENDAR_RATE,0,env);
  const p=residentViews(residents,plans).find(x=>x.walking);assert(p&&p.speedMS>0&&p.speedMS<1.52);assert(p.distance*WORLD.lengthMeters<15.2);
  const old=p.distance,from=start+10/CALENDAR_RATE;advanceResidentsCivil(residents,plans,from,from+1/CALENDAR_RATE,0,env);
  const next=residents[p.id];assert(Math.abs(next.distance-old)*WORLD.lengthMeters<=1.52);assert(next.trips===0);
@@ -29,12 +29,15 @@ test("civil weekend and weekday time lapse simulate actual visits and completed 
  else{assert(residents.every(r=>r.trips===1&&r.returns===1));assert(residents.some(r=>r.leisureOutings>0));}
  }
 });
-test("world two time modes preserve date, ecology, position and checkpoint continuity",()=>{
+test("world three time modes preserve date, ecology, position and checkpoint continuity",()=>{
  const w=createIslandWorld({seed:84});for(let i=0;i<17;i++)w.advance(MASTER_DT);const before=w.snapshot();
  w.setTimeMode("normal");const toggled=w.snapshot();assert.deepEqual(toggled.calendar,before.calendar);assert.deepEqual(toggled.residents,before.residents);assert.deepEqual(toggled.ecology,before.ecology);
  for(let i=0;i<60;i++)w.advance(MASTER_DT);const real=w.snapshot();near(real.core.clock.calendarElapsedSeconds-before.core.clock.calendarElapsedSeconds,2);assert.equal(real.core.clock.calendarRate,1);assert(real.core.audit.ok);
  const cp=w.saveState(),r=createIslandWorld({seed:84,checkpoint:cp});assert.equal(r.snapshot().core.clock.timeMode,"normal");
+ const legacy=structuredClone(cp);delete legacy.state.civilClock.normalSteps;const migrated=createIslandWorld({seed:84,checkpoint:legacy});assert.deepEqual(migrated.saveState(),cp);migrated.dispose();
  for(let i=0;i<17;i++){w.advance(MASTER_DT);r.advance(MASTER_DT);}assert.deepEqual(w.saveState(),r.saveState());const old=w.snapshot().core.clock.calendarElapsedSeconds;
- w.setTimeMode("accelerated");for(let i=0;i<30;i++)w.advance(MASTER_DT);near(w.snapshot().core.clock.calendarElapsedSeconds-old,2880);assert(w.snapshot().core.audit.ok);
+ w.setTimeMode("eightfold");const eight=w.snapshot();assert.equal(eight.core.clock.calendarRate,8);near(eight.core.clock.calendarElapsedSeconds,old);for(let i=0;i<30;i++)w.advance(MASTER_DT);near(w.snapshot().core.clock.calendarElapsedSeconds-old,8);assert(w.snapshot().core.audit.ok);
+ const medium=createIslandWorld({seed:84,checkpoint:w.saveState()});assert.equal(medium.snapshot().core.clock.timeMode,"eightfold");for(let i=0;i<17;i++){w.advance(MASTER_DT);medium.advance(MASTER_DT);}assert.deepEqual(w.saveState(),medium.saveState());medium.dispose();const midTime=w.snapshot().core.clock.calendarElapsedSeconds;
+ w.setTimeMode("accelerated");for(let i=0;i<30;i++)w.advance(MASTER_DT);near(w.snapshot().core.clock.calendarElapsedSeconds-midTime,2880);assert(w.snapshot().core.audit.ok);
  w.dispose();r.dispose();
 });

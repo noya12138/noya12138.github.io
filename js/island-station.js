@@ -1,5 +1,5 @@
-import {turfAppearance} from "./island-vegetation.js?v=0.1.6.0";
-import {toMeters} from "./island-core.js?v=0.1.6.0";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.7.0";
+import {toMeters} from "./island-core.js?v=0.1.7.0";
 // Presentation-only field station. Each metric has one owner, one label and
 // a separate value/unit. The UI never changes model state.
 export const number=(v,decimals=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-decimals?0:v).toFixed(decimals):"—";
@@ -63,7 +63,8 @@ export function residentActivityLabel(r){
  if(!r)return "Unknown";
  if(r.interactionKind==="observeDuck")return "Watching the duck";
  if(r.interactionKind==="observePond")return "Watching the pond";
- if(r.interactionKind==="greet")return "Greeting";
+ if(r.interactionKind==="greet")return "Chatting";
+ if(r.activity==="relax"&&r.purpose==="leisure"){return ({nature:"Enjoying nature",pond:"By the pond",walk:"Taking a break",social:"Meeting neighbours",relax:"Relaxing"})[r.leisureKind]??"Relaxing";}
  const labels={home:"At home",sleep:"Sleeping",meal:"Eating",rest:"Resting",shelter:"Sheltering",commute:"To work",work:"At work",stroll:"Walking",return:"Heading home",observe:"Observing",socialize:"Socializing",relax:"Relaxing"};
  return labels[r.activity]??({home:"At home",away:"Off island",sheltering:"Sheltering",outbound:"To work",inbound:"Returning",yielding:"Giving way",leisure:"Walking",returning:"Heading home",observing:"Observing",socializing:"Socializing",resting:"Relaxing"})[r.mode]??r.mode;
 }

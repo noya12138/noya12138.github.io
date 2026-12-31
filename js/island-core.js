@@ -26,13 +26,13 @@ export const MECHANICAL_SUBSTEPS=CADENCE.mechanicalHz/CADENCE.masterHz;
 export const FIELD_STRIDE=CADENCE.masterHz/CADENCE.fieldHz;
 export const CALENDAR_RATE=WORLD.calendarSecondsPerDay/WORLD.activeSecondsPerDay;
 // Calendar ticks use integer units: 1 simulated second per real second
-// or the original 2880x rate. Motion/render ticks remain independent.
-export const TIME_RATES=Object.freeze({normal:1,accelerated:CALENDAR_RATE});
+// 8x, or the original 2880x rate. Motion/render ticks remain independent.
+export const TIME_RATES=Object.freeze({normal:1,eightfold:8,accelerated:CALENDAR_RATE});
 export const calendarTickSeconds=ticks=>(ticks/CALENDAR_RATE)*MASTER_DT;
 export function createCivilClock(saved=null){
- let mode=saved?.mode??"accelerated",ticks=saved?.ticks??0,fieldTicks=saved?.fieldTicks??0;
- if(!Object.hasOwn(TIME_RATES,mode)||![ticks,fieldTicks].every(Number.isSafeInteger)||ticks<0||fieldTicks<0||fieldTicks>ticks)throw Error("Invalid civil clock");
- return {setMode(m){if(!Object.hasOwn(TIME_RATES,m))throw Error("Invalid time rate");mode=m;},step(){ticks+=TIME_RATES[mode];fieldTicks+=TIME_RATES[mode];return calendarTickSeconds(TIME_RATES[mode]);},consumeField(){const dt=calendarTickSeconds(fieldTicks);fieldTicks=0;return dt;},get seconds(){return calendarTickSeconds(ticks);},get ticks(){return ticks;},get rate(){return TIME_RATES[mode];},get mode(){return mode;},save(){return {mode,ticks,fieldTicks};}};
+ let mode=saved?.mode??"accelerated",ticks=saved?.ticks??0,fieldTicks=saved?.fieldTicks??0,normalSteps=saved?.normalSteps??0;
+ if(!Object.hasOwn(TIME_RATES,mode)||![ticks,fieldTicks,normalSteps].every(Number.isSafeInteger)||ticks<0||fieldTicks<0||fieldTicks>ticks||normalSteps<0||normalSteps>ticks)throw Error("Invalid civil clock");
+ return {setMode(m){if(!Object.hasOwn(TIME_RATES,m))throw Error("Invalid time rate");mode=m;},step(){ticks+=TIME_RATES[mode];fieldTicks+=TIME_RATES[mode];if(mode==="normal")normalSteps++;return calendarTickSeconds(TIME_RATES[mode]);},consumeField(){const dt=calendarTickSeconds(fieldTicks);fieldTicks=0;return dt;},get seconds(){return calendarTickSeconds(ticks);},get ticks(){return ticks;},get rate(){return TIME_RATES[mode];},get mode(){return mode;},get normalSteps(){return normalSteps;},save(){return {mode,ticks,fieldTicks,normalSteps};}};
 }
 export const MODEL_GRAVITY=WORLD.gravityMS2; // g * T^2 / L, T = sqrt(L)
 export const LENGTH_TO_M=WORLD.lengthMeters,VELOCITY_TO_MS=LENGTH_TO_M/WORLD.mechanicalSecondsPerActiveSecond;

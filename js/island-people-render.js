@@ -1,5 +1,5 @@
-import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.6.0";
-import {RESIDENT_STEP_HEIGHT} from "./island-residents.js?v=0.1.6.0";
+import {createSoftWind,localWind} from "./island-soft-wind.js?v=0.1.7.0";
+import {RESIDENT_STEP_HEIGHT} from "./island-residents.js?v=0.1.7.0";
 import * as THREE from "../vendor/three/three.module.js";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=C(v);return v*v*(3-2*v);};
@@ -151,10 +151,11 @@ export function createPeople(scene,layout){
    m.root.position.set(x,y+.008,z);m.root.rotation.y=p.yaw;
    const walk=p.walking&&!reduced,phase=p.stepPhase??p.gait/.19,ratio=(p.stepLength??p.height*RESIDENT_STEP_HEIGHT)/p.height,pose=walk?residentGaitPose(phase,ratio):null,cycle=phase*Math.PI,stride=walk?Math.sin(cycle):0,wet=p.wet??0,lean=walk?.06+.02*wet+.07*(p.needs?.fatigue||0):0;
    const t=v.seconds??0,staticPose=!walk&&!reduced,kind=p.interactionKind,progress=C(p.interactionProgress??0),
-    greet=staticPose&&kind==="greet",observe=staticPose&&(kind==="observeDuck"||kind==="observePond"),
-    chat=staticPose&&kind==="greet"&&p.activity==="socialize",idle=staticPose&&!greet&&!observe&&!chat,
-    gesture=greet?Math.sin(Math.PI*progress):0;
-   m.body.position.y=pose?.bodyY??0;m.body.rotation.set(0,0,0);m.torsoPivot.rotation.x=lean+(observe?.13:idle?.008*Math.sin(t*2+i):0);
+    greet=staticPose&&kind==="greet"&&progress<.15,observe=staticPose&&(kind==="observeDuck"||kind==="observePond"),
+    chat=staticPose&&kind==="greet"&&p.activity==="socialize"&&!greet,idle=staticPose&&!greet&&!observe&&!chat,
+    nature=idle&&p.leisureKind==="nature"&&p.purpose==="leisure",pond=idle&&p.leisureKind==="pond"&&p.purpose==="leisure",relax=idle&&p.activity==="relax",
+    gesture=greet?Math.sin(Math.PI*C(progress/.15)):0;
+   m.body.position.y=pose?.bodyY??0;m.body.rotation.set(0,0,0);m.torsoPivot.rotation.x=lean+(observe?.13:pond?.06:nature?-.025:idle?.008*Math.sin(t*2+i):0);m.torsoPivot.rotation.z=relax?.024*Math.sin(t*.55+i):0;
    m.torso.visible=!p.coat;m.jacket.visible=!!p.coat;m.hat.visible=!!p.hat;m.scarf.visible=!!p.scarf;m.umbrella.visible=!!p.umbrella;m.lantern.visible=!!p.lantern;
    m.satchel.visible=p.purpose===undefined?(p.activity===undefined||["commute","work","return"].includes(p.activity)):p.purpose==="work";
    m.shirt.color.set(m.base).lerp(wetColor,wet*.25);m.coat.color.copy(m.shirt.color).multiplyScalar(p.coat?.86:1);
@@ -169,7 +170,7 @@ export function createPeople(scene,layout){
    }
    if(p.umbrella)placeGrip(m.arms[1],m.umbrella);if(p.lantern)placeGrip(m.arms[0],m.lantern);
    const airflow=windAt?windAt(p.p):[v.atmosphere?.windX??0,v.atmosphere?.windZ??0],[wx,wz]=localWind(airflow[0],airflow[1],p.yaw),u=m.umbrellaMotion.sample(t,wx,wz,reduced),f=m.scarfMotion.sample(t,wx,wz,reduced);m.umbrella.rotation.set(u.z,0,-u.x);m.umbrellaCap.rotation.set(u.z*.20,0,-u.x*.20);m.umbrellaCap.scale.y=.115*(1-.35*Math.hypot(u.x,u.z));m.scarfSegments.forEach((g,j)=>{const k=[.6,.33,.22][j];g.rotation.set(-f.z*k,0,f.x*k);});
-   m.head.rotation.set(observe?.16:chat?.025*Math.sin(t*3+i):0,p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):idle?.035*Math.sin(t*.8+i):0,chat?.025*Math.sin(t*2+i):0);
+   m.head.rotation.set(observe?.16:pond?.09:nature?-.12+.06*Math.sin(t*.35+i):chat?.025*Math.sin(t*3+i):0,p.mode==="yielding"&&!reduced?.15:walk?.03*Math.sin(cycle*.5):nature?.27*Math.sin(t*.42+i):idle?.035*Math.sin(t*.8+i):0,chat?.025*Math.sin(t*2+i):0);
   }
   return actual;
  }

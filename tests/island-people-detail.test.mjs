@@ -30,9 +30,11 @@ test("human proportions, finite anatomical meshes and variation preserve adult m
 });
 test("actual interaction states trigger poses; reduced motion disables gestures; weather and fade remain independent",()=>{
  const {people,update}=fixture(),m=people.models[0];update();const neutral=m.arms[1].elbow.rotation.x;
- update({interactionKind:"greet",activity:"socialize",interactionProgress:.5});
+ update({interactionKind:"greet",activity:"socialize",interactionProgress:.075});
  assert.ok(m.arms[1].elbow.rotation.x<neutral-.7);
- update({interactionKind:"greet",activity:"socialize",interactionProgress:.5},true);assert.equal(m.arms[1].elbow.rotation.x,neutral);
+ update({interactionKind:"greet",activity:"socialize",interactionProgress:.5});assert.ok(m.arms[1].elbow.rotation.x<neutral&&m.arms[1].elbow.rotation.x>neutral-.7);
+ update({activity:"relax",purpose:"leisure",leisureKind:"nature"});assert.ok(m.head.rotation.x<0);
+ update({interactionKind:"greet",activity:"socialize",interactionProgress:.075},true);assert.equal(m.arms[1].elbow.rotation.x,neutral);
  update({interactionKind:"observeDuck",activity:"observe"});assert.ok(m.head.rotation.x>.1);
  update({interactionKind:null,activity:"rest",coat:true,hat:true,scarf:true,umbrella:true,lantern:true,arrival:.4,shortSleeves:false});
  assert.ok(m.jacket.visible&&m.hat.visible&&m.scarf.visible&&m.umbrella.visible&&m.lantern.visible);
