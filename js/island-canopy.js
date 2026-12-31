@@ -1,7 +1,7 @@
 // Reference canopy optics: Beer-Lambert light extinction, MOD17 functional-type
 // SLA and gross light-use efficiency. A column allocates photons once, from
 // tall foliage to low vegetation. This is not a 3-D radiation transfer solver.
-import {WORLD,CALENDAR_RATE} from "./island-core.js?v=layout-33";
+import {WORLD,CALENDAR_RATE} from "./island-core.js?v=layout-34";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const CELL_M2=WORLD.fieldArea*WORLD.lengthMeters**2;
 export const OPTICS=Object.freeze({needle:{sla:14.1,k:.50,lue:.000962},tree:{sla:21.8,k:.55,lue:.001165},shrub:{sla:9,k:.55,lue:.001281},herb:{sla:37.5,k:.55,lue:.000860},turf:{sla:37.5,k:.55,lue:.000860},moss:{sla:25,k:.60,lue:.000860}});

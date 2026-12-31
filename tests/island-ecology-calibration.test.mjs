@@ -9,6 +9,7 @@ import {spreadGroundLife} from "../js/island-soil-life.js";
 import {createPondColumn} from "../js/island-water-cycle.js";
 import {createIslandWorld,free} from "../js/island-world.js";
 import {createLandHeat,landEnthalpy} from "../js/island-transport.js";
+import {canopyRadiationBudget} from "../js/island-environment.js";
 
 const healthy={walking:false,swim:0,coldStress:0,heatStress:0,health:1,hydration:1};
 test("full-gut control supplies ordinary rest, walking, swimming; fasting depletes actual reserves",()=>{
@@ -52,9 +53,10 @@ test("soil labile phosphorus is not entirely dissolved in groundwater recharge",
  assert(Math.abs(load.dip-q*.0005)<1e-15);assert(Math.abs(c.soilP+load.dip-.02)<1e-15);assert(Math.abs(c.soilDOC+load.doc-.01)<1e-15);
 });
 test("vegetation intercepts radiation and sends paired heat to the air without hidden heat loss",()=>{
- const make=grassShoot=>({p:[0,0],pondCell:false,neighbors:[],airTemp:24,windX:0,windZ:0,moisture:.5,shortwaveWm2:500,longwaveWm2:-30,snow:0,grassShoot});
- const a=make(0),b=make(.008),bare=createLandHeat([a]),covered=createLandHeat([b]);
- bare.step(.2);covered.step(.2);assert(b.surfaceTemp<a.surfaceTemp&&b.airSensiblePending>a.airSensiblePending);assert(Math.abs(covered.stats().error)<1e-7&&Math.abs(bare.stats().error)<1e-7);
+ const make=cover=>{const q=canopyRadiationBudget({incident:625,intercepted:625*cover,cover,albedo:.2,skyEmissivity:.85,airTemp:24,surfaceTemp:13,groundSkyLongwave:-30});return {p:[0,0],pondCell:false,neighbors:[],airTemp:24,windX:0,windZ:0,moisture:.5,shortwaveWm2:q.groundSW,longwaveWm2:q.groundLW,canopyShortwaveWm2:q.canopySW,canopyLongwaveWm2:q.canopyLW,snow:0};};
+ const a=make(0),b=make(.65),bare=createLandHeat([a]),covered=createLandHeat([b]);
+ // Canopy radiation is allocated upstream and settled one field interval later.
+ for(let i=0;i<2;i++){bare.step(.2);covered.step(.2);}assert(b.surfaceTemp<a.surfaceTemp&&b.airSensiblePending>a.airSensiblePending);assert(covered.stats().canopy.solar>0&&Math.abs(covered.stats().canopy.error)<1e-7);assert(Math.abs(covered.stats().error)<1e-7&&Math.abs(bare.stats().error)<1e-7);
 });
 
 test("critical dehydration takes priority over accumulated fatigue rather than trapping the duck in a rest loop",()=>{

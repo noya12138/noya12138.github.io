@@ -1,6 +1,6 @@
 // Persistent, simplified soil food web. C and N pools use kg of element.
 // Microbial biomass is explicit, not a rendered population of individuals.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-33";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-34";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const CN=9,MOSS_CN=24,GRASS_CN=18;
 const turfMass=c=>(c.grassShoot||0)+(c.grassRoot||0);
@@ -36,7 +36,7 @@ export function advanceSoilLife(c,dt,daylight,hydro,carbon){
  if(c.grassHabitat<=0)return;
  const shade=C(1-c.sun),warm=C((c.soilTemp+3)/18)*C((35-c.soilTemp)/10),wet=C((c.moisture-.25)/.28)*C((1.02-c.moisture)/.25+.15),competition=C(1-(c.grassShoot||0)/.014,.12,1),light=C(daylight*2)*(.42+.58*shade)*(1-.85*c.snow);
  const capacity=.0048*(.15+.85*shade)*c.grassHabitat;
- const potential=Math.min(Math.max(0,capacity-c.mossC),Math.min(dt*.018*c.mossC*light,dt*(c.mossLightCapacity??Infinity))*warm*wet*competition*(1-.85*c.compaction),(hydro.availableN?.(c.p)??c.nMass)*MOSS_CN),q=carbon.fix(waterLimitedCarbon(potential,v=>hydro.transpire(c.p,v,undefined,0),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity)));
+ const potential=Math.min(Math.max(0,capacity-c.mossC),Math.min(dt*.018*c.mossC*light,dt*(c.mossLightCapacity??Infinity))*warm*wet*competition*(1-.85*c.compaction),(hydro.availableN?.(c.p)??c.nMass)*MOSS_CN),q=carbon.fix(waterLimitedCarbon(potential,v=>hydro.transpire(c.p,Math.min(v,dt*(c.mossVaporRate??Infinity)),undefined,0,c.p),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity)));
  c.mossC+=q;c.mossN+=hydro.takeN(c.p,q/MOSS_CN);
  const loss=Math.min(c.mossC,dt*c.mossC*(.00045+.00375*(1-wet)+.00255*c.compaction+.0021*(1-warm)+.00075*(1-shade)*(1-wet)+.00225*c.water));
  const lostN=c.mossC>0?c.mossN*loss/c.mossC:0;c.mossC-=loss;c.mossN-=lostN;carbon.deposit(c,loss);hydro.depositN(c.p,lostN);

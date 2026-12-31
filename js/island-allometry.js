@@ -1,8 +1,8 @@
 // Representative woody components, crown projection and foliage area.
 // Stored masses are reference-equivalent carbon; no measured specimen fit.
 // USDA Jenkins component fractions and MOD17 specific leaf area inform ranges.
-import {WORLD} from "./island-core.js?v=layout-33";
-import {OPTICS} from "./island-canopy.js?v=layout-33";
+import {WORLD} from "./island-core.js?v=layout-34";
+import {OPTICS} from "./island-canopy.js?v=layout-34";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const BASE_C=1.625;
 export const TREE_ALLOMETRY=Object.freeze({broadleaf:{lai:3.5,rootFraction:.20,reserveFraction:.06,leafWoodRatio:.10,fineRootFraction:.15,dryWoodDensity:550},needle:{lai:5,rootFraction:.23,reserveFraction:.06,leafWoodRatio:.18,fineRootFraction:.15,dryWoodDensity:420}});

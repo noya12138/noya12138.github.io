@@ -1,5 +1,5 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-33";
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-33";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-34";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-34";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;

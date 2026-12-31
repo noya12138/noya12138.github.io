@@ -1,8 +1,8 @@
-import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-33";
+import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-34";
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {WORLD} from "./island-core.js?v=layout-33";
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-33";
+import {WORLD} from "./island-core.js?v=layout-34";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-34";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
@@ -23,7 +23,7 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  const availableN=Math.max(0,hydro.availableN?.(c.p)??c.nMass),storedN=Math.max(0,c.grassN-total/TURF_CN),space=Math.max(0,capacity-total);
  const potential=Math.min(dt*.022*c.grassShoot*light,dt*(c.turfLightCapacity??Infinity))*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006))*(carbon.co2Factor?.()??1)*C(c.grassN*TURF_CN/Math.max(total,1e-12));
  const demand=Math.min(potential,maintenance+1.25*Math.min(space,(availableN+storedN)*TURF_CN));
- const waterLimited=waterLimitedCarbon(demand,q=>hydro.transpire(c.p,q,undefined,0),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity)),fixed=carbon.fix(waterLimited);
+ const waterLimited=waterLimitedCarbon(demand,q=>hydro.transpire(c.p,Math.min(q,dt*(c.turfVaporRate??Infinity)),undefined,0,c.p),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity)),fixed=carbon.fix(waterLimited);
  const affordable=Math.min(total+fixed,maintenance),rootOffer=maintenance>0?affordable*rootMaintenance/maintenance:0,rootPaid=hydro.consumeSoilOxygen?.(c.p,rootOffer,"root")??rootOffer,maintenancePaid=affordable-rootOffer+rootPaid,draw=Math.max(0,maintenancePaid-fixed),shootDraw=total>0?draw*c.grassShoot/total:0;
  c.grassShoot-=shootDraw;c.grassRoot-=draw-shootDraw;
  // Unpaid maintenance is oxygen stress, not growth opportunity.

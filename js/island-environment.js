@@ -1,6 +1,6 @@
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=layout-33";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=layout-34";
 import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=precision-7";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:CALENDAR_RATE,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
@@ -48,12 +48,17 @@ export function terrainNormal(c){let dx=0,dz=0,nx=0,nz=0;for(const b of c.neighb
 // Net available energy and aerodynamic vapor-pressure deficit constrain demand.
 // A separate effective transfer coefficient for accelerated turbulent exchange.
 export function sensibleFlux(air,surface,wind){return (12+7*C(wind,0,18))*(air-surface);}
-export function evaporationLimit({airTemp,surfaceTemp,humidity,wind,netRadiation,wetness=1},area,dt){
+export function evaporationLimit({airTemp,surfaceTemp,humidity,wind,netRadiation,wetness=1,aeroFraction=1},area,dt){
  const deficit=Math.max(0,saturationVaporPa(surfaceTemp)-saturationVaporPa(airTemp)*C(humidity));
  const radiation=Math.max(0,netRadiation),advective=(.025+.010*C(wind,0,15))*deficit;
- const available=Math.max(0,radiation+advective+.10*Math.max(0,sensibleFlux(airTemp,surfaceTemp,wind)))*C(wetness);
+ const available=Math.max(0,radiation+C(aeroFraction)*(advective+.10*Math.max(0,sensibleFlux(airTemp,surfaceTemp,wind))))*C(wetness);
  return {volume:available*area*WORLD.lengthMeters**2*CALENDAR_RATE*dt/WORLD.thermalJ/2.45e9,energyWm2:available,deficitPa:deficit};
 }
+// Column canopy radiation: one incident shortwave split into absorbed
+// foliage, absorbed ground and reflection. Approximate leaves at air
+// temperature and pair internal ground-canopy longwave exchange.
+export const CANOPY_ALBEDO=.15;
+export function canopyRadiationBudget({incident,intercepted,cover,albedo,skyEmissivity,airTemp,surfaceTemp,groundSkyLongwave}){const incoming=Math.max(0,incident),capture=C(intercepted,0,incoming),f=C(cover),groundSW=(incoming-capture)*(1-C(albedo,0,.95)),canopySW=capture*(1-CANOPY_ALBEDO),reflected=incoming-groundSW-canopySW,ta=C(airTemp,-60,70)+273.15,ts=C(surfaceTemp,-60,85)+273.15,sigma=ENV.stefanBoltzmann,internal=f*.96*sigma*(ta**4-ts**4),canopySky=f*(C(skyEmissivity,0,1)-.96)*sigma*ta**4,groundLW=(1-f)*groundSkyLongwave+internal,canopyLW=canopySky-internal;return {groundSW,canopySW,reflected,groundLW,canopyLW,internal,skyLW:(1-f)*groundSkyLongwave+canopySky};}
 // Neutral bulk water/air transfer (USGS SIR 2009-5184, CE=0.0015).
 // Positive vapor flux is from water to air; positive sensible heat warms the
 // water. Radiation is a separate boundary flux, never an added vapor demand.
