@@ -1,7 +1,7 @@
 // Persistent, simplified soil food web. C and N pools use kg of element.
 // Microbial biomass is explicit, not a rendered population of individuals.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.9.0";
-import {turfCapacity,turfEstablishment,turfPatch} from "./island-vegetation.js?v=0.1.9.0";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.10.0";
+import {turfCapacity,turfEstablishment,turfPatch} from "./island-vegetation.js?v=0.1.10.0";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const CN=9,MOSS_CN=24,GRASS_CN=18;
 const turfMass=c=>(c.grassShoot||0)+(c.grassRoot||0);
@@ -56,7 +56,7 @@ export function spreadGroundLife(cells,dt,tick,hydro,carbon,season="spring"){
    const germ=Math.min(c.grassSeedC,dt*germRate*c.grassSeedC*suit*open,Math.max(0,capacity-turfMass(c)));
    const gn=c.grassSeedC>0?Math.min(c.grassSeedN,c.grassSeedN*(germ/c.grassSeedC)):0;c.grassSeedC-=germ;c.grassSeedN-=gn;c.grassShoot+=germ*.60;c.grassRoot+=germ*.40;c.grassN+=gn;
    const dead=Math.min(c.grassSeedC,dt*c.grassSeedC*(.000015+.000035*(1-wet))),dn=c.grassSeedC>0?Math.min(c.grassSeedN,c.grassSeedN*(dead/c.grassSeedC)):0;c.grassSeedC-=dead;c.grassSeedN-=dn;carbon.deposit(c,dead);hydro.depositN(c.p,dn);
-   if(c.mossC>.001&&suit>.10){const nearby=c.neighbors.filter(n=>!n.pondCell&&n.grassHabitat>0&&n.mossC<.003&&n.moisture>.35&&n.compaction<.5);if(nearby.length){const to=nearby[Math.abs(Math.imul(c.i+17*c.j+1,1664525)^tick)%nearby.length],m=Math.min(c.mossC*.02,dt*.015*c.mossC*suit),n=c.mossN*m/c.mossC;c.mossC-=m;c.mossN-=n;const q=mossCredits.get(to)||[0,0];q[0]+=m;q[1]+=n;mossCredits.set(to,q);}}
+   if(c.mossC>.001&&suit>.10){const nearby=c.neighbors.filter(n=>!n.pondCell&&n.grassHabitat>0&&n.mossC<.003&&n.moisture>.35&&n.compaction<.5);if(nearby.length){const to=nearby[Math.abs(Math.imul(c.i+17*c.j+1,1664525)^tick)%nearby.length],m=Math.min(c.mossC*.02,dt*.015*c.mossC*suit),n=c.mossN*m/c.mossC;c.mossC-=m;c.mossN-=n;hydro.transferBioticP?.(c.p,to.p,n);const q=mossCredits.get(to)||[0,0];q[0]+=m;q[1]+=n;mossCredits.set(to,q);}}
    if((season==="summer"||season==="autumn")&&c.grassShoot>.0018&&suit>.08){
      const seed=Math.min(Math.max(0,.003*c.grassHabitat-c.grassSeedC),Math.max(0,c.grassShoot-.0012*c.grassHabitat),dt*.0015*c.grassShoot*(.40+.60*suit)),n=Math.min(c.grassN,c.grassN*seed/Math.max(turfMass(c),1e-12));c.grassShoot-=seed;c.grassN-=n;c.grassSeedC+=seed;c.grassSeedN+=n;
    }
@@ -81,7 +81,7 @@ export function spreadGroundLife(cells,dt,tick,hydro,carbon,season="spring"){
      const mass=Math.min(room,seedBudget*weight/weightSum,c.grassShoot);
      const n=Math.min(c.grassN,c.grassN*mass/Math.max(1e-12,turfMass(c)));
      c.grassShoot-=mass;c.grassN-=n;
-     const q=credits.get(to)||[0,0];q[0]+=mass;q[1]+=n;credits.set(to,q);
+     hydro.transferBioticP?.(c.p,to.p,n);const q=credits.get(to)||[0,0];q[0]+=mass;q[1]+=n;credits.set(to,q);
    }
  }
  for(const [c,[m,n]] of credits){c.grassSeedC+=m;c.grassSeedN+=n;}for(const [c,[m,n]] of mossCredits){c.mossC+=m;c.mossN+=n;}

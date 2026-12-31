@@ -1,5 +1,5 @@
-import {turfAppearance} from "./island-vegetation.js?v=0.1.9.0";
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.9.0";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.10.0";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.10.0";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;

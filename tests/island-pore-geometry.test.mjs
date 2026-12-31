@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createIslandWorld} from "../js/island-world.js";
+import {createIslandWorld,random01} from "../js/island-world.js";
 import {WORLD,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "../js/island-core.js";
 import {landEnthalpy} from "../js/island-transport.js";
 const near=(a,b,t=1e-8)=>assert(Math.abs(a-b)<t,String(a)+" != "+String(b));
@@ -18,7 +18,10 @@ test("root pore volume uses layer thickness and dimensionless porosity, not a sc
 test("overfilled legacy soil redistributes both liquid and frozen water without destroying energy or inventories",()=>{
  const seed=1902,w=createIslandWorld({seed}),cp=w.saveState();
  const reference=cp.field.filter(c=>!c.pondCell).reduce((s,c)=>s+landEnthalpy(c),0);
- for(const c of cp.field)c.soilV=WORLD.fieldArea*.15*c.moisture;
+ // Construct a real pre-profile synthetic fixture: the old root-zone
+ // moisture seed and empty aquifer predate the modern spring initialization.
+ for(const c of cp.field){c.moisture=.35+.13*random01(41700+c.i*23+c.j);c.soilV=WORLD.fieldArea*.15*c.moisture;c.groundV=0;c.groundIceV=0;c.groundN=0;c.waterTable=c.height-(SOIL_PROFILE.rootDepthM+SOIL_PROFILE.aquiferDepthM)/WORLD.lengthMeters;}
+ cp.hydrology.groundwater.budget.initial=0;
  const frozen=cp.field.find(c=>!c.pondCell&&c.soilV>rootWaterVolume()*1.1);assert(frozen);
  frozen.soilIceV=frozen.soilV*.95;frozen.soilTemp=-5;
  const oldHeat=cp.field.filter(c=>!c.pondCell).reduce((s,c)=>s+landEnthalpy(c),0);

@@ -1,7 +1,7 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=0.1.9.0";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=0.1.9.0";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=0.1.9.0";
-import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=0.1.9.0";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=0.1.10.0";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=0.1.10.0";
+import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=0.1.10.0";
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=0.1.10.0";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -50,7 +50,7 @@ export function rootAquiferExchange({rootWater,rootIce=0,rootCapacity,groundWate
  if(q!==0&&gap(q)*head<0){let lo=0,hi=q;for(let k=0;k<28;k++){const mid=(lo+hi)/2;if(gap(mid)*head>0)lo=mid;else hi=mid;}q=lo;}
  return q;
 }
-export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=null,pondFloor=null}){
+export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=null,pondFloor=null,initialGroundwater=null}){
   const depth=SOIL_PROFILE.aquiferDepthM/WORLD.lengthMeters,bottom=depth+SOIL_PROFILE.rootDepthM/WORLD.lengthMeters,capacity=aquiferWaterVolume(area),land=cells.filter(c=>!c.pondCell),edges=pairs(land);
   const contacts=land.map(c=>c.neighbors.filter(n=>n.pondCell).length),contactTotal=contacts.reduce((a,b)=>a+b,0),pondCells=cells.filter(c=>c.pondCell),bottomLevel=pondFloor??Math.min(...pondCells.map(c=>c.height));
   const wetArea=pondBedArea??(()=>area*pondCells.length);
@@ -62,8 +62,13 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=n
   const head=c=>c.height-bottom+c.groundV/(area*SOIL_PROFILE.specificYield);
   const updateHeads=()=>{for(const c of cells)c.waterTable=head(c);};
   const thickness=c=>Math.min(depth,groundLiquid(c)/(area*SOIL_PROFILE.specificYield))*WORLD.lengthMeters;
-  function reset(){for(const c of cells){c.groundV=0;c.groundIceV=0;c.groundN=0;c.waterTable=c.height-bottom;}rebaseBudget();}
-  reset();
+  function reset(initializer=null){for(const c of cells){
+    // Only fresh construction supplies an initial water-table head. A legacy
+    // reset without this callback still represents the historical empty aquifer.
+    const fraction=!c.pondCell&&initializer?C(initializer(c)):0;
+    c.groundV=capacity*fraction;c.groundIceV=0;c.groundN=0;c.waterTable=head(c);
+  }rebaseBudget();}
+  reset(initialGroundwater);
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
       const V=WORLD.volumeM3,signed=rootAquiferExchange({rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0})/V,drain=Math.min(Math.max(0,signed),soilLiquid(c),Math.max(0,capacity-c.groundV));

@@ -1,12 +1,16 @@
-import {validLeafTone,legacyLeafTone,mixLeafTone,airLeafTone,groundLeafTone} from "./island-leaf-tone.js?v=0.1.9.0";
+import {WORLD} from './island-core.js?v=0.1.10.0';
+import {soilNutrientProfile} from "./island-soil-nutrients.js?v=0.1.10.0";
+import {validLeafTone,legacyLeafTone,mixLeafTone,airLeafTone,groundLeafTone} from "./island-leaf-tone.js?v=0.1.10.0";
 // Conservative leaf litter and soil organic nutrient stores (kg C/N).
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+export const HUMUS_TURNOVER_PER_YEAR=.025;
 const fields=["humusC","humusN","freshLeafC","freshLeafN","agedLeafC","agedLeafN"];
 export const nutrientN=c=>(c.humusN||0)+(c.freshLeafN||0)+(c.agedLeafN||0);
 export function validNutrient(c){return fields.every(k=>Number.isFinite(c[k])&&c[k]>=0)&&["freshLeafTone","agedLeafTone"].every(k=>c[k]===undefined||validLeafTone(c[k]));}
-export function initNutrient(c,trees,roofAt,trailZ){
+export function initNutrient(c,trees,roofAt,trailZ,profile=null){
  for(const k of fields)c[k]=0;delete c.freshLeafTone;delete c.agedLeafTone;
  if(c.pondCell||roofAt(c.p)>=0)return [0,0];
+ if(profile){const q=soilNutrientProfile(c,profile);c.humusC=q.humusC;c.humusN=q.humusN;return [c.humusC,c.humusN];}
  const root=Math.max(...trees.map(([x,z])=>Math.exp(-((c.p[0]-x)**2+(c.p[1]-z)**2)/4)));
  const path=C(Math.abs(c.p[1]-trailZ(c.p[0]))/.65,.20,1),patch=.72+.28*Math.sin(c.p[0]*1.09+c.p[1]*1.61)**2;
  c.humusC=(.125+.19*root+.055*c.moisture)*path*patch;c.humusN=c.humusC/14;
@@ -41,8 +45,13 @@ export function advanceNutrient(c,dt,activity,hydro,carbon,s){
  move("freshLeaf","agedLeaf",Math.min(c.freshLeafC,dt*c.freshLeafC*.013*rate));
  const decay=Math.min(c.agedLeafC,dt*c.agedLeafC*.009*rate);
  if(decay>0){const n=c.agedLeafN*decay/c.agedLeafC;c.agedLeafC-=decay;c.agedLeafN-=n;if(c.agedLeafC<=0)delete c.agedLeafTone;c.humusC+=decay*.62;c.humusN+=n*.62;carbon.deposit(c,decay*.38);hydro.depositN(c.p,n*.38);s.decayed+=decay;}
- const mineral=Math.min(c.humusC,dt*c.humusC*.000008*rate);
- if(mineral>0){const n=c.humusN*mineral/c.humusC;c.humusC-=mineral;c.humusN-=n;carbon.deposit(c,mineral);hydro.depositN(c.p,n);}
+ // Stable humus is long-lived. Representative 2.5% annual turnover at
+ // favorable activity (not 0.8% per simulated month irrespective of conditions).
+ const mineral=c.humusC*(-Math.expm1(-dt*HUMUS_TURNOVER_PER_YEAR*rate/(365.2425*WORLD.activeSecondsPerDay)));
+ if(mineral>0){const n=c.humusN*mineral/c.humusC;c.humusC-=mineral;c.humusN-=n;carbon.deposit(c,mineral);
+ // This N was already in nonliving organic matter; it must not draw
+ // phosphorus from the shared living biomass. Organic P has its own flux.
+ hydro.depositN(c.p,n,true);}
 }
 export function driftLitter(cells,dt,roofAt,hydro){
  const credits=[];
