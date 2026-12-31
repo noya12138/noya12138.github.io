@@ -54,8 +54,8 @@ test("resident state is persisted deterministically; old checkpoints migrate, bu
 
 test("v9 commute progress migrates to the curved path without changing resident identity or daily counters",()=>{
  const w=createIslandWorld({seed:31}),cp=w.saveState(),old=legacyResidentLayout({outline,letters,bw,gap,startX,buildingZones});cp.version=9;cp.state.residents=cp.state.residents.slice(0,5);delete cp.state.residentRouteVersion;
- cp.state.residents.forEach((r,i)=>{r.mode=i===0?"home":i===1?"away":"outbound";r.distance=i===0?0:i===1?old.plans[i].length:old.plans[i].length*.42;r.trips=7;r.returns=6;});
- const v=createIslandWorld({seed:31,checkpoint:cp}),d=v.saveState().state.residents;assert.equal(d[0].distance,0);assert.equal(d[1].distance,plans[1].length);assert(Math.abs(d[2].distance-plans[2].length*.42)<1e-9);assert(d.slice(0,5).every(x=>x.trips===7&&x.returns===6));assert(d.slice(5).every(x=>x.trips===0&&x.returns===0));assert.equal(v.saveState().version,19);w.dispose();v.dispose();
+ cp.state.residents.forEach((r,i)=>{for(const k of Object.keys(r).filter(k=>k.startsWith("household")||k.startsWith("shared")||k.startsWith("family")||k==="lastSharedOutingDay"))delete r[k];r.mode=i===0?"home":i===1?"away":"outbound";r.distance=i===0?0:i===1?old.plans[i].length:old.plans[i].length*.42;r.trips=7;r.returns=6;});
+ const v=createIslandWorld({seed:31,checkpoint:cp}),d=v.saveState().state.residents;assert.equal(d[0].distance,0);assert.equal(d[1].distance,plans[1].length);assert(Math.abs(d[2].distance-plans[2].length*.42)<1e-9);assert(d.slice(0,5).every(x=>x.trips===7&&x.returns===6));assert(d.slice(5).every(x=>x.trips===0&&x.returns===0));assert.equal(new Set(v.snapshot().residents.map(r=>r.householdId)).size,10);assert.equal(v.saveState().version,19);w.dispose();v.dispose();
 });
 
 test("natural SI walking speed scales with stature, weather, fatigue, slope and health; local needs use mechanical seconds",()=>{

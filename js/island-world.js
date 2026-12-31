@@ -1,26 +1,26 @@
-import {canopyLeafTone,validLeafTone} from "./island-leaf-tone.js?v=0.1.7.1";
-import {windStoneWear,windWallExposure,windVector} from "./island-wind-physics.js?v=0.1.7.1";
-import {initRoom,validRoom,stepRoom,roomStats,serviceBuilding,initResidentNeeds,validNeeds,initDuckWellbeing,validDuckWellbeing,stepDuckWellbeing,rememberWater,waterRisk,selectWater} from "./island-behavior.js?v=0.1.7.1";
-import {CHEM_FIELDS} from "./island-chemistry.js?v=0.1.7.1";
-import {ENV,solarPosition,radiationBudget,terrainNormal,createAirHeat} from "./island-environment.js?v=0.1.7.1";
-import {WORLD,CADENCE,MASTER_DT,FIELD_DT,FIELD_STRIDE,regionGeometry,createSimulationKernel,conservationAccounts,createConservationAudit,toPascal,timeDomains,createCivilClock,calendarTickSeconds,CALENDAR_RATE} from "./island-core.js?v=0.1.7.1";
-import {DAY_SECONDS,INITIAL_PHASE,SEASONS,islandCalendar,seasonOffset,migrateCalendar,climateProfile,seasonalBlend,calendarWeather} from "./island-calendar.js?v=0.1.7.1";
-import {wetLandCells,WATER_VISIBLE} from "./island-surface-water.js?v=0.1.7.1";
-import {initNutrient,validNutrient,nutrientN,newLitter,validLitter,litterAir,shedLeaf,advanceLitter,advanceNutrient,driftLitter,nutrientStats} from "./island-litter.js?v=0.1.7.1";
-import {initSoilLife,checkSoilLife,soilLifeC,soilLifeN,soilLifeStats,advanceSoilLife,spreadGroundLife,soilMicrobialActivity} from "./island-soil-life.js?v=0.1.7.1";
-import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidentsCivil,residentViews,checkResidents,residentPosition} from "./island-residents.js?v=0.1.7.1";
-import {initTurf,advanceTurf,checkTurf,turfCarbon} from "./island-vegetation.js?v=0.1.7.1";
-import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=0.1.7.1";
-import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=0.1.7.1";
-import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,herbPhenology,grazeTurf,accessibleTurfFood,affordableSnowWater,paySnowMelt,normalizeDuckCounters,advanceDuckHealth,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=0.1.7.1";
-import {createLandHeat} from "./island-transport.js?v=0.1.7.1";
-import {initDuckLifecycle,validDuckLifecycle,updateDuckLifecycle,decayFraction,initTreeLifecycle,validTreeLifecycle,updateTreeLifecycle} from "./island-lifecycle.js?v=0.1.7.1";
-import {createTerrain} from "./island-terrain.js?v=0.1.7.1";
-import {cloudFields,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=0.1.7.1";
-import {regionalNutrientDeposition,cloverFixation,waterUseEfficiency,duckWaterDemand} from "./island-ecology-rates.js?v=0.1.7.1";
-import {REFUGE,REFUGE_PARTS,initRefuge,validRefuge,refugePhase,refugeView,serviceRefuge,stepRefuge,interceptRefugeRoof,drinkRefuge as transferRefugeDrink,eatRefuge} from "./island-refuge.js?v=0.1.7.1";
-import {createHydrology} from "./island-hydrology.js?v=0.1.7.1";
-import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=0.1.7.1";
+import {canopyLeafTone,validLeafTone} from "./island-leaf-tone.js?v=0.1.8.0";
+import {windStoneWear,windWallExposure,windVector} from "./island-wind-physics.js?v=0.1.8.0";
+import {initRoom,validRoom,stepRoom,roomStats,serviceBuilding,initResidentNeeds,validNeeds,initDuckWellbeing,validDuckWellbeing,stepDuckWellbeing,rememberWater,waterRisk,selectWater} from "./island-behavior.js?v=0.1.8.0";
+import {CHEM_FIELDS} from "./island-chemistry.js?v=0.1.8.0";
+import {ENV,solarPosition,solarIrradiance,radiationBudget,terrainNormal,createAirHeat} from "./island-environment.js?v=0.1.8.0";
+import {WORLD,CADENCE,MASTER_DT,FIELD_DT,FIELD_STRIDE,regionGeometry,createSimulationKernel,conservationAccounts,createConservationAudit,toPascal,timeDomains,createCivilClock,calendarTickSeconds,CALENDAR_RATE,MAX_TIME_RATE,boundedIntervals} from "./island-core.js?v=0.1.8.0";
+import {DAY_SECONDS,INITIAL_PHASE,SEASONS,islandCalendar,seasonOffset,migrateCalendar,climateProfile,seasonalBlend,calendarWeather} from "./island-calendar.js?v=0.1.8.0";
+import {wetLandCells,WATER_VISIBLE} from "./island-surface-water.js?v=0.1.8.0";
+import {initNutrient,validNutrient,nutrientN,newLitter,validLitter,litterAir,shedLeaf,advanceLitter,advanceNutrient,driftLitter,nutrientStats} from "./island-litter.js?v=0.1.8.0";
+import {initSoilLife,checkSoilLife,soilLifeC,soilLifeN,soilLifeStats,advanceSoilLife,spreadGroundLife,soilMicrobialActivity} from "./island-soil-life.js?v=0.1.8.0";
+import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidentsCivil,residentViews,checkResidents,residentPosition} from "./island-residents.js?v=0.1.8.0";
+import {initTurf,advanceTurf,checkTurf,turfCarbon} from "./island-vegetation.js?v=0.1.8.0";
+import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=0.1.8.0";
+import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=0.1.8.0";
+import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,herbPhenology,grazeTurf,accessibleTurfFood,affordableSnowWater,paySnowMelt,normalizeDuckCounters,advanceDuckHealth,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=0.1.8.0";
+import {createLandHeat} from "./island-transport.js?v=0.1.8.0";
+import {initDuckLifecycle,validDuckLifecycle,updateDuckLifecycle,decayFraction,initTreeLifecycle,validTreeLifecycle,updateTreeLifecycle} from "./island-lifecycle.js?v=0.1.8.0";
+import {createTerrain} from "./island-terrain.js?v=0.1.8.0";
+import {cloudFields,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=0.1.8.0";
+import {regionalNutrientDeposition,cloverFixation,waterUseEfficiency,duckWaterDemand} from "./island-ecology-rates.js?v=0.1.8.0";
+import {REFUGE,REFUGE_PARTS,initRefuge,validRefuge,refugePhase,refugeView,serviceRefuge,stepRefuge,interceptRefugeRoof,drinkRefuge as transferRefugeDrink,eatRefuge} from "./island-refuge.js?v=0.1.8.0";
+import {createHydrology} from "./island-hydrology.js?v=0.1.8.0";
+import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=0.1.8.0";
 // Pure simulation. No DOM, canvas, or browser scheduling dependencies.
       const forceLabels={rain:"Local rain",wind:"Wind gust",heat:"Warm air",cold:"Cold air",shade:"Shade",nutrient:"Nutrient deposit",seed:"Scattered seed",stone:"Dropped pebbles",leaf:"Falling leaves"};
       const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -293,19 +293,19 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
         influenceEvents++;return {ok:true,message};
       }
       function exposureAt(p,w){
-        const sunD=solar.vector,h=Math.hypot(sunD[0],sunD[2])||1,dir=[sunD[0]/h,sunD[2]/h],shadowLength=solar.altitudeDeg>0?clamp(h/Math.max(.06,sunD[1]),.10,8):0;
+        const sunD=solar.vector,h=Math.hypot(sunD[0],sunD[2])||1,dir=[sunD[0]/h,sunD[2]/h],shadowLength=sunD[1]>0?h/sunD[1]:0;
         let shade=0,shelter=0;const cell=localEnv(p),speed=Math.hypot(cell.windX,cell.windZ),windDir=speed>.1?[-cell.windX/speed,-cell.windZ/speed]:[-Math.cos(regionalNow.angle),-Math.sin(regionalNow.angle)];
-        for(let i=0;i<buildingZones.length;i++){const b=buildingZones[i];if(rayRect(p,dir,b,(i===2?3.2:2.7)*shadowLength))shade=Math.max(shade,.86);
+        for(let i=0;i<buildingZones.length;i++){const b=buildingZones[i];if(shadowLength>0&&rayRect(p,dir,b,(i===2?3.2:2.7)*shadowLength))shade=Math.max(shade,.86);
           if(rayRect(p,windDir,b,2.15))shelter=Math.max(shelter,.62);
           const dx=p[0]-clamp(p[0],b.x1,b.x2),dz=p[1]-clamp(p[1],b.z1,b.z2);shelter=Math.max(shelter,.48*clamp(1-Math.hypot(dx,dz)/1.10,0,1));
         }
         for(let i=0;i<treeSpecs.length;i++){const [x,z,size]=treeSpecs[i],wood=treeCarbon[i].stem/.34125,foliage=clamp(treeCarbon[i].leaf/.585*(.5+.5*treeVital[i]),0,1),r=.44*size*clamp(Math.sqrt(wood),.70,1.25);
-          if(rayCircle(p,dir,x,z,r,1.55*size*shadowLength))shade=Math.max(shade,.55*foliage);
+          if(shadowLength>0&&rayCircle(p,dir,x,z,r,1.55*size*shadowLength))shade=Math.max(shade,.55*foliage);
           if(rayCircle(p,windDir,x,z,r,1.5*size))shelter=Math.max(shelter,.43*foliage);
           shelter=Math.max(shelter,.70*foliage*clamp(1-dist(p,[x,z])/(r+.75),0,1));
         }
         if(refugeRoofAt(p)){shade=1;shelter=Math.max(shelter,.9);}
-        const f=influenceAt(p),sun=daylight*(1-cell.airCloud*.73)*(1-shade*.86)*(1-.9*clamp(f.shade,0,1)),wind=clamp((Math.hypot(cell.windX,cell.windZ)/5.8+f.wind)*(1-shelter*.65),0,1),rain=clamp((cell.cloudRain||0)*(1-shelter*.66),0,1),snowRate=clamp((cell.cloudSnow||0)*(1-shelter*.42),0,1);
+        const f=influenceAt(p),beam=solarIrradiance(solar,{cloud:cell.airCloud}),obstruction=Math.max(shade,clamp(f.shade,0,1)),normal=cell.pondCell?[0,1,0]:terrainNormal(cell),cosIncidence=Math.max(0,sunD[0]*normal[0]+sunD[1]*normal[1]+sunD[2]*normal[2]),sun=clamp((beam.directNormal*cosIncidence*(1-obstruction)+beam.diffuseHorizontal*(1+clamp(normal[1],-1,1))*.5*(1-.25*obstruction))/1000,0,1),wind=clamp((Math.hypot(cell.windX,cell.windZ)/5.8+f.wind)*(1-shelter*.65),0,1),rain=clamp((cell.cloudRain||0)*(1-shelter*.66),0,1),snowRate=clamp((cell.cloudSnow||0)*(1-shelter*.42),0,1);
         return {sun,shelter,wind,rain,snowRate,shade,thermal:clamp(f.heat-f.cold,-1.5,1.5)*12,disturbance:clamp(f.wind+f.rain*.48+Math.abs(f.heat-f.cold)*.32,0,1)};
       }
       function depositImpact(p,impact){
@@ -758,11 +758,11 @@ function updatePhysics(advance=false){
 // Coupling phases are ordered; field and audit run on integer tick divisors.
 const kernel=createSimulationKernel({begin(clock){stepCount=clock.tick;seconds=clock.activeSeconds;calendarBefore=calendarTime;calendarStep=civilClock.step();calendarTime=civilClock.seconds;},end(){revision++;}});
 kernel.register("calendar",1,()=>climateAt(calendarTime),{clock:"calendar"});
-kernel.register("surface-effects",1,({dt})=>climateEffectsBefore(calendarStep,civilClock.mode==="normal"?dt/WORLD.mechanicalSecondsPerActiveSecond:dt),{clock:"effective-ecology",after:["calendar"]});
-kernel.register("environment",FIELD_STRIDE,()=>{fieldStep=civilClock.consumeField();advanceField(fieldStep);},{clock:"effective-field",phaseOffset:true,after:["surface-effects"]});
-kernel.register("vegetation-structures",1,({dt})=>climateEffectsAfter(calendarStep,civilClock.mode==="normal"?dt/WORLD.mechanicalSecondsPerActiveSecond:dt),{clock:"effective-ecology",after:["environment"]});
-kernel.register("refuge",FIELD_STRIDE,()=>maintainRefuge(fieldStep),{clock:"effective-field",phaseOffset:true,after:["environment"]});
-kernel.register("life",1,()=>advanceLife(calendarStep),{clock:"effective-ecology",after:["vegetation-structures"]});
+kernel.register("surface-effects",1,({dt})=>boundedIntervals(calendarStep,MASTER_DT,(h,f)=>climateEffectsBefore(h,f*(civilClock.mode==="normal"?dt/WORLD.mechanicalSecondsPerActiveSecond:dt))),{clock:"effective-ecology",after:["calendar"]});
+kernel.register("environment",FIELD_STRIDE,()=>{fieldStep=civilClock.consumeField();boundedIntervals(fieldStep,FIELD_DT,advanceField);},{clock:"effective-field",phaseOffset:true,after:["surface-effects"]});
+kernel.register("vegetation-structures",1,({dt})=>boundedIntervals(calendarStep,MASTER_DT,(h,f)=>climateEffectsAfter(h,f*(civilClock.mode==="normal"?dt/WORLD.mechanicalSecondsPerActiveSecond:dt))),{clock:"effective-ecology",after:["environment"]});
+kernel.register("refuge",FIELD_STRIDE,()=>boundedIntervals(fieldStep,FIELD_DT,maintainRefuge),{clock:"effective-field",phaseOffset:true,after:["environment"]});
+kernel.register("life",1,()=>boundedIntervals(calendarStep,MASTER_DT,advanceLife),{clock:"effective-ecology",after:["vegetation-structures"]});
 kernel.register("duck",1,({dt})=>advanceDuck(civilClock.mode==="normal"?dt/WORLD.mechanicalSecondsPerActiveSecond:dt),{clock:"local-motion",after:["life"]});
 kernel.register("residents",1,({dt})=>{advanceResidentsCivil(residents,islandResidents.plans,calendarBefore,calendarTime,calendarOffsetDays,{seed,pondPos:[pond.x,pond.z],weather:weatherNow,airTemperature,night:nightMix,localEnv,duckPos,rooms:buildingState.map(b=>b.room),heightAt:surfaceHeight,impact:(p,q)=>{if(onIsland(p))depositImpact(p,{compaction:q});}});residentRefugeService();},{clock:"local-motion/calendar-schedule",after:["duck"]});
 kernel.register("rigid-bodies",1,()=>updatePhysics(true),{clock:"local-mechanics",after:["residents"]});
@@ -805,12 +805,12 @@ function restoreState(raw){
   if(raw.version>=18&&cells.some(c=>CHEM_FIELDS.some(k=>!Number.isFinite(c[k])||c[k]<0)||c.soilPH<3||c.soilPH>10||c.redox>1))throw Error("Invalid saved chemistry field");
   if(raw.version>=16&&(raw.core?.schema!==1||raw.core.lengthMeters!==WORLD.lengthMeters))throw Error("Incompatible world units");
   s.civilClock??={mode:"accelerated",ticks:s.stepCount*CALENDAR_RATE,fieldTicks:Math.round(s.fieldClock/FIXED_DT)*CALENDAR_RATE};
-  if(!Number.isSafeInteger(s.stepCount)||s.civilClock.ticks<s.stepCount||s.civilClock.ticks>s.stepCount*CALENDAR_RATE||s.civilClock.fieldTicks>FIELD_STRIDE*CALENDAR_RATE)throw Error("Invalid saved clock range");
+  if(!Number.isSafeInteger(s.stepCount)||s.civilClock.ticks<s.stepCount||s.civilClock.ticks>s.stepCount*MAX_TIME_RATE||s.civilClock.fieldTicks>FIELD_STRIDE*MAX_TIME_RATE)throw Error("Invalid saved clock range");
   // Recover the exact history of the previously published two-rate clock and
   // the intermediate three-rate checkpoint. New modes have explicit counts.
-  if(!s.civilClock.stepsByMode){const normal=s.civilClock.normalSteps??(s.stepCount*CALENDAR_RATE-s.civilClock.ticks)/(CALENDAR_RATE-1),eightfold=(s.stepCount*CALENDAR_RATE-s.civilClock.ticks-normal*(CALENDAR_RATE-1))/(CALENDAR_RATE-8);
-    s.civilClock.stepsByMode={normal,eightfold,sixtyfold:0,accelerated:s.stepCount-normal-eightfold};}
-  if(createCivilClock(s.civilClock).stepCount!==s.stepCount)throw Error("Invalid civil clock rate history");
+  if(!s.civilClock.stepsByRate){let old=s.civilClock.stepsByMode;if(!old){const normal=s.civilClock.normalSteps??(s.stepCount*CALENDAR_RATE-s.civilClock.ticks)/(CALENDAR_RATE-1),eightfold=(s.stepCount*CALENDAR_RATE-s.civilClock.ticks-normal*(CALENDAR_RATE-1))/(CALENDAR_RATE-8);old={normal,eightfold,sixtyfold:0,accelerated:s.stepCount-normal-eightfold};}
+    s.civilClock.stepsByRate={1:old.normal,8:old.eightfold,60:old.sixtyfold,2880:old.accelerated};}
+  const restoredClock=createCivilClock(s.civilClock);if(restoredClock.stepCount!==s.stepCount)throw Error("Invalid civil clock rate history");s.civilClock=restoredClock.save();
   const reference=saveState().state;
   if(raw.version<15){s.weatherForcing??=structuredClone(s.weatherNow);s.weatherNow={...s.weatherNow,cloud:0,rain:0,snow:0,storm:0};if(s.atmosphere)s.atmosphere={...s.atmosphere,cloud:0,rain:0,snow:0};}
   if(raw.version<14&&!Object.hasOwn(s,"calendarOffsetDays")){s.calendarOffsetDays=migrateCalendar(s.seconds,s.seasonName);const c=islandCalendar(s.seconds,s.calendarOffsetDays);s.regionalNow={...calendarWeather(c,.56,seed),...s.regionalNow};}

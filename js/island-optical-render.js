@@ -1,7 +1,8 @@
 
 import * as THREE from "../vendor/three/three.module.js";
-import {WORLD} from "./island-core.js?v=0.1.7.1";
-import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=0.1.7.1";
+import {WORLD} from "./island-core.js?v=0.1.8.0";
+import {encodeBedHeight,WATER_IOR} from "./island-optics.js?v=0.1.8.0";
+import {SOLAR_CLOUD_OPTICAL_DEPTH} from "./island-environment.js?v=0.1.8.0";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function fieldOpticalTexture(){
  const w=WORLD.fieldColumns,h=WORLD.fieldRows,bytes=new Uint8Array(w*h*4),windBytes=new Float32Array(w*h*4),tex=new THREE.DataTexture(bytes,w,h),windTex=new THREE.DataTexture(windBytes,w,h,THREE.RGBAFormat,THREE.FloatType);
@@ -37,10 +38,10 @@ export function augmentSoilShader(material,field,globalCloud){
     material.clearcoatRoughness=0.22+0.15*(1.0-localWet);
     #endif`);
   shader.fragmentShader=shader.fragmentShader.replace("#include <lights_fragment_end>",`#include <lights_fragment_end>
-    float localCloudShade=clamp(exp(-0.90*(opticalField.a*opticalField.a-islandGlobalCloud*islandGlobalCloud)),0.55,1.20);
+    float localCloudShade=exp(-${SOLAR_CLOUD_OPTICAL_DEPTH.toFixed(2)}*(opticalField.a*opticalField.a-islandGlobalCloud*islandGlobalCloud));
     reflectedLight.directDiffuse*=localCloudShade;reflectedLight.directSpecular*=localCloudShade;`);
  };
- material.customProgramCacheKey=()=>"island-optical-soil-v2";
+ material.customProgramCacheKey=()=>"island-optical-soil-v3";
 }
 export function installGrassOptics(material,field){
  const time={value:0},wind={value:0};

@@ -45,9 +45,9 @@ test("exhausted residents recover at home and rejoin later weekends; different i
 });
 
 
-test("1x, 8x, 60x and 2880x clocks preserve the same optional departures and SI movement bounds",()=>{
+test("1x, 8x, 60x, 1800x and 3600x clocks preserve the same optional departures and SI movement bounds",()=>{
  const results=[];
- for(const rate of [1,8,60,2880]){
+ for(const rate of [1,8,60,1800,3600]){
   const people=makeResidents(plans,.34,"spring",0,{isWorkday:false,civilMotion:true,seed:43});
   let t=0;while(t<60-1e-8){const dt=Math.min(60-t,rate/30),old=people.map(r=>r.distance);advanceResidentsCivil(people,plans,t/CALENDAR_RATE,(t+dt)/CALENDAR_RATE,0,{seed:43,weather:calm,airTemperature:20,night:0,localEnv:ground,pondPos,duckPos:pondPos});for(const r of people)assert(Math.abs(r.distance-old[r.id])*WORLD.lengthMeters<=1.51*dt+1e-8);t+=dt;}
   assert(people.every(r=>r.trips===0&&r.leisureOutings<=1));results.push(people.map(r=>r.leisureOutings));

@@ -1,20 +1,44 @@
-import {utcDate} from "./island-date.js?v=0.1.7.1";
+import {utcDate} from "./island-date.js?v=0.1.8.0";
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=0.1.7.1";
-import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.7.1";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=0.1.8.0";
+import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.8.0";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:CALENDAR_RATE,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
-// NOAA fractional-year series; local mean solar clock at a fictitious meridian.
-// x east, y up, z south. Geometric direction and apparent day length separated.
+// NOAA fractional-year series; civil time is local mean solar time at the
+// island's fictitious 0-degree meridian. x east, y up, z south. The apparent
+// sunrise includes the standard refraction/solar-disc correction (−0.833°);
+// actual solar direction is geometric and never clamped above the horizon.
+function solarTerms(g){
+ return {decl:.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g),
+  equation:229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g)),
+  distanceFactor:1.000110+.034221*Math.cos(g)+.001280*Math.sin(g)+.000719*Math.cos(2*g)+.000077*Math.sin(2*g)};
+}
 export function solarPosition(cal,phase=cal.phase,latitude=ENV.latitudeDeg){
  const start=utcDate(cal.year,0,1),days=(utcDate(cal.year+1,0,1)-start)/86400000,n=(utcDate(cal.year,cal.month-1,cal.day)-start)/86400000;
- const g=2*Math.PI/days*(n+phase-.5),decl=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
- const equation=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
+ const g=2*Math.PI/days*(n+phase-.5),{decl,equation,distanceFactor}=solarTerms(g),noon=solarTerms(2*Math.PI*n/days);
  const lat=latitude*R,h=(phase-.5+equation/1440)*2*Math.PI,sinE=Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos(h);
- const east=-Math.cos(decl)*Math.sin(h),north=Math.cos(lat)*Math.sin(decl)-Math.sin(lat)*Math.cos(decl)*Math.cos(h);
- const az=(Math.atan2(east,north)/R+360)%360,lim=-(Math.sin(.833*R)+Math.sin(lat)*Math.sin(decl))/(Math.cos(lat)*Math.cos(decl)),hs=Math.acos(C(lim,-1,1));
- return {declinationDeg:decl/R,equationMinutes:equation,altitudeDeg:Math.asin(C(sinE,-1,1))/R,azimuthDeg:az,vector:[east,sinE,-north],cosZenith:Math.max(0,sinE),dayLength:hs/Math.PI,sunrisePhase:.5-equation/1440-hs/(2*Math.PI),sunsetPhase:.5-equation/1440+hs/(2*Math.PI),distanceFactor:1+.033*Math.cos(2*Math.PI*n/days)};
+ const east=-Math.cos(decl)*Math.sin(h),north=Math.cos(lat)*Math.sin(decl)-Math.sin(lat)*Math.cos(decl)*Math.cos(h),az=(Math.atan2(east,north)/R+360)%360;
+ // Daily apparent/geometric day lengths use one noon declination; the sun
+ // itself still moves continuously with the fractional civil day.
+ const half=alt=>Math.acos(C((Math.sin(alt*R)-Math.sin(lat)*Math.sin(noon.decl))/(Math.cos(lat)*Math.cos(noon.decl)),-1,1)),hs=half(-.833),geo=half(0),mid=.5-noon.equation/1440;
+ return {declinationDeg:decl/R,equationMinutes:equation,altitudeDeg:Math.asin(C(sinE,-1,1))/R,azimuthDeg:az,vector:[east,sinE,-north],cosZenith:Math.max(0,sinE),dayLength:hs/Math.PI,sunrisePhase:mid-hs/(2*Math.PI),sunsetPhase:mid+hs/(2*Math.PI),geometricDayLength:geo/Math.PI,geometricSunrisePhase:mid-geo/(2*Math.PI),geometricSunsetPhase:mid+geo/(2*Math.PI),solarNoonPhase:mid,distanceFactor};
+}
+// Kasten-Young optical airmass for the above-horizon geometric sun. A common
+// DNI/DHI model feeds the physical radiation ledger and the scene lights;
+// a directional light receives DNI, not a second horizontal projection.
+export const SOLAR_CLOUD_OPTICAL_DEPTH=2.2;
+export function solarIrradiance(solar,{cloud=0}={}){
+ const mu=C(solar?.vector?.[1]??solar?.cosZenith??0,0,1),altitude=Math.asin(mu)/R,covered=C(cloud),transmission=Math.exp(-SOLAR_CLOUD_OPTICAL_DEPTH*covered*covered),
+  normalTOA=ENV.solarConstant*(solar?.distanceFactor??1),toa=normalTOA*mu,
+  airmass=mu>0?1/(mu+.50572*(altitude+6.07995)**-1.6364):Infinity,
+  directNormal=mu>0?normalTOA*Math.exp(-.16*airmass)*transmission:0,diffuseHorizontal=toa*(.10+.27*covered);
+ return {directNormal,diffuseHorizontal,horizontal:directNormal*mu+diffuseHorizontal,cosZenith:mu,airmass,cloudTransmission:transmission,toa};
+}
+// A reference vertical object of height H on level ground casts exactly the
+// opposite horizontal solar ray. No finite geometric solar shadow at night.
+export function solarShadowOffset(solar,height=1){
+ const [x,y,z]=solar?.vector??[0,0,0];return y>0?[-height*x/y,-height*z/y]:null;
 }
 export function saturationVaporPa(t){return 610.94*Math.exp(17.625*C(t,-60,65)/(243.04+C(t,-60,65)));}
 export function saturationDensity(t){return saturationVaporPa(t)/(461.5*(C(t,-60,65)+273.15));}
@@ -35,11 +59,11 @@ export function surfaceDeposition({airTemp,surfaceTemp,humidity,wind,capacity=In
  return {volume:Math.min(proposed,equilibriumLimit),frozen};
 }
 export function radiationBudget(solar,{cloud=0,shade=0,albedo=.20,airTemp=13,surfaceTemp=13,humidity=.55,normal=[0,1,0]}={}){
- const cos=solar.cosZenith||0,toa=ENV.solarConstant*(solar.distanceFactor||1)*cos;
- const clear=cos>0?Math.exp(-.16/Math.max(.065,cos)):0,covered=C(cloud),transmission=Math.exp(-2.2*covered*covered);
+ const beam=solarIrradiance(solar,{cloud}),covered=C(cloud),toa=beam.toa;
  const incident=Math.max(0,solar.vector[0]*normal[0]+solar.vector[1]*normal[1]+solar.vector[2]*normal[2]);
- const direct=Math.max(0,ENV.solarConstant*(solar.distanceFactor||1)*clear*transmission*incident*(1-C(shade)));
- const diffuse=toa*(.10+.27*covered)*(1-.25*C(shade)),short=Math.max(0,(direct+diffuse)*(1-C(albedo,0,.95)));
+ const direct=beam.directNormal*incident*(1-C(shade));
+ // Isotropic diffuse sky view factor (horizontal = 1, vertical = 1/2).
+ const diffuse=beam.diffuseHorizontal*(1+C(normal[1],-1,1))*.5*(1-.25*C(shade)),short=Math.max(0,(direct+diffuse)*(1-C(albedo,0,.95)));
  const Tk=C(airTemp,-60,70)+273.15,Ts=C(surfaceTemp,-60,85)+273.15,actualHpa=saturationVaporPa(airTemp)*C(humidity)/100;
  const emissivity=C(1.24*Math.pow(Math.max(.02,actualHpa)/Tk,1/7),.45,.98),sky=emissivity+(1-emissivity)*covered*covered;
  const down=sky*ENV.stefanBoltzmann*Tk**4,up=.96*ENV.stefanBoltzmann*Ts**4,long=down-up;

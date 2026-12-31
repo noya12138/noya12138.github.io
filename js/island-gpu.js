@@ -1,29 +1,30 @@
-import {displayPixelRatio} from "./island-display-quality.js?v=0.1.7.1";
-import {canopyLeafTone,airLeafTone,groundLeafTone,litterDisplayTone,validLeafTone} from "./island-leaf-tone.js?v=0.1.7.1";
-import {buildingPalettes,buildFacade,facadeCrack} from "./island-architecture.js?v=0.1.7.1";
-import {createDetailedDuck} from "./island-duck-detail.js?v=0.1.7.1";
-import {createNestDetail} from "./island-nest-detail.js?v=0.1.7.1";
-import {createSoftWind,rootedGroupWind} from "./island-soft-wind.js?v=0.1.7.1";
-import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.7.1";
-import {WORLD} from "./island-core.js?v=0.1.7.1";
-import {grassTuftDetailed} from "./island-grass-detail.js?v=0.1.7.1";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=0.1.7.1";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=0.1.7.1";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.7.1";
-import {surfaceWaterSample} from "./island-surface-water.js?v=0.1.7.1";
-import {createPeople} from "./island-people-render.js?v=0.1.7.1";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=0.1.7.1";
-import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=0.1.7.1";
-import {createRoofDrips} from "./island-drips.js?v=0.1.7.1";
-import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=0.1.7.1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=0.1.7.1";
-import {materialResponse,buildingTransform} from "./island-materials.js?v=0.1.7.1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=0.1.7.1";
-import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,needleSprig,instanceSet,mergeStatic,brickFinish,leafFlutter} from "./island-detail.js?v=0.1.7.1";
+import {displayPixelRatio} from "./island-display-quality.js?v=0.1.8.0";
+import {canopyLeafTone,airLeafTone,groundLeafTone,litterDisplayTone,validLeafTone} from "./island-leaf-tone.js?v=0.1.8.0";
+import {buildingPalettes,buildFacade,facadeCrack} from "./island-architecture.js?v=0.1.8.0";
+import {createDetailedDuck} from "./island-duck-detail.js?v=0.1.8.0";
+import {createNestDetail} from "./island-nest-detail.js?v=0.1.8.0";
+import {createSoftWind,rootedGroupWind} from "./island-soft-wind.js?v=0.1.8.0";
+import {windVector,airDensity} from "./island-wind-physics.js?v=0.1.8.0";
+import {WORLD} from "./island-core.js?v=0.1.8.0";
+import {grassTuftDetailed} from "./island-grass-detail.js?v=0.1.8.0";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew,directionalShadowFit} from "./island-optics.js?v=0.1.8.0";
+import {solarPosition,solarShadowOffset} from "./island-environment.js?v=0.1.8.0";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=0.1.8.0";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.8.0";
+import {surfaceWaterSample} from "./island-surface-water.js?v=0.1.8.0";
+import {createPeople} from "./island-people-render.js?v=0.1.8.0";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=0.1.8.0";
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=0.1.8.0";
+import {createRoofDrips} from "./island-drips.js?v=0.1.8.0";
+import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=0.1.8.0";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=0.1.8.0";
+import {materialResponse,buildingTransform} from "./island-materials.js?v=0.1.8.0";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=0.1.8.0";
+import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,needleSprig,instanceSet,mergeStatic,brickFinish,leafFlutter} from "./island-detail.js?v=0.1.8.0";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=0.1.7.1";
+import {REFUGE,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=0.1.8.0";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -39,7 +40,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   camera.position.copy(cameraHome);camera.lookAt(cameraTarget);camera.updateMatrixWorld(true);
   const hemi=new THREE.HemisphereLight(0xfff5d9,0x657c75,1.5),sun=new THREE.DirectionalLight(0xffedc1,2.0),moon=new THREE.DirectionalLight(0xa7c6ff,.22);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-  Object.assign(sun.shadow.camera,{left:-10,right:10,top:9,bottom:-9,near:.1,far:45});sun.shadow.bias=-.00015;sun.shadow.normalBias=.022;sun.shadow.radius=2;
+  Object.assign(sun.shadow.camera,{left:-10,right:10,top:9,bottom:-9,near:.1,far:45});sun.shadow.bias=-.00012;sun.shadow.normalBias=.007;sun.shadow.radius=1.6;
   scene.add(hemi,sun,sun.target,moon,moon.target);moon.position.set(-6,12,8);
   scene.fog=new THREE.FogExp2(0xe1ebdb,.002);
   // A procedural sky environment supplies real specular image-based lighting.
@@ -354,15 +355,31 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     for(const tree of trees){tree.flutterWind=smoothLeafWind(tree.flutterWind,tree.flutterTarget,motion.dt,reduced);tree.flutter.time.value=motion.time;tree.flutter.wind.value=tree.flutterWind;const a=motion.dt>0?1-Math.exp(-motion.dt/.23):0;if(reduced)tree.flutter.direction.value.set(0,0,0);else tree.flutter.direction.value.lerp(tree.flutterDirection,a);}
     canvas.dataset.cloudDrift=motion.x+","+motion.z;canvas.dataset.cloudMotionTime=String(motion.time);canvas.dataset.leafFlutter=trees.map(tree=>tree.flutterWind).join(",");
   }
-  function draw(shadows=true){animateVisuals();const now=performance.now()*.001;if(opticalPond){pondOptics.time(reducedMotion()?0:now);pondOptics.reflect(pool,opticalPond.extent,opticalPond.level,orbitAngle,now,reducedMotion());}renderer.shadowMap.needsUpdate=shadows;renderer.render(scene,camera);canvas.dataset.renderedFrames=String(++renderedFrames);const reflection=pondOptics.stats();canvas.dataset.reflectionPasses=String(reflection.reflectionCount);canvas.dataset.reflectionValid=String(reflection.valid);canvas.dataset.optics="rayleigh-fresnel-beer-lambert";}
+  function draw(shadows=true){animateVisuals();const now=performance.now()*.001;if(opticalPond){pondOptics.time(reducedMotion()?0:now);pondOptics.reflect(pool,opticalPond.extent,opticalPond.level,orbitAngle,now,reducedMotion());}renderer.shadowMap.needsUpdate=shadows&&sun.castShadow;renderer.render(scene,camera);canvas.dataset.renderedFrames=String(++renderedFrames);const reflection=pondOptics.stats();canvas.dataset.reflectionPasses=String(reflection.reflectionCount);canvas.dataset.reflectionValid=String(reflection.valid);canvas.dataset.optics="rayleigh-fresnel-beer-lambert";}
   function render(v,hoverId=null,aim=null){
     if((v.terrainRevision||0)!==terrainVersion){terrainVersion=v.terrainRevision||0;terrainHeight=reliefSampler(v.fieldCells,baseTerrainHeight);const pos=surface.geometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,staticHeight(vertexPoints[i],baseVertexHeights[i]));pos.needsUpdate=true;surface.geometry.computeVertexNormals();surface.geometry.computeBoundingSphere();for(let i=0;i<groundDetails.length;i++){const e=groundDetails[i],x=e.p[0],z=e.p[2];tmp.position.set(x,e.p[1]+staticHeight([x,z],e.base)-e.base,z);tmp.rotation.set(...e.r);tmp.scale.set(...e.s);tmp.updateMatrix();groundGravel.setMatrixAt(i,tmp.matrix);}groundGravel.instanceMatrix.needsUpdate=true;lastGrass=-100;}
     shelterMesh.position.set(REFUGE.p[0],terrainHeight(REFUGE.p),REFUGE.p[1]);supplyMesh.position.set(REFUGE.supplyP[0],terrainHeight(REFUGE.supplyP),REFUGE.supplyP[1]);const rs=v.ecology.refuge;canvas.dataset.refuge=rs?[rs.temperature,rs.water,rs.foodC].join(","):"";
     if(v.fieldCells!==lastFieldCells){fieldGrid=buildFieldGrid(v.fieldCells);lastFieldCells=v.fieldCells;}const nestCell=cellAt(...REFUGE.p)||{};nestDetail.update(rs,{moisture:nestCell.moisture,snow:nestCell.snow,wind:nestCell.wind,rain:nestCell.rain,water:nestCell.water,seconds:v.seconds});
-    const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};const moonState=moonGeometry(v.calendar,v.solarPhase,v.solar),light=lightingOptics({solar:v.solar,daylight:day,night,twilight:v.twilight,cloud:at.cloud??w.cloud,humidity:at.humidity??v.ecology.humidity,fog:w.fog,moon:moonState});light.altitude=v.solar?.altitudeDeg??45;atmosphereView={at,w,night,light};opticalCloud.value=at.cloud??w.cloud;
+    const t=v.seconds,p=v.renderPalette,w=v.weatherNow,day=v.daylight,night=v.nightMix,at=v.atmosphere||{cloud:w.cloud,driftX:0,driftZ:0,windX:0,windZ:0};const solar=v.solar??solarPosition(v.calendar,v.solarPhase),moonState=moonGeometry(v.calendar,v.solarPhase,solar),light=lightingOptics({solar,daylight:day,night,twilight:v.twilight,cloud:at.cloud??w.cloud,humidity:at.humidity??v.ecology.humidity,fog:w.fog,moon:moonState});light.altitude=solar.altitudeDeg;atmosphereView={at,w,night,light};opticalCloud.value=at.cloud??w.cloud;
     const bg=mixHex(mixHex("#f1f4ed","#e8c9a8",v.twilight*.32),"#142031",night*.97);if(scene.background?.isColor)scene.background.set(bg);else scene.background=new THREE.Color(bg);scene.fog.color.copy(scene.background);scene.fog.density=light.fogDensity;
-    const sunrise=.5-v.dayLengthNow/2,progress=clamp((v.solarPhase-sunrise)/v.dayLengthNow,0,1);
-    const sv=v.solar?.vector||[-Math.cos(progress*Math.PI),Math.sin(progress*Math.PI),.4];sun.position.set(sv[0]*28,Math.max(.08,sv[1]*28),sv[2]*28);sun.intensity=light.direct;sun.shadow.radius=1.2+3.2*(at.cloud??w.cloud);sun.color.setRGB(...light.sunColor);hemi.intensity=light.diffuse;hemi.color.setRGB(...light.sky).lerp(scratch.set(0x91afe0),night*.70);moon.position.set(moonState.vector[0]*28,Math.max(.08,moonState.vector[1]*28),moonState.vector[2]*28);moon.intensity=light.moonIntensity;renderer.toneMappingExposure=light.exposure;canvas.dataset.sunIntensity=String(light.direct);canvas.dataset.lunarIllumination=String(moonState.illumination);canvas.dataset.lunarElevation=String(moonState.elevation);
+    // Exact three-dimensional sun direction derived from the current
+    // calendar. The light-space projection encloses the island/canopy
+    // independently of camera orbit, zoom, season or solar elevation.
+    const fit=directionalShadowFit(solar.vector,framePoints,{padding:.95,mapSize:sun.shadow.mapSize.x});
+    sun.target.position.fromArray(fit.target);sun.position.fromArray(fit.position);
+    sun.intensity=light.direct;sun.castShadow=solar.vector[1]>0&&light.direct>0;
+    Object.assign(sun.shadow.camera,{left:fit.left,right:fit.right,top:fit.top,bottom:fit.bottom,near:fit.near,far:fit.far});sun.shadow.camera.updateProjectionMatrix();
+    // Approximate the solar disc's 0.266° angular radius at a representative
+    // 3.5-world-unit caster separation. Diffuse clouds primarily change the
+    // direct/diffuse ratio, not the actual geometric shadow direction.
+    sun.shadow.radius=clamp(3.5*Math.tan(.2666*Math.PI/180)/fit.texel,1,4)*(1+.25*(at.cloud??w.cloud));sun.shadow.normalBias=Math.max(.003,.65*fit.texel);
+    sun.color.setRGB(...light.sunColor);hemi.intensity=light.diffuse;hemi.color.setRGB(...light.sky).lerp(scratch.set(0x91afe0),night*.70);
+    moon.target.position.copy(sun.target.position);moon.position.copy(moon.target.position).addScaledVector(new THREE.Vector3(...moonState.vector),28);moon.intensity=light.moonIntensity;
+    renderer.toneMappingExposure=light.exposure;canvas.dataset.sunIntensity=String(light.direct);
+    canvas.dataset.solarAzimuth=String(solar.azimuthDeg);canvas.dataset.solarElevation=String(solar.altitudeDeg);canvas.dataset.solarDirection=JSON.stringify(fit.direction);
+    canvas.dataset.solarDirectWm2=String(light.directNormalWm2);canvas.dataset.solarDiffuseWm2=String(light.diffuseHorizontalWm2);canvas.dataset.solarHorizontalWm2=String(light.horizontalWm2);
+    canvas.dataset.solarShadowOffset=JSON.stringify(solarShadowOffset(solar,1));canvas.dataset.solarShadowFrustum=JSON.stringify([fit.left,fit.right,fit.bottom,fit.top,fit.near,fit.far]);canvas.dataset.solarShadowTexel=String(fit.texel);canvas.dataset.solarShadowActive=String(sun.castShadow);
+    canvas.dataset.lunarIllumination=String(moonState.illumination);canvas.dataset.lunarElevation=String(moonState.elevation);
     if(v.fieldTick!==lastOpticalField){opticalField.update(v.fieldCells);lastOpticalField=v.fieldTick;}pondOptics.updateBathymetry(terrainHeight,terrainVersion);
     if(lastTex<0||v.fieldTick!==lastField&&t-lastTex>.18||t-lastTex>.65){updateSoil(v);lastField=v.fieldTick;lastTex=t;}
     if(lastGrass<0||t-lastGrass>.45){updateGrass(v);updateLitterGround(v);lastGrass=t;}
@@ -404,7 +421,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
     for(let i=0;i<4;i++){const m=ripples[41+i],phase=(t*.23+i*.27)%1,r=.08+phase*.23;m.visible=v.iceCover<.4&&eco.pondVolume>.01;m.position.set(pond.x+.40*Math.sin(i*2.4)*extent,level+.012,pond.z+.23*Math.cos(i*2.4)*extent);m.scale.set(r,r*.66,1);m.material.opacity=.14*(1-phase);}
     footprints.count=Math.min(95,v.footprints.length);for(let i=0;i<footprints.count;i++){const f=v.footprints[i];tmp.position.set(f.p[0],terrainHeight(f.p)+.026,f.p[1]);tmp.rotation.set(-Math.PI/2,0,-f.yaw);const s=.075*DUCK_SCALE*(.6+.4*f.strength);tmp.scale.set(s,s*.65,1);tmp.updateMatrix();footprints.setMatrixAt(i,tmp.matrix);color.set(f.snow?0x829a99:0x526b44);footprints.setColorAt(i,color);}footprints.instanceMatrix.needsUpdate=true;if(footprints.instanceColor)footprints.instanceColor.needsUpdate=true;
     let flowCount=0;for(const c of v.fieldCells){if(!c.flowTo||c.flowRate<.00025||flowCount>=395)continue;const [x,z]=c.p,[a,b]=c.flowTo,k=flowCount*6,phase=(t*1.7+c.i*.31+c.j*.13)%1,dx=a-x,dz=b-z;const p1=[x+dx*phase,z+dz*phase],p2=[x+dx*Math.min(1,phase+.38),z+dz*Math.min(1,phase+.38)];flowArray.set([p1[0],terrainHeight(p1)+.035,p1[1],p2[0],terrainHeight(p2)+.035,p2[1]],k);flowCount++;}flowGeo.setDrawRange(0,flowCount*2);flowGeo.attributes.position.needsUpdate=true;flowLines.visible=flowCount>0&&!reducedMotion();weather(v);draw(true);
-    canvas.dataset.backend="three-webgl2";canvas.dataset.coreSchema=String(v.core?.schema||0);canvas.dataset.auditPassed=String(v.core?.audit?.ok??false);canvas.dataset.auditSamples=String(v.core?.audit?.samples||0);canvas.dataset.cloudBaseMeters=String(v.atmosphere?.cloudBaseM??"");canvas.dataset.regionWidthMeters=String(v.core?.region?.widthM||0);canvas.dataset.physics=v.physics?.enabled?"rapier-"+v.physics.version:"none";canvas.dataset.physicsBodies=String(v.physics?.bodies||0);canvas.dataset.physicsSteps=String(v.physics?.steps||0);canvas.dataset.physicsContacts=String(v.physics?.contacts||0);canvas.dataset.pondFill=String(eco.pondFill);canvas.dataset.waterBalance=String(eco.waterError);canvas.dataset.heatBalance=String(eco.landHeat?.error??0);canvas.dataset.vaporBalance=String(eco.vaporField?.error??0);canvas.dataset.pondHeatBalance=String(eco.waterQuality?.heatError??0);canvas.dataset.pondOxygenBalance=String(eco.waterQuality?.oxygenError??0);canvas.dataset.groundwaterVolume=String(eco.groundwater?.volume??0);canvas.dataset.carbonBalance=String(eco.carbon?.error??0);canvas.dataset.buildingTransforms=buildings.map(b=>b.transformKey).join("|");canvas.dataset.physicsBuildingTransforms=(v.physics?.buildingKeys||[]).join("|");canvas.dataset.materialDamage=String(eco.materials?.maxDamage??0);canvas.dataset.buildingDamage=String(eco.materials?.buildingDamage??0);canvas.dataset.duckDecision=String(v.brain?.decision??"roam");canvas.dataset.duckLifecycle=String(v.duckLifecycle?.phase??"alive");canvas.dataset.duckVisible=String(duck.visible);const duckScreen=duck.position.clone().add(new THREE.Vector3(0,.30*DUCK_SCALE,0)).project(camera);canvas.dataset.duckScreen=[(duckScreen.x+1)*viewWidth/2,(1-duckScreen.y)*viewHeight/2].join(",");const ns=shelterMesh.position.clone().project(camera);canvas.dataset.nestScreen=[(ns.x+1)*viewWidth/2,(1-ns.y)*viewHeight/2].join(",");canvas.dataset.treeLifecycle=(v.treeLifecycle||[]).map(t=>t.phase).join("|");canvas.dataset.nutrientBalance=String(eco.nError);canvas.dataset.sedimentBalance=String(eco.sedimentError??0);canvas.dataset.terrainRevision=String(v.terrainRevision??0);canvas.dataset.fishCount=String(eco.waterQuality?.fishCount??0);canvas.dataset.roofStorage=String(eco.roofStorage??0);canvas.dataset.duckMemory=String(v.duckMemorySize??0);canvas.dataset.plants=String(eco.plants);canvas.dataset.revision=String(THREE.REVISION);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.visualDetail="compact-detail-0.1.7.1";canvas.dataset.architectureDetails=JSON.stringify(buildings.map(b=>b.detail));canvas.dataset.grassTufts=String(grasses.reduce((sum,g)=>sum+g.mesh.count,0));canvas.dataset.grassBlades=String(grasses.reduce((sum,g)=>sum+g.mesh.count*24,0));canvas.dataset.foliageElements=String(trees.reduce((sum,tree)=>sum+tree.foliage.count,0));
+    canvas.dataset.backend="three-webgl2";canvas.dataset.coreSchema=String(v.core?.schema||0);canvas.dataset.auditPassed=String(v.core?.audit?.ok??false);canvas.dataset.auditSamples=String(v.core?.audit?.samples||0);canvas.dataset.cloudBaseMeters=String(v.atmosphere?.cloudBaseM??"");canvas.dataset.regionWidthMeters=String(v.core?.region?.widthM||0);canvas.dataset.physics=v.physics?.enabled?"rapier-"+v.physics.version:"none";canvas.dataset.physicsBodies=String(v.physics?.bodies||0);canvas.dataset.physicsSteps=String(v.physics?.steps||0);canvas.dataset.physicsContacts=String(v.physics?.contacts||0);canvas.dataset.pondFill=String(eco.pondFill);canvas.dataset.waterBalance=String(eco.waterError);canvas.dataset.heatBalance=String(eco.landHeat?.error??0);canvas.dataset.vaporBalance=String(eco.vaporField?.error??0);canvas.dataset.pondHeatBalance=String(eco.waterQuality?.heatError??0);canvas.dataset.pondOxygenBalance=String(eco.waterQuality?.oxygenError??0);canvas.dataset.groundwaterVolume=String(eco.groundwater?.volume??0);canvas.dataset.carbonBalance=String(eco.carbon?.error??0);canvas.dataset.buildingTransforms=buildings.map(b=>b.transformKey).join("|");canvas.dataset.physicsBuildingTransforms=(v.physics?.buildingKeys||[]).join("|");canvas.dataset.materialDamage=String(eco.materials?.maxDamage??0);canvas.dataset.buildingDamage=String(eco.materials?.buildingDamage??0);canvas.dataset.duckDecision=String(v.brain?.decision??"roam");canvas.dataset.duckLifecycle=String(v.duckLifecycle?.phase??"alive");canvas.dataset.duckVisible=String(duck.visible);const duckScreen=duck.position.clone().add(new THREE.Vector3(0,.30*DUCK_SCALE,0)).project(camera);canvas.dataset.duckScreen=[(duckScreen.x+1)*viewWidth/2,(1-duckScreen.y)*viewHeight/2].join(",");const ns=shelterMesh.position.clone().project(camera);canvas.dataset.nestScreen=[(ns.x+1)*viewWidth/2,(1-ns.y)*viewHeight/2].join(",");canvas.dataset.treeLifecycle=(v.treeLifecycle||[]).map(t=>t.phase).join("|");canvas.dataset.nutrientBalance=String(eco.nError);canvas.dataset.sedimentBalance=String(eco.sedimentError??0);canvas.dataset.terrainRevision=String(v.terrainRevision??0);canvas.dataset.fishCount=String(eco.waterQuality?.fishCount??0);canvas.dataset.roofStorage=String(eco.roofStorage??0);canvas.dataset.duckMemory=String(v.duckMemorySize??0);canvas.dataset.plants=String(eco.plants);canvas.dataset.revision=String(THREE.REVISION);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.visualDetail="compact-detail-0.1.8.0";canvas.dataset.architectureDetails=JSON.stringify(buildings.map(b=>b.detail));canvas.dataset.grassTufts=String(grasses.reduce((sum,g)=>sum+g.mesh.count,0));canvas.dataset.grassBlades=String(grasses.reduce((sum,g)=>sum+g.mesh.count*24,0));canvas.dataset.foliageElements=String(trees.reduce((sum,tree)=>sum+tree.foliage.count,0));
   }
   // Absolute azimuth: 0° faces the long building frontage from +Z.
   // Fit the full allowed range once, not the current angle. The same orthographic
