@@ -5,12 +5,13 @@
 // its boundary exchange is an explicit external flux, not closed atmosphere CFD.
 import {createVolumeLedger,createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
 import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-biochemical.js?v=control-1";
+import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=control-1";
 export const THERMO=Object.freeze({water:4186,ice:2100,dryAir:1005,vapor:1850,fusion:333700,vaporization:2450000,gravity:9.81});
 export const MEDIA=Object.freeze(["surface","root","vadose","aquifer","pool"]);
 export const COLUMN_SCHEMA=Object.freeze([
  {name:"dryAir",group:"dryAir"},{name:"vapor",group:"water"},{name:"cloud",group:"water"},{name:"cloudIce",group:"water"},
  {name:"airH",group:"energy",nonnegative:false},{name:"cloudH",group:"energy",nonnegative:false},
- ...MEDIA.flatMap(p=>[{name:p+"Water",group:"water"},{name:p+"Ice",group:"water"},{name:p+"H",group:"energy",nonnegative:false}]),...BIO_FIELDS
+ ...MEDIA.flatMap(p=>[{name:p+"Water",group:"water"},{name:p+"Ice",group:"water"},{name:p+"H",group:"energy",nonnegative:false}]),...BIO_FIELDS,...AIR_MECHANICAL_FIELDS
 ]);
 const indexes=Object.fromEntries(COLUMN_SCHEMA.map((v,i)=>[v.name,i]));
 const {water:CP,ice:CI,dryAir:CA,vapor:CV,fusion:LF,vaporization:LV}=THERMO;
@@ -25,7 +26,7 @@ export function equilibriumWater(total,H,matrix=0){
 }
 export function waterEnthalpy(liquid,ice,T,matrix=0){return (matrix+CP*liquid+CI*ice)*T-LF*ice;}
 export function saturationKg(T,volume){const C=clamp(T,-70,75),p=C<0?611.15*Math.exp(22.452*C/(272.55+C)):610.94*Math.exp(17.625*C/(243.04+C));return volume*p/(461.5*(C+273.15));}
-export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6,waterDepths={},matrixDepths={surface:.12,root:.6,vadose:.8,aquifer:1.6,pool:0},volumetricSoilCapacity=1.2e6,biology={}}={}){
+export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6,waterDepths={},matrixDepths={surface:.12,root:.6,vadose:.8,aquifer:1.6,pool:0},volumetricSoilCapacity=1.2e6,biology={},mechanics=false}={}){
  if(![area,airDepth,volumetricSoilCapacity].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(initialTemp)||!Number.isFinite(humidity)||humidity<0||humidity>1)throw Error("Invalid column geometry");
  const airVolume=area*airDepth,mat=Object.fromEntries(MEDIA.map(p=>[p,area*(matrixDepths[p]??0)*volumetricSoilCapacity])),initial={};
  const fill=v=>new Float64Array(count).fill(v);
@@ -38,7 +39,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  function dryMass(i){return get("dryAir",i)+get("co2C",i)+get("co2O",i)+get("o2",i);}
  function airTemp(i){return (get("airH",i)-LV*get("vapor",i))/(CA*dryMass(i)+CV*get("vapor",i));}
  function local(p,i){return equilibriumWater(get(p+"Water",i)+get(p+"Ice",i),get(p+"H",i),mat[p]);}
- const bio=createBiochemistry({ledger,schema:COLUMN_SCHEMA,count,area,airVolume,airTemp,local,saturationKg});
+ const bio=createBiochemistry({ledger,schema:COLUMN_SCHEMA,count,area,airVolume,airTemp,local,saturationKg}),airMechanics=mechanics?createAirMechanics({ledger,schema:COLUMN_SCHEMA,count,airVolume,saturationKg}):null;
  function equilibrate(){
   const reactions=[];
   for(let i=0;i<count;i++)for(const p of MEDIA){const e=local(p,i),d=e.ice-get(p+"Ice",i);if(d!==0)reactions.push({cell:i,q:vector({[p+"Water"]:-d,[p+"Ice"]:d})});}
@@ -71,7 +72,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
   const vaporH=LV+CV*d.T,capacity=mat[p]+CP*d.liquid;
   // Limit by available sensible energy above 0 C and current vapor capacity.
   const m=Math.min(kg,d.liquid,Math.max(0,saturationKg(a,airVolume)-get("vapor",i)),capacity*d.T/vaporH);
-  if(m>0)ledger.step([],[{cell:i,q:vector({[p+"Water"]:-m,vapor:m,[p+"H"]:-vaporH*m,airH:vaporH*m})}]);return m;
+  if(m>0){airMechanics?.snapshot();ledger.step([],[{cell:i,q:vector({[p+"Water"]:-m,vapor:m,[p+"H"]:-vaporH*m,airH:vaporH*m})}]);airMechanics?.massExchange();}return m;
  }
  function condense(i,kg=Infinity){
   if(kg<0||(!Number.isFinite(kg)&&kg!==Infinity))throw Error("Invalid condensation");
@@ -86,12 +87,12 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  }
  function rain(i,p,kg){
   if(!MEDIA.includes(p)||!Number.isFinite(kg)||kg<0)throw Error("Invalid precipitation");const stock=get("cloud",i)+get("cloudIce",i),m=Math.min(stock,kg);if(m<=0)return 0;
-  const ratio=m/stock,liquid=get("cloud",i)*ratio,ice=get("cloudIce",i)*ratio,h=get("cloudH",i)*ratio;ledger.step([],[{cell:i,q:vector({cloud:-liquid,cloudIce:-ice,[p+"Water"]:liquid,[p+"Ice"]:ice,cloudH:-h,[p+"H"]:h})}]);equilibrate();return m;
+  const ratio=m/stock,liquid=get("cloud",i)*ratio,ice=get("cloudIce",i)*ratio,h=get("cloudH",i)*ratio;airMechanics?.snapshot();ledger.step([],[{cell:i,q:vector({cloud:-liquid,cloudIce:-ice,[p+"Water"]:liquid,[p+"Ice"]:ice,cloudH:-h,[p+"H"]:h})}]);airMechanics?.massExchange();equilibrate();return m;
  }
- function vaporBoundary(i,kg,T,port="regional-vapor"){
+ function vaporBoundary(i,kg,T,port="regional-vapor",wind={}){
   if(![kg,T].every(Number.isFinite))throw Error("Invalid vapor boundary");
   const h=LV+CV*(kg>=0?T:airTemp(i)),m=kg>=0?kg:Math.min(-kg,get("vapor",i));if(m<=0)return 0;
-  ledger.step([{from:kg>0?BOUNDARY:i,to:kg>0?i:BOUNDARY,port,q:vector({vapor:m,airH:h*m})}]);return kg>=0?m:-m;
+  airMechanics?.snapshot();ledger.step([{from:kg>0?BOUNDARY:i,to:kg>0?i:BOUNDARY,port,q:vector({vapor:m,airH:h*m})}]);airMechanics?.massExchange({boundary:true,...wind});return kg>=0?m:-m;
  }
  function lateralWater(p,faces,amounts){
   if(!MEDIA.includes(p)||faces.from.length!==amounts.length)throw Error("Invalid lateral water flux");
@@ -119,7 +120,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
   // Boundary radiation in W/m² (net reflected shortwave and longwave supplied
   // by renderer-independent atmosphere). External advective exchange is tied
   // to a physical renewal timescale, with signed sensible/vapor energy.
-  const renew=-Math.expm1(-dt/1800);
+  const renew=-Math.expm1(-dt/1800);airMechanics?.snapshot();
   for(let i=0;i<count;i++){
     const p=absorption(i),a=airTemp(i),T=value("regionalTemp",i,a),rh=clamp(value("regionalRH",i,.6),0,1),v=get("vapor",i),target=saturationKg(T,airVolume)*rh,change=(target-v)*renew,sw=value("shortwave",i,0),lw=value("longwave",i,0);
     if(sw<0)throw Error("Absorbed shortwave cannot be negative");
@@ -135,7 +136,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
     if(cChange){const c=Math.abs(cChange),o=c*32/12,sign=cChange>0;batch.add(sign?BOUNDARY:i,sign?i:BOUNDARY,[indexes.co2C,indexes.co2O,indexes.airH],[c,o,(c+o)*CA*(sign?T:a)],"regional-CO2");}
     xfer1(i,indexes.airH,(CA*dryMass(i)+CV*v)*(T-a)*renew,"regional-sensible");
   }
-  commit();phaseBatch();bio.photosynthesize(dt);phaseBatch();
+  commit();airMechanics?.massExchange({boundary:true,windX:forcing.windX,windZ:forcing.windZ});airMechanics?.regionalWind(dt,{windX:forcing.windX,windZ:forcing.windZ});phaseBatch();airMechanics?.snapshot();bio.photosynthesize(dt);airMechanics?.massExchange();phaseBatch();
   // Conductive and turbulent sensible exchanges. Each face uses at most
   // 1/4 of its two-node equilibration transfer, guaranteeing a bounded
   // temperature update when several faces simultaneously meet one node.
@@ -149,6 +150,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
     }
   }
   commit();phaseBatch();
+  airMechanics?.snapshot();
   // Evaporation flux uses a bulk aerodynamic water-vapor deficit; its
   // enthalpy comes from the wet donor, not an independent prescribed cooling.
   for(let i=0;i<count;i++){
@@ -156,7 +158,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
     const m=Math.min(s.liquid,demand,humidityLimit,available/enthalpy);
     if(m>0)reaction4(i,waterKeys[p],indexes.vapor,heatKeys[p],indexes.airH,m,enthalpy*m);
   }
-  commit();
+  commit();airMechanics?.massExchange();
   // Moist-air equilibrium condensation with an explicit cloud reservoir.
   // It is a local column closure, not a vertically resolved cloud microphysics
   // model. Cloud water is not emitted as rain until a subsequent fallout pass.
@@ -166,14 +168,14 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
     for(let n=0;n<32;n++){const m=(lo+hi)*.5,t=(H-cloudSpecific*m-LV*(v-m))/(dry+CV*(v-m));if(v-m>saturationKg(t,airVolume))lo=m;else hi=m;}
     const m=lo*(-Math.expm1(-dt/180));reaction4(i,indexes.vapor,T<0?indexes.cloudIce:indexes.cloud,indexes.airH,indexes.cloudH,m,cloudSpecific*m);
   }
-  commit();phaseBatch();
+  commit();phaseBatch();airMechanics?.snapshot();
   const fall=-Math.expm1(-dt/1200);
   for(let i=0;i<count;i++){
     const p=absorption(i),liquid=get("cloud",i),ice=get("cloudIce",i);
     if(liquid+ice>0){const l=liquid*fall,s=ice*fall,h=get("cloudH",i)*fall;batch.add(i,i,[indexes.cloud,waterKeys[p],indexes.cloudIce,iceKeys[p],indexes.cloudH,heatKeys[p]],[-l,l,-s,s,-h,h]);}
   }
-  commit();phaseBatch();bio.turnover(dt,{seasonStress:forcing.seasonStress??0});bio.respire(dt);phaseBatch();
+  commit();airMechanics?.massExchange();phaseBatch();bio.turnover(dt,{seasonStress:forcing.seasonStress??0});airMechanics?.snapshot();bio.respire(dt);airMechanics?.massExchange();phaseBatch();
  }
  function domainCheck(){for(let i=0;i<count;i++){if(!Number.isFinite(airTemp(i)))throw Error("Invalid air temperature");for(const p of MEDIA)if(!Number.isFinite(local(p,i).T))throw Error("Invalid "+p+" temperature");}}
- return {ledger,mat,area,airVolume,airTemp,local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,domainCheck,bio,dryMass};
+ return {ledger,mat,area,airVolume,airTemp,local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,domainCheck,bio,dryMass,airMechanics};
 }
