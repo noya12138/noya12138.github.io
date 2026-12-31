@@ -1,18 +1,33 @@
-import {utcDate,formatYear} from "./island-date.js?v=0.1.4.3";
-import {solarPosition} from "./island-environment.js?v=0.1.4.3";
-import {WORLD} from "./island-core.js?v=0.1.4.3";
+import {utcDate,formatYear} from "./island-date.js?v=0.1.5.0";
+import {solarPosition} from "./island-environment.js?v=0.1.5.0";
+import {WORLD} from "./island-core.js?v=0.1.5.0";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.
 export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=utcDate(0,3,15),INITIAL_PHASE=.34;
 export const SEASONS=Object.freeze(["spring","summer","autumn","winter"]);
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=C(x);return x*x*(3-2*x);},mix=(a,b,f)=>a+(b-a)*f;
 const temp=[-7,-5,7,14,20,24,27,25,20,12,4,-6],length=[.37,.43,.50,.55,.60,.65,.64,.59,.52,.47,.41,.38],wet=[.38,.40,.55,.61,.65,.70,.75,.68,.46,.40,.47,.42];
+// Island civil holidays, not a real jurisdiction's statutory calendar. Fixed
+// seasonal dates repeat each Gregorian year, including year zero.
+export const ISLAND_HOLIDAYS=Object.freeze([
+ Object.freeze({name:"New Year",month:1,from:1,to:2}),
+ Object.freeze({name:"Spring Festival",month:4,from:5,to:5}),
+ Object.freeze({name:"Labour Day",month:5,from:1,to:1}),
+ Object.freeze({name:"Midsummer",month:6,from:21,to:21}),
+ Object.freeze({name:"Island Harvest Festival",month:10,from:1,to:3}),
+ Object.freeze({name:"Winter Festival",month:12,from:24,to:26})
+]);
+export function islandDayType({month,day,weekday}){
+ const holiday=ISLAND_HOLIDAYS.find(h=>month===h.month&&day>=h.from&&day<=h.to)?.name??null;
+ const isWeekend=weekday===0||weekday===6,isWorkday=!isWeekend&&!holiday;
+ return {holiday,isWeekend,isWorkday,dayType:holiday?"holiday":isWeekend?"weekend":"workday"};
+}
 const pad=n=>String(n).padStart(2,"0");
 export const seasonOfMonth=m=>m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"autumn":"winter";
 function dateParts(time){const d=new Date(time);if(!Number.isFinite(d.valueOf()))throw Error("Calendar date out of range");return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),weekday:d.getUTCDay()};}
 export function islandCalendar(seconds,offsetDays=0){
  const elapsed=INITIAL_PHASE+seconds/DAY_SECONDS,index=Math.floor(elapsed)+offsetDays,phase=elapsed-Math.floor(elapsed),date=dateParts(EPOCH_MS+index*DAY_MS),minutes=Math.min(1439,Math.floor(phase*1440+1e-8));
- return {...date,dayIndex:index,phase,hour:Math.floor(minutes/60),minute:minutes%60,date:formatYear(date.year)+"-"+pad(date.month)+"-"+pad(date.day),clock:pad(Math.floor(minutes/60))+":"+pad(minutes%60),season:seasonOfMonth(date.month)};
+ return {...date,...islandDayType(date),dayIndex:index,phase,hour:Math.floor(minutes/60),minute:minutes%60,date:formatYear(date.year)+"-"+pad(date.month)+"-"+pad(date.day),clock:pad(Math.floor(minutes/60))+":"+pad(minutes%60),season:seasonOfMonth(date.month)};
 }
 const mid={spring:[3,15],summer:[6,15],autumn:[9,15],winter:[0,15]}; // zero-based months: Apr/Jul/Oct/Jan.
 export function seasonOffset(seconds,offset,season){

@@ -1,4 +1,4 @@
-# noya12138.github.io - 0.1.4.3
+# noya12138.github.io - 0.1.5.0
 
 A self-contained 2D homepage and accelerated miniature 3D ecological sandbox.
 
@@ -349,3 +349,9 @@ Growth audit: herb growth and reproduction, grass shoots/roots/seeds, woody orga
 ## Fixed field-station theme and richer turf 0.1.4.3
 
 The field-station panel, controls and UI colors use one fixed light palette across day and night; the 3D world still changes lighting normally. Turf potential sites are spaced at .080 rather than .105 world units, with a higher calibrated optical coverage coefficient for overlapping live tillers. Existing biological C/N/water inventories, nutrient transfers, growth and mortality are unchanged, and zero living shoots still produce zero grass geometry. The existing path and bare-habitat constraints remain intact.
+
+## Resident civil calendar and life, mobile display 0.1.5.0
+
+The civil calendar distinguishes Monday–Friday workdays, Saturday/Sunday weekends, and the island's own fixed holidays: New Year (Jan 1–2), Spring Festival (Apr 5), Labour Day (May 1), Midsummer (Jun 21), Island Harvest Festival (Oct 1–3), Winter Festival (Dec 24–26). It is intentionally a fictional calendar, not a specific nation's legal holiday schedule. Rest days do not start work commutes; already accepted work trips finish physically. Residents may sleep, eat, recover indoors, stroll on the existing safe path and return, relax, greet a nearby person (mutual facing/dwell), or observe the actual nearby duck or pond. Weather, health, fatigue and actual distance still govern all journeys, with physical gait and no teleport. Real greeting/observation state drives poses and the console; residents do not magically produce resources or change the animal's route.
+
+Human models retain the adult scale, measured stride and actual clothing/prop conditions; they have smoothly proportioned anatomy, differentiated faces/hair, articulated hands/shoes, clothing folds, collars, seams and state-driven poses. Mobile rendering retains exactly the existing geometry, grass instances, blades and simulation. It uses native device pixel ratio with mobile supersampling bounded by hardware framebuffer limits, retaining multisample antialiasing where available. Actual hardware mobile-viewport emulation verifies the sampling and geometry count; a physical phone is not claimed tested.

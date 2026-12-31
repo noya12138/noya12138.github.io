@@ -7,3 +7,15 @@ test("calendar season selection jumps forward, date and saved state continue, li
 test("old accelerated calendar migrates to the current saved season without corrupting elapsed simulation time",()=>{const w=createIslandWorld({seed:77}),cp=w.saveState();cp.version=13;delete cp.state.calendarOffsetDays;for(const k of ["cloud","rain","snow","fog","storm","tempAnomaly"])delete cp.state.regionalNow[k];const r=createIslandWorld({seed:77,checkpoint:cp});assert.equal(cp.state.seconds,r.snapshot().seconds);assert.equal(r.snapshot().calendar.season,cp.state.seasonName);assert.equal(r.saveState().version,19);assert(Number.isSafeInteger(migrateCalendar(600,"winter")));w.dispose();r.dispose();});
 
 test("season/date jump never replays winter temperature on the next ordinary frame",()=>{const w=createIslandWorld({seed:77});w.configure({season:"winter",weather:"snow",time:"night"},{immediate:true});assert(w.snapshot().airTemperature<0);w.configure({season:"summer",weather:"clear",time:"day"},{immediate:true});const first=w.snapshot();assert(first.airTemperature>20);for(let i=0;i<30;i++)w.advance(1/30);const next=w.snapshot();assert(next.calendar.season==="summer"&&next.airTemperature>20&&Math.abs(next.airTemperature-first.airTemperature)<2&&next.weatherNow.snow===0);w.dispose();});
+
+test("civil island week and holidays determine workdays across month and year boundaries",()=>{
+ const at=(y,m,d)=>islandCalendar(0,(utcDate(y,m-1,d)-EPOCH_MS)/DAY_MS);
+ const initial=islandCalendar(0);assert.equal(initial.weekday,6);assert(initial.isWeekend&&!initial.isWorkday&&!initial.holiday);
+ assert(at(0,4,16).isWeekend&&!at(0,4,16).isWorkday);
+ assert(at(0,4,17).isWorkday&&!at(0,4,17).isWeekend);
+ for(const [m,d,name] of [[1,1,"New Year"],[1,2,"New Year"],[4,5,"Spring Festival"],[5,1,"Labour Day"],[6,21,"Midsummer"],[10,1,"Island Harvest Festival"],[10,3,"Island Harvest Festival"],[12,25,"Winter Festival"]]){
+  for(const year of [0,1,4,99,100]){const c=at(year,m,d);assert.equal(c.holiday,name);assert.equal(c.dayType,"holiday");assert.equal(c.isWorkday,false);}
+ }
+ assert.equal(at(0,10,4).holiday,null);assert.equal(at(0,12,27).holiday,null);
+ assert.equal(at(0,12,31).weekday,(at(1,1,1).weekday+6)%7);assert(at(1,1,1).holiday);
+});

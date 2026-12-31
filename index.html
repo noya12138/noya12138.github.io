@@ -286,7 +286,7 @@
     .world-page-header h1{margin:0;font:400 1.8rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.045em}
     .world-back{background:transparent;border-color:transparent;color:var(--station-muted);flex:none}
     .station-dayline{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 12px;color:var(--station-muted);font-size:.78rem;padding:0 0 9px;min-width:0}
-    .station-dayline #overview-season{grid-column:1/-1}
+    .station-dayline #overview-season,.station-dayline #overview-day-type{grid-column:1/-1}
     .station-dayline strong{font:600 .83rem/1.3 ui-monospace,Consolas,monospace;color:var(--station-ink);font-variant-numeric:tabular-nums}
     .station-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--station-rule)}
     .station-tabs button{position:relative;min-height:42px;padding:8px 2px;border:0;background:transparent;color:var(--station-muted);font:550 .79rem/1.2 system-ui,sans-serif;cursor:pointer}
@@ -427,7 +427,7 @@
     <div class="island-caption">
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
       <span>noya · island</span>
-      <span id="island-version" aria-label="Island version">0.1.4.3</span>
+      <span id="island-version" aria-label="Island version">0.1.5.0</span>
     </div>
     <nav class="world-entry" id="world-entry" aria-label="World interface">
       <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M9 4.5v15M5.5 9h1M5.5 12h1M5.5 15h1"/></svg><span id="world-entry-label">World</span></button>
@@ -438,7 +438,7 @@
     <div class="world-page-shell">
       <header class="world-page-header">
         <div class="station-heading"><h1 id="world-page-title">Field station</h1><button type="button" id="world-back" class="world-back" aria-label="Collapse World sidebar" title="Close console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button></div>
-        <div class="station-dayline"><span id="overview-date">2026-04-15 · Wed</span><strong id="overview-clock">08:09</strong><span id="overview-season">Spring · Clear</span></div>
+        <div class="station-dayline"><span id="overview-date">0000-04-15 · Sat</span><strong id="overview-clock">08:09</strong><span id="overview-season">Spring · Clear</span><span id="overview-day-type">Weekend · Rest day</span></div>
         <div class="station-tabs" role="tablist" aria-label="World console">
           <button type="button" id="tab-observe" role="tab" aria-controls="panel-observe" aria-selected="true" tabindex="0" data-station-tab="observe">Observe</button>
           <button type="button" id="tab-ecology" role="tab" aria-controls="panel-ecology" aria-selected="false" tabindex="-1" data-station-tab="ecology">Ecology</button>
@@ -455,7 +455,8 @@
           </section>
           <section class="world-card" aria-labelledby="residents-title">
             <h2 id="residents-title">Residents</h2>
-            <div class="resident-ledger"><div><strong id="station-home">20</strong><span>At home</span></div><div><strong id="station-travel">0</strong><span>Travelling</span></div><div><strong id="station-away">0</strong><span>Off island</span></div></div>
+            <div class="resident-ledger"><div><strong id="station-home">20</strong><span>At home</span></div><div><strong id="station-travel">0</strong><span>On island</span></div><div><strong id="station-away">0</strong><span>Off island</span></div></div>
+            <p id="station-resident-life" class="world-card-note" hidden></p>
           </section>
           <section class="world-card" aria-labelledby="inspect-title">
             <div class="station-inspection-title"><h2 id="inspect-title">Inspection</h2><button id="clear-inspection" class="station-text-button" type="button" hidden>Clear</button></div>
@@ -663,7 +664,7 @@
   </script>
 
   <!-- Keep the entry-script cache key in step with sidebar markup changes. -->
-  <script type="module" src="./js/island-renderer.js?v=0.1.4.3"></script>
+  <script type="module" src="./js/island-renderer.js?v=0.1.5.0"></script>
 
 </body>
 </html>
