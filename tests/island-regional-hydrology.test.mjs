@@ -17,3 +17,10 @@ test("vertical infiltration is bounded by pore volume; open outlet exports mass 
 test("groundwater moving in hydraulic head has an actual gravitational dissipation budget",()=>{
  const w=columns(),h=createRegionalHydrology({columns:w,schema:COLUMN_SCHEMA,terrain}),r=h.route("aquifer",600,{open:false});assert(r.transferredKg>0&&r.frictionHeatJ>0);check(w);
 });
+
+test("reducing the surface step converges toward the finely resolved hillside",()=>{
+ function run(dt){const w=columns(),h=createRegionalHydrology({columns:w,schema:COLUMN_SCHEMA,terrain});for(let t=0;t<10;t+=dt)h.route("surface",dt,{open:false});check(w);return w.ledger.fields.surfaceWater;}
+ const fine=run(.125),err=a=>a.reduce((s,v,i)=>s+Math.abs(v-fine[i]),0),coarse=err(run(10)),normal=err(run(2)),one=err(run(1)),half=err(run(.5)),quarter=err(run(.25));
+ console.log("Hillside temporal refinement L1 water kg",{coarse,normal,one,half,quarter});
+ assert(coarse>normal&&normal>one&&one>half&&half>quarter&&quarter<.01*coarse);
+});

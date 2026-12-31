@@ -2,10 +2,10 @@
 import {islandCalendar,seasonOffset,calendarWeather,climateProfile} from "./island-calendar.js?v=worker-1";
 import {solarPosition,radiationBudget} from "./island-environment.js?v=worker-1";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-export const REGION_DEFAULTS=Object.freeze({season:"auto",weather:"auto",intensity:"auto",time:"auto",offsetDays:0});
+export const REGION_DEFAULTS=Object.freeze({season:"auto",weather:"auto",intensity:"auto",time:"auto",hydraulicStep:"2",offsetDays:0});
 const seasons=["auto","spring","summer","autumn","winter"],weathers=["auto","clear","cloudy","rain","snow","fog","wind","storm"],intensities=["auto","light","moderate","strong"],times=["auto","dawn","day","dusk","night"];
 export function regionalSettings(previous,patch,t){
- const c={...REGION_DEFAULTS,...previous,...patch};if(!seasons.includes(c.season)||!weathers.includes(c.weather)||!intensities.includes(c.intensity)||!times.includes(c.time)||!Number.isSafeInteger(c.offsetDays))throw Error("Invalid regional settings");
+ const c={...REGION_DEFAULTS,...previous,...patch};if(!seasons.includes(c.season)||!weathers.includes(c.weather)||!intensities.includes(c.intensity)||!times.includes(c.time)||!["2","1","0.5","0.25"].includes(c.hydraulicStep)||!Number.isSafeInteger(c.offsetDays))throw Error("Invalid regional settings");
  if(patch.season&&patch.season!=="auto"&&patch.season!==previous?.season)c.offsetDays=seasonOffset(t/2880,c.offsetDays,patch.season);return c;
 }
 export function regionWeather(time,settings=REGION_DEFAULTS,seed=12138){

@@ -9,13 +9,13 @@ import {AQUATIC_TRANSPORT_FIELDS,AQUATIC_MASS_FIELDS} from './island-regional-fo
 const RHO=1000,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function createRegionalHydrology({columns,schema,terrain,foodWeb=false}){
  const {ledger,gravity,local,area}=columns;if(!gravity||terrain.count!==ledger.fields.surfaceWater.length)throw Error("Geometry-linked water ledger required");
- const f=ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),g=terrain.graph,n=terrain.count,geometry=gravity.geometry,batch=createFluxBatch(schema.length,Math.max(64,n*2),Math.max(128,n*6)),head=new Float64Array(n),temp=new Float64Array(n);
+ const f=ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),g=terrain.graph,n=terrain.count,geometry=gravity.geometry,batch=createFluxBatch(schema.length,Math.max(64,n*2),Math.max(128,n*6)),head=new Float64Array(n),temp=new Float64Array(n),touched=new Uint8Array(n),affected=[];
  const mobile=foodWeb?AQUATIC_TRANSPORT_FIELDS:[],massSet=new Set(AQUATIC_MASS_FIELDS),mobileIndices=mobile.map(name=>k[name]),keys=[0,0,0],q=[0,0,0],moveKeys=[0,0,0,0],moveQ=[0,0,0,0];
  const commit=()=>{if(batch.view().size)ledger.stepBatch(batch);batch.reset();};
  function route(p,dt,{open=true}={}){
   if(!["surface","aquifer"].includes(p)||!Number.isFinite(dt)||dt<=0)throw Error("Invalid hydraulic interval");
   const water=f[p+"Water"],ice=f[p+"Ice"],aquifer=p==="aquifer",storage=area*(aquifer?geometry.aquiferYield:1),spacing=terrain.cellSizeM,base=geometry.elevation;
-  for(let i=0;i<n;i++){head[i]=base[i]-(aquifer?3:0)+(water[i]+ice[i])/(RHO*storage);temp[i]=local(p,i).T;}
+  touched.fill(0);affected.length=0;for(let i=0;i<n;i++){head[i]=base[i]-(aquifer?3:0)+(water[i]+ice[i])/(RHO*storage);if(water[i]>1e-8)temp[i]=local(p,i).T;}
   keys.length=q.length=3;keys[0]=k[p+"Water"];keys[1]=k[p+"H"];keys[2]=k[p+"G"];let transferred=0,runoff=0,requested=0;
   function packet(a,b,externalHead,side){
     const difference=head[a]-(b<0?externalHead:head[b]);if(difference<=1e-10||water[a]<=1e-8)return;
@@ -24,11 +24,11 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false}){
     const toHead=b<0?externalHead:head[b],faceHead=(head[a]+toHead)*.5;
     q[0]=m;q[1]=CP*temp[a]*m;q[2]=GRAVITY*faceHead*m;keys.length=q.length=3;
     if(foodWeb&&!aquifer){let carried=0;for(let j=0;j<mobile.length;j++){const name=mobile[j],frac=m/water[a]*(name.startsWith("prey")?.30:1),amount=f[name][a]*frac;if(!amount)continue;keys.push(mobileIndices[j]);q.push(amount);if(massSet.has(name))carried+=amount;}if(carried){const destCenter=b<0?externalHead:base[b]+(water[b]+ice[b])/(2*RHO*storage),sourceCenter=base[a]+(water[a]+ice[a])/(2*RHO*storage);keys.push(k.aquaticG);q.push(GRAVITY*carried*(sourceCenter+destCenter)*.5);}}
-    batch.add(a,b,keys,q,b<0?(aquifer?"groundwater-out":"surface-out"):null);transferred+=m;if(b<0)runoff+=m;
+    batch.add(a,b,keys,q,b<0?(aquifer?"groundwater-out":"surface-out"):null);if(!touched[a]){touched[a]=1;affected.push(a);}if(b>=0&&!touched[b]){touched[b]=1;affected.push(b);}transferred+=m;if(b<0)runoff+=m;
   }
   for(let j=0;j<g.from.length;j++){const a=g.from[j],b=g.to[j];if(head[a]>head[b])packet(a,b,0,0);else if(head[b]>head[a])packet(b,a,0,0);}
   if(open)for(let j=0;j<g.boundaryCells.length;j++){const a=g.boundaryCells[j];packet(a,BOUNDARY,Math.min(0,base[a]-(aquifer?3:0)),g.boundarySides[j]);}
-  commit();const work=gravity.reconcile({only:[p],passive:true,heat:p+"H"});if(foodWeb&&!aquifer)gravity.reconcile({only:["aquatic"],heat:"surfaceH"});return {transferredKg:transferred,runoffKg:runoff,frictionHeatJ:-work.netWork,requestedKg:requested,limitedFraction:requested?transferred/requested:1};
+  commit();const work=gravity.reconcile({only:[p],passive:true,heat:p+"H",cells:affected});if(foodWeb&&!aquifer)gravity.reconcile({only:["aquatic"],heat:"surfaceH",cells:affected});return {transferredKg:transferred,runoffKg:runoff,frictionHeatJ:-work.netWork,requestedKg:requested,limitedFraction:requested?transferred/requested:1};
  }
  function vertical(dt){
   if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid vertical interval");
@@ -52,7 +52,7 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false}){
    if(!Number.isSafeInteger(surfaceSubsteps)||surfaceSubsteps<1||surfaceSubsteps>240)throw Error("Invalid runoff substeps");
    const a=vertical(dt),surface={transferredKg:0,runoffKg:0,frictionHeatJ:0,requestedKg:0};
    for(let n=0;n<surfaceSubsteps;n++){const r=route("surface",dt/surfaceSubsteps,{open});for(const k of Object.keys(surface))surface[k]+=r[k];}
-   surface.limitedFraction=surface.requestedKg?surface.transferredKg/surface.requestedKg:1;const groundwater=route("aquifer",dt,{open});columns.equilibrate();return {...a,surface,groundwater};
+   surface.substeps=surfaceSubsteps;surface.intervalSeconds=dt/surfaceSubsteps;surface.limitedFraction=surface.requestedKg?surface.transferredKg/surface.requestedKg:1;const groundwater=route("aquifer",dt,{open});columns.equilibrate();return {...a,surface,groundwater};
  }
  return {route,vertical,step};
 }

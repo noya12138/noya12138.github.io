@@ -43,9 +43,10 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  const gravitationalGeometry=terrainGeometry?geometryPotential(terrainGeometry.elevation,area,airDepth,terrainGeometry):null;if(gravitationalGeometry){if(gravitationalGeometry.elevation.length!==count)throw Error("Terrain count mismatch");Object.assign(initial,gravitationalGeometry.initial(initial));}
  const ledger=createVolumeLedger(count,COLUMN_SCHEMA,initial),f=ledger.fields,gravity=gravitationalGeometry?createTerrainEnergy({geometry:gravitationalGeometry,ledger,schema:COLUMN_SCHEMA}):null;
  const get=(k,i)=>f[k][i];
- function dryMass(i){return get("dryAir",i)+get("co2C",i)+get("co2O",i)+get("o2",i);}
- function airTemp(i){return (get("airH",i)-LV*get("vapor",i))/(CA*dryMass(i)+CV*get("vapor",i));}
- function local(p,i){return equilibriumWater(get(p+"Water",i)+get(p+"Ice",i),get(p+"H",i),mat[p]);}
+ const {dryAir,co2C,co2O,o2,vapor,airH}=f,waterMedia=Object.fromEntries(MEDIA.map(p=>[p,[f[p+"Water"],f[p+"Ice"],f[p+"H"],mat[p]]]));
+ function dryMass(i){return dryAir[i]+co2C[i]+co2O[i]+o2[i];}
+ function airTemp(i){return (airH[i]-LV*vapor[i])/(CA*dryMass(i)+CV*vapor[i]);}
+ function local(p,i){const a=waterMedia[p];return equilibriumWater(a[0][i]+a[1][i],a[2][i],a[3]);}
  const bio=createBiochemistry({ledger,schema:COLUMN_SCHEMA,count,area,airVolume,airTemp,local,saturationKg}),airMechanics=mechanics?createAirMechanics({ledger,schema:COLUMN_SCHEMA,count,airVolume,saturationKg,gravity}):null;
  function equilibrate(cells=null){phaseBatch(cells);}
  function radiation(i,p,swWm2,lwWm2,dt){

@@ -27,7 +27,7 @@ export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,ini
  const columns=makeColumns({count:n,area:1,airDepth:50,initialTemp,humidity:.65,waterDepths,biology,mechanics:true,terrainGeometry:{elevation:geom.elevation,cloudHeight:800,roofHeight:built.roofHeight},foodWeb:true,builtInitial:{...built.initial,...agentInitial.initial,...initialFoodWeb(n,waterDepths.surface,initialTemp)}}),hydrology=createRegionalHydrology({columns,schema:COLUMN_SCHEMA,terrain:geom,foodWeb:true}),buildings=createRegionalBuildings({columns,schema:COLUMN_SCHEMA,geometry:built});columns.buildingTemperature=buildings.temperature;const agents=createRegionalAgents({terrain:geom,columns,schema:COLUMN_SCHEMA,initial:agentInitial}),foodWeb=createRegionalFoodWeb({columns,schema:COLUMN_SCHEMA,terrain:geom}),items=createRegionalItems({terrain:geom,columns,schema:COLUMN_SCHEMA,agents});
  if(enableBeams)columns.airMechanics.registerBeams(treeSpecs);
  let time=0,intervals=0,last=null;
- function advance(dt=60,forcing={},{surfaceSubsteps=1,mechanical=true,meanFlow=true}={}){
+ function advance(dt=60,forcing={},{surfaceSubsteps=Math.max(1,Math.ceil(dt/2)),mechanical=true,meanFlow=true}={}){
    if(!Number.isFinite(dt)||dt<=0||dt>300)throw Error("Regional physical interval must be 0..300 seconds");
    const windX=forcing.windX??2,windZ=forcing.windZ??.6,windSpeed=Math.hypot(windX,windZ);
    // Ordered flux phases: open mean advection, local atmosphere/land/biology,

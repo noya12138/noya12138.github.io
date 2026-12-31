@@ -16,7 +16,7 @@ self.onmessage=async({data:m})=>{
    try{world=createRegionalWorld({checkpoint:recovered?.checkpoint??null,seed:recovered?.checkpoint?.seed??12138});settings=regionalSettings({...REGION_DEFAULTS,...recovered?.settings},{},world.time);if(recovered?.checkpoint)lastSaved=world.time;}catch(e){store?.close();store=null;saveStatus="Existing regional save retained; incompatible checkpoint";world=createRegionalWorld();}
    const terrain=regionStatic(world.terrain),snap=regionSnapshot(world,regionWeather(world.time,settings,world.terrain.seed));send("ready",{terrain,snapshot:snap,saveStatus},[...transferRegion(terrain),...transferRegion(snap)]);
   }else if(m.kind==="step"){
-   if(!world)throw Error("World not initialized");const dt=m.dt??60;if(Array.isArray(settings.shades))settings={...settings,shades:settings.shades.filter(q=>q.until>world.time)};const w=regionWeather(world.time+dt*.5,settings,world.terrain.seed);world.advance(dt,regionalForcing(world,w),{surfaceSubsteps:Math.max(1,Math.ceil(dt/15))});snapshot();
+   if(!world)throw Error("World not initialized");const dt=m.dt??60;if(Array.isArray(settings.shades))settings={...settings,shades:settings.shades.filter(q=>q.until>world.time)};const w=regionWeather(world.time+dt*.5,settings,world.terrain.seed);world.advance(dt,regionalForcing(world,w),{surfaceSubsteps:Math.max(1,Math.ceil(dt/Number(settings.hydraulicStep)))});snapshot();
    if(world.time-lastSaved>=600)await save();
   }else if(m.kind==="configure"){settings=regionalSettings(settings,m.settings,world.time);snapshot();}
   else if(m.kind==="save"){await save();}

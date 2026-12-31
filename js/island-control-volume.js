@@ -3,7 +3,7 @@
 // External ports are distinguished from cells. No balancing correction/residual
 // is ever injected into the state. Thermal enthalpy may be signed; absolute
 // mass/chemical/kinetic stocks may not. All arithmetic uses Float64.
-import {stableSum,compensatedAdd} from "./island-numerics.js?v=precision-7";
+import {stableSum} from "./island-numerics.js?v=precision-7";
 export const BOUNDARY=-1;
 export function pairFlux(delta,from,to,q){
   if(from!==BOUNDARY)delta[from]-=q;
@@ -57,8 +57,9 @@ export function createVolumeLedger(count,schema,initial={}){
     const a=initial[k]===undefined?new Float64Array(count):Float64Array.from(initial[k]);
     if(a.length!==count||a.some(v=>!Number.isFinite(v)||(nonnegative[i]&&v<0)))throw Error("Invalid initial "+k);return [k,a];
   }));
-  const groups=schema.map(s=>s.group??s.name),groupNames=[...new Set(groups)],conversion=Object.fromEntries(names.map(k=>[k,0])),conversionCorrection=Object.fromEntries(names.map(k=>[k,0]));
+  const groups=schema.map(s=>s.group??s.name),groupNames=[...new Set(groups)],conversion=new Float64Array(names.length),conversionCorrection=new Float64Array(names.length);
   const ports=Object.create(null),corrections=Object.create(null),baseline=Object.fromEntries(names.map(k=>[k,stableSum(fields[k])]));
+  const named=a=>Object.fromEntries(names.map((k,i)=>[k,a[i]])),namedPorts=o=>Object.fromEntries(Object.entries(o).map(([tag,a])=>[tag,named(a)]));
   const stockArrays=names.map(k=>fields[k]),outgoing=names.map(()=>new Float64Array(count)),delta=names.map(()=>new Float64Array(count)),factors=new Float64Array(count);
   let steps=0;
   function checkId(i){if(!Number.isSafeInteger(i)||i<BOUNDARY||i>=count)throw Error("Invalid control volume");}
@@ -102,27 +103,27 @@ export function createVolumeLedger(count,schema,initial={}){
     for(let op=0;op<size;op++){
       const a=from[op],b=to[op];if(a!==b&&a!==BOUNDARY&&b!==BOUNDARY)continue;
       const reaction=a===b,tag=tags[port[op]],f=a===BOUNDARY?1:factors[a];
-      if(!reaction&&!Object.hasOwn(ports,tag)){ports[tag]=Object.fromEntries(names.map(k=>[k,0]));corrections[tag]=Object.fromEntries(names.map(k=>[k,0]));}
+      if(!reaction&&!Object.hasOwn(ports,tag)){ports[tag]=new Float64Array(names.length);corrections[tag]=new Float64Array(names.length);}
       const totals=reaction?conversion:ports[tag],correction=reaction?conversionCorrection:corrections[tag],sign=reaction||a===BOUNDARY?1:-1;
-      for(let j=offset[op];j<offset[op+1];j++)compensatedAdd(totals,correction,names[indices[j]],sign*f*values[j]);
+      for(let j=offset[op];j<offset[op+1];j++){const k=indices[j],y=sign*f*values[j]-correction[k],old=totals[k],next=old+y;correction[k]=(next-old)-y;totals[k]=next;}
     }
     for(const k of activeList)for(let j=0;j<cellN;j++){const i=affected?affected[j]:j,a=stockArrays[k],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
     steps++;return factors;
   }
   function audit(){
-    const accounts={};for(const k of names){const initial=baseline[k],stock=stableSum(fields[k]),boundary=stableSum(Object.values(ports).map(p=>p[k]));accounts[k]={initial,stock,boundary,conversion:conversion[k],residual:stableSum([stock,-initial,-boundary,-conversion[k]])};}
+    const accounts={};for(let j=0;j<names.length;j++){const k=names[j],initial=baseline[k],stock=stableSum(fields[k]),boundary=stableSum(Object.values(ports).map(p=>p[j]));accounts[k]={initial,stock,boundary,conversion:conversion[j],residual:stableSum([stock,-initial,-boundary,-conversion[j]])};}
     const conserved=Object.fromEntries(groupNames.map(g=>{const members=names.filter((_,k)=>groups[k]===g).map(k=>accounts[k]),initial=stableSum(members.map(v=>v.initial)),stock=stableSum(members.map(v=>v.stock)),boundary=stableSum(members.map(v=>v.boundary));return [g,{initial,stock,boundary,residual:stableSum([stock,-initial,-boundary])}];}));
-    return {steps,accounts,conserved,ports:structuredClone(ports)};
+    return {steps,accounts,conserved,ports:namedPorts(ports)};
   }
-  function save({typed=false}={}){return {version:1,count,schema:schema.map(s=>({...s})),steps,baseline:{...baseline},fields:Object.fromEntries(names.map(k=>[k,typed?new Float64Array(fields[k]):Array.from(fields[k])])),ports:structuredClone(ports),corrections:structuredClone(corrections),conversion:{...conversion},conversionCorrection:{...conversionCorrection}};}
+  function save({typed=false}={}){return {version:1,count,schema:schema.map(s=>({...s})),steps,baseline:{...baseline},fields:Object.fromEntries(names.map(k=>[k,typed?new Float64Array(fields[k]):Array.from(fields[k])])),ports:namedPorts(ports),corrections:namedPorts(corrections),conversion:named(conversion),conversionCorrection:named(conversionCorrection)};}
   function restore(saved){
     if(!saved||saved.version!==1||saved.count!==count||JSON.stringify(saved.schema)!==JSON.stringify(schema)||!Number.isSafeInteger(saved.steps)||saved.steps<0)throw Error("Invalid ledger checkpoint");
     const next={fields:{}};for(let j=0;j<names.length;j++){const k=names[j],raw=saved.fields?.[k];if(!raw||raw.length!==count)throw Error("Invalid checkpoint field "+k);const a=raw instanceof Float64Array?raw:Float64Array.from(raw);if(a.some(v=>!Number.isFinite(v)||(nonnegative[j]&&v<0)))throw Error("Invalid checkpoint stock "+k);next.fields[k]=a;}
     for(const k of names)if(![saved.baseline?.[k],saved.conversion?.[k],saved.conversionCorrection?.[k]].every(Number.isFinite))throw Error("Invalid audit baseline");
     if(!saved.ports||!saved.corrections||Object.keys(saved.ports).some(p=>names.some(k=>!Number.isFinite(saved.ports[p]?.[k])||!Number.isFinite(saved.corrections[p]?.[k]))))throw Error("Invalid boundary ledger");
-    for(const k of names){fields[k].set(next.fields[k]);baseline[k]=saved.baseline[k];conversion[k]=saved.conversion[k];conversionCorrection[k]=saved.conversionCorrection[k];}
+    for(let j=0;j<names.length;j++){const k=names[j];fields[k].set(next.fields[k]);baseline[k]=saved.baseline[k];conversion[j]=saved.conversion[k];conversionCorrection[j]=saved.conversionCorrection[k];}
     for(const p of Object.keys(ports)){delete ports[p];delete corrections[p];}
-    Object.assign(ports,structuredClone(saved.ports));Object.assign(corrections,structuredClone(saved.corrections));steps=saved.steps;
+    for(const [tag,p] of Object.entries(saved.ports)){ports[tag]=Float64Array.from(names,k=>p[k]);corrections[tag]=Float64Array.from(names,k=>saved.corrections[tag][k]);}steps=saved.steps;
   }
   return {fields,step,stepBatch,audit,save,restore};
 }

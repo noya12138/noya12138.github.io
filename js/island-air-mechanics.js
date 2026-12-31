@@ -13,10 +13,10 @@ const species=["dryAir","co2C","co2O","o2","vapor","cloud","cloudIce"];
 const sq=(x,z)=>x*x+z*z;
 export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,gravity}){
  const f=ledger.fields,k=Object.fromEntries(schema.map((s,i)=>[s.name,i])),batch=createFluxBatch(schema.length,Math.max(64,count*2),Math.max(128,count*12));
- const past=species.map(()=>new Float64Array(count)),keys=[],q=[];
- function mass(i){let m=0;for(const s of species)m+=f[s][i];return m;}
+ const past=species.map(()=>new Float64Array(count)),stocks=species.map(k=>f[k]),keys=[],q=[];
+ function mass(i){let m=0;for(let j=0;j<stocks.length;j++)m+=stocks[j][i];return m;}
  function velocity(i){const m=mass(i);return m>0?[f.airPx[i]/m,f.airPz[i]/m]:[0,0];}
- function snapshot(cells=null){for(let j=0;j<species.length;j++){if(cells){for(const i of cells)past[j][i]=f[species[j]][i];}else past[j].set(f[species[j]]);}}
+ function snapshot(cells=null){for(let j=0;j<species.length;j++){if(cells){for(const i of cells)past[j][i]=stocks[j][i];}else past[j].set(stocks[j]);}}
  function add(a,b,terms,tag){keys.length=q.length=0;for(const [name,v] of Object.entries(terms))if(v!==0){keys.push(k[name]);q.push(v);}if(keys.length)batch.add(a,b,keys,q,tag);}
  function commit(){if(batch.view().size)ledger.stepBatch(batch);batch.reset();}
  function windAt(w,i){return typeof w==="number"?w:w?.[i]??0;}
@@ -34,7 +34,7 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,g
  // External incoming parcels carry specified regional velocity.
  function massExchange({boundary=false,windX=0,windZ=0,cells=null}={}){
   for(let ii=0;ii<(cells?.length??count);ii++){const i=cells?cells[ii]:ii;
-   let old=0,input=0,output=0;for(let j=0;j<species.length;j++){const m=past[j][i],dm=f[species[j]][i]-m;old+=m;if(dm>0)input+=dm;else output-=dm;}
+   let old=0,input=0,output=0;for(let j=0;j<species.length;j++){const m=past[j][i],dm=stocks[j][i]-m;old+=m;if(dm>0)input+=dm;else output-=dm;}
    if(!input&&!output)continue;if(output>old+1e-10)throw Error("Invalid gas exchange");
    const fraction=old>0?Math.min(1,output/old):0,px=f.airPx[i]*fraction,pz=f.airPz[i]*fraction,K=f.airK[i]*fraction,ux=windAt(windX,i),uz=windAt(windZ,i);
    if(boundary){add(i,BOUNDARY,{airPx:px,airPz:pz,airK:K},"advective-wind-out");add(BOUNDARY,i,{airPx:input*ux,airPz:input*uz,airK:.5*input*sq(ux,uz)},"advective-wind-in");}

@@ -4,7 +4,7 @@
 // vertical phase/biochemical transfers exchange with an explicit heat node.
 // Hydrostatic free-surface and unconfined-aquifer potential use integrated head.
 import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
-import {aquaticMass,soilBioticMass} from "./island-regional-foodweb.js?v=control-1";
+import {aquaticMass,soilBioticMass,AQUATIC_MASS_FIELDS} from "./island-regional-foodweb.js?v=control-1";
 export const GRAVITY=9.81;
 const RHO=1000;
 export const GRAVITY_FIELDS=Object.freeze(["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof","aquatic","microbe"].map(p=>({name:p+"G",group:"energy",nonnegative:false})));
@@ -27,12 +27,25 @@ export function geometryPotential(elevation,area,airDepth,{aquiferYield=.24,clou
   if(p==="mineral")return GRAVITY*(at(f,"mineralN",i)+at(f,"mineralP",i))*(z-.3);
   throw Error("Unknown gravity medium");
  }
+ // Prebind the same extensive stocks for repeated geometry evaluation.
+ // Missing fields are zero only for deliberately reduced standalone fixtures.
+ function bind(f){
+  const zero=new Float64Array(elevation.length),a=k=>f[k]??zero,
+    pair=p=>{const w=a(p+"Water"),ice=a(p+"Ice");return i=>w[i]+ice[i];},
+    sum=names=>{const arrays=names.map(a);return i=>{let m=0;for(let j=0;j<arrays.length;j++)m+=arrays[j][i];return m;};},
+    tissue=p=>{const c=a(p+"C"),we=a(p+"WE"),n=a(p+"N"),ph=a(p+"P");return i=>c[i]+we[i]+n[i]+ph[i];},
+    surface=pair("surface"),pool=pair("pool"),root=pair("root"),vadose=pair("vadose"),aquifer=pair("aquifer"),roof=pair("roof"),
+    air=sum(massSpecies),cloud=a("cloud"),cloudIce=a("cloudIce"),plant=tissue("plant"),litter=tissue("litter"),
+    aquatic=sum(AQUATIC_MASS_FIELDS),microbe=sum(["soilDIC","soilCO2O","soilO2","soilMicrobeC","soilMicrobeWE","soilMicrobeN","soilMicrobeP"]),
+    n=a("mineralN"),ph=a("mineralP");
+  return {surface:i=>surfaceU(surface(i),elevation[i]),pool:i=>surfaceU(pool(i),elevation[i]),root:i=>GRAVITY*root(i)*(elevation[i]-.30),vadose:i=>GRAVITY*vadose(i)*(elevation[i]-1),aquifer:i=>surfaceU(aquifer(i),elevation[i]-3,area*aquiferYield),air:i=>GRAVITY*air(i)*(elevation[i]+airDepth/2),cloud:i=>GRAVITY*(cloud[i]+cloudIce[i])*(elevation[i]+cloudHeight),plant:i=>GRAVITY*plant(i)*(elevation[i]+.35),litter:i=>GRAVITY*litter(i)*(elevation[i]+0),aquatic:i=>GRAVITY*aquatic(i)*(elevation[i]+surface(i)/(2*RHO*area)),microbe:i=>GRAVITY*microbe(i)*(elevation[i]-.15),roof:i=>GRAVITY*roof(i)*(elevation[i]+(roofHeight?.[i]??0)),mineral:i=>GRAVITY*(n[i]+ph[i])*(elevation[i]-.3)};
+ }
  function values(f,i){return medium.map(p=>value(f,i,p));}
  function initial(fields){const out=Object.fromEntries(medium.map(p=>[p+"G",new Float64Array(elevation.length)]));for(let i=0;i<elevation.length;i++){const v=values(fields,i);for(let j=0;j<medium.length;j++)out[medium[j]+"G"][i]=v[j];}return out;}
- return {elevation,area,airDepth,aquiferYield,cloudHeight,medium,value,values,initial,surfaceU};
+ return {elevation,area,airDepth,aquiferYield,cloudHeight,medium,value,values,initial,surfaceU,bind};
 }
 export function createTerrainEnergy({geometry,ledger,schema}){
- const f=ledger.fields,count=geometry.elevation.length,k=Object.fromEntries(schema.map((s,i)=>[s.name,i])),batch=createFluxBatch(schema.length,Math.max(64,count),Math.max(128,count*4)),keys=[],q=[];
+ const f=ledger.fields,evals=geometry.bind(f),count=geometry.elevation.length,k=Object.fromEntries(schema.map((s,i)=>[s.name,i])),batch=createFluxBatch(schema.length,Math.max(64,count),Math.max(128,count*4)),keys=[],q=[];
  function commit(){if(batch.view().size)ledger.stepBatch(batch);batch.reset();}
  // A derived potential delta is independent of the energy ledger residual.
  // When passive=true, the proposed transport is rejected if it would
@@ -41,9 +54,9 @@ export function createTerrainEnergy({geometry,ledger,schema}){
  // this work with the corresponding internal enthalpy node.
  function reconcile({boundary=false,heat="airH",passive=false,only=null,cells=null}={}){
   let maxRise=0,netWork=0;
-  const media=only??geometry.medium,fieldNames=media.map(p=>p+"G");
+  const media=only??geometry.medium,fieldNames=media.map(p=>p+"G"),stock=fieldNames.map(n=>f[n]),idx=fieldNames.map(n=>k[n]),evaluate=media.map(p=>evals[p]);
    for(let ii=0;ii<(cells?.length??count);ii++){const i=cells?cells[ii]:ii;keys.length=q.length=0;let d=0,norm=0;
-   for(let j=0;j<media.length;j++){const p=media[j],name=fieldNames[j],v=geometry.value(f,i,p),change=v-f[name][i];norm+=Math.max(Math.abs(v),Math.abs(f[name][i]));if(change){keys.push(k[name]);q.push(change);d+=change;}}
+   for(let j=0;j<media.length;j++){const v=evaluate[j](i),old=stock[j][i],change=v-old;norm+=Math.max(Math.abs(v),Math.abs(old));if(change){keys.push(idx[j]);q.push(change);d+=change;}}
    if(!keys.length)continue;const tol=1e-10*Math.max(1,norm);if(passive&&d>tol)throw Error("Passive water route would require uphill work "+d);
    maxRise=Math.max(maxRise,d);netWork+=d;
    if(boundary)batch.add(BOUNDARY,i,keys,q,"advective-gravity-boundary");
