@@ -1,20 +1,20 @@
 // Full-resolution regional simulation entry point (renderer-independent).
 // SI physical time is explicit; a worker may advance fewer physical seconds
 // than requested if computing budget cannot keep up, never skip physics.
-import {createRegionalTerrain} from "./island-region-terrain.js?v=0.0.2.0";
-import {makeColumns,COLUMN_SCHEMA} from "./island-column.js?v=0.0.2.0";
-import {createRegionalHydrology} from "./island-regional-hydrology.js?v=0.0.2.0";
-import {beamProperties} from "./island-mechanics.js?v=0.0.2.0";
-import {buildingGeometry,createRegionalBuildings} from "./island-regional-buildings.js?v=0.0.2.0";
-import {initialRegionalAgents,createRegionalAgents} from './island-regional-agents.js?v=0.0.2.0';
-import {initialFoodWeb,createRegionalFoodWeb} from './island-regional-foodweb.js?v=0.0.2.0';
-import {createRegionalItems} from './island-regional-items.js?v=0.0.2.0';
-import {createRegionalDiversity} from "./island-regional-diversity.js?v=0.0.2.0";
-import {initialTreeEcology,createTreeEcology,TREE_TYPES} from "./island-region-trees.js?v=0.0.2.0";
-import {initialRegionalErosion,createRegionalErosion} from "./island-regional-erosion.js?v=0.0.2.0";
-import {splitWaterDepths,initialLakeLayers,createRegionalLake} from "./island-regional-lake.js?v=0.0.2.0";
-import {createCloudColumn} from "./island-region-weather.js?v=0.0.2.0";
-import {ISLAND_VERSION} from "./island-version.js?v=0.0.2.0";
+import {createRegionalTerrain} from "./island-region-terrain.js?v=0.0.2.1";
+import {makeColumns,COLUMN_SCHEMA} from "./island-column.js?v=0.0.2.1";
+import {createRegionalHydrology} from "./island-regional-hydrology.js?v=0.0.2.1";
+import {beamProperties} from "./island-mechanics.js?v=0.0.2.1";
+import {buildingGeometry,createRegionalBuildings} from "./island-regional-buildings.js?v=0.0.2.1";
+import {initialRegionalAgents,createRegionalAgents} from './island-regional-agents.js?v=0.0.2.1';
+import {initialFoodWeb,createRegionalFoodWeb} from './island-regional-foodweb.js?v=0.0.2.1';
+import {createRegionalItems} from './island-regional-items.js?v=0.0.2.1';
+import {createRegionalDiversity} from "./island-regional-diversity.js?v=0.0.2.1";
+import {initialTreeEcology,createTreeEcology,TREE_TYPES} from "./island-region-trees.js?v=0.0.2.1";
+import {initialRegionalErosion,createRegionalErosion} from "./island-regional-erosion.js?v=0.0.2.1";
+import {splitWaterDepths,initialLakeLayers,createRegionalLake} from "./island-regional-lake.js?v=0.0.2.1";
+import {createCloudColumn} from "./island-region-weather.js?v=0.0.2.1";
+import {ISLAND_VERSION} from "./island-version.js?v=0.0.2.1";
 export const REGION_VERSION=ISLAND_VERSION;
 export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,initialTemp=15,enableBeams=true,enableDiversity=true}={}){
  const geom=terrain??createRegionalTerrain(seed),n=geom.count,waterDepths=splitWaterDepths(geom.waterDepths);

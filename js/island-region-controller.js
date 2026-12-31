@@ -1,6 +1,6 @@
 // Single regional 3D controller; independent 2D cover.
-import {createRegionRenderer} from "./island-region-render.js?v=0.0.2.0";
-import {ISLAND_VERSION} from "./island-version.js?v=0.0.2.0";
+import {createRegionRenderer} from "./island-region-render.js?v=0.0.2.1";
+import {ISLAND_VERSION} from "./island-version.js?v=0.0.2.1";
 const el=id=>document.getElementById(id),toggle=el("view-switch"),cover=document.querySelector(".cover"),island=el("island-view"),canvas=el("island-canvas"),dashboard=el("world-page"),open=el("world-open"),back=el("world-back"),reset=el("orbit-reset"),loader=el("view-load-status"),loadText=el("view-load-label"),saveStatus=el("save-status"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
 el("island-version").textContent=ISLAND_VERSION;canvas.dataset.version=ISLAND_VERSION;
 const settingsFields={season:el("season-select"),weather:el("weather-select"),intensity:el("intensity-select"),time:el("time-select")};
@@ -18,7 +18,7 @@ function enqueue(msg){
 function pump(){clearTimeout(timer);if(!worker||!ready||busy||fault)return;if(queue.length){send(queue.shift());return;}if(active&&!paused&&!document.hidden){timer=setTimeout(()=>{if(active&&!paused&&!document.hidden&&!busy&&!fault)send({kind:"step",dt:10});},150);}else{canvas.dataset.simulationRunning="paused";updateStatus();}}
 function loaderState(show,text="Loading 3D…"){loader.hidden=!show;loader.dataset.state=show?"loading":"idle";loadText.textContent=text;toggle.setAttribute("aria-busy",String(show));}
 function showSave(r){saveStatus.textContent=r.message;saveStatus.parentElement.dataset.state=r.ok===false?"warning":"saved";}
-function start(){if(worker)return;loading=true;loaderState(true,"Preparing 109,991 physical cells…");worker=new Worker(new URL("./island-region-worker.js?v=0.0.2.0",import.meta.url),{type:"module"});canvas.dataset.simulationThread="worker";
+function start(){if(worker)return;loading=true;loaderState(true,"Preparing 109,991 physical cells…");worker=new Worker(new URL("./island-region-worker.js?v=0.0.2.1",import.meta.url),{type:"module"});canvas.dataset.simulationThread="worker";
  worker.onmessage=({data})=>{
   if(data.kind==="ready"){terrain=data.terrain;snap=data.snapshot;ready=true;loading=false;loaderState(false);canvas.dataset.regionReady="true";showSave({message:data.saveStatus});if(active){mount();showWorld(true);}sync();}
   else if(data.kind==="snapshot"){snap=data.snapshot;scene?.update(snap);if(snap.elevation&&terrain){terrain.elevation.set(snap.elevation);terrain.geometryRevision=snap.geometryRevision;}sync();}

@@ -1,4 +1,4 @@
-# noya island — 0.0.1.0
+# noya island - 0.0.2.1
 
 A static personal homepage (2D duck included) and one interactive 3D terrestrial cutaway. Click 3D or open ?view=3d. There is only one 3D island: 109,991 square metres, 109,991 real 1 x 1 m control volumes, 219,219 shared faces. No former layout selector or alternate solver.
 
@@ -17,6 +17,9 @@ The single Worker advances explicit SI physical seconds and a deterministic Greg
 - Residents stay on island, approach/exit actual house doors, avoid physical standing tree cells, wear weather-appropriate clothing and use finite lamp power.
 
 The GPU scene independently plays only verified chronological motion (normal interval 10 physical seconds, real agent/contact/elastic stages <=2 seconds), with no duplicate trail. Full leaf and grass geometry is retained; no performance-driven removal of physical processes or near-field foliage. Visual-only subgrid deformation, procedural tissue geometry, cloud/leaf particles, surface waves, reflection and cutaway material details represent actual observed stocks and fluxes; they are not extra chemical or mass inventories. View-only focus on tree, duck, village and selected cell exposes true-scale detail. No former layout or checkpoint migrations.
+
+## Revision 0.0.2.1
+Lake organic sediment fluxes are checked as separate simultaneous gross exchanges, preventing round-off from nearly cancelling phosphorus flows. No audit tolerances or physical spatial/temporal resolution are changed. The previous revision reproducibly stopped at cell 99342 after 40 s under default weather (phosphorus residual -1.1583759750010173e-24 kg). The regression reproduces the cancellation on a shallow lake cell and checks individual physical transfers. The corrected revision passed all 10 consecutive 10 s intervals (100 s) in the full region with default weather in a hardware-accelerated browser.
 
 ## Validation
 Run `node --test --test-concurrency=2`. The only runtime is the current regional dependency closure plus the original 2D homepage. Tests cover controlled physical budgets, old-feature restoration, seasonal changes, actual complete region and version-only persistence. See PRECISION-RESTORATION.md for measurements and remaining scope; REGION-UNIFIED.md is the historical 0.0.1.0 baseline.

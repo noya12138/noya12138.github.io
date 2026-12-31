@@ -2,9 +2,9 @@
 // tangential friction, terrain-supported rest and floating light material.
 // Discrete energy loss is independently checked against contact work. The
 // regional scene uses a dimensional reduced-order sphere/contact solver.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.0";
-import {GRAVITY} from "./island-terrain-energy.js?v=0.0.2.0";
-import {ITEM_MATERIALS,newMaterial,itemMass,itemMatrixCapacity,itemPhase,materialCapacity,updateMaterialShape,phaseFatigue,impactResponse,wearFraction,contactOffset,buoyantDraft} from "./island-item-material.js?v=0.0.2.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.2.1";
+import {ITEM_MATERIALS,newMaterial,itemMass,itemMatrixCapacity,itemPhase,materialCapacity,updateMaterialShape,phaseFatigue,impactResponse,wearFraction,contactOffset,buoyantDraft} from "./island-item-material.js?v=0.0.2.1";
 const KEYS=[["itemMass","solidMass"],["itemC","carbon"],["itemWE","water"],["itemN","nitrogen"],["itemP","phosphorus"],["itemChemical","energy"],["itemH","energy",1],["itemG","energy",1],["itemK","energy"],["itemPx","momentumX",1],["itemPz","momentumZ",1],["itemLiquid","water"],["itemIce","water"],["itemFracture","energy"]];
 export const ITEM_FIELDS=Object.freeze(KEYS.map(([name,group,signed])=>({name,group,...(signed?{nonnegative:false}:{})})));
 const names=KEYS.map(v=>v[0]),mass=itemMass,sq=v=>v[0]**2+v[1]**2+v[2]**2,clamp=(a,l,h)=>Math.min(h,Math.max(l,a));

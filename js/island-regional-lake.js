@@ -2,7 +2,7 @@
 // physical water layers, not visual proxies. A common 0 C enthalpy datum and
 // the region's elemental/chemical inventory are retained. Carbonate equilibrium
 // is a dilute freshwater approximation (no salinity/activity model).
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
 const RHO=1000,CP=4186,OX=32/12,MC=.012,MCA=.040078,J=39e6,METHANE_J=66.8e6;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const tissueFields=p=>[{name:p+"C",group:"carbon"},{name:p+"WE",group:"water"},{name:p+"N",group:"nitrogen"},{name:p+"P",group:"phosphorus"},{name:p+"Chemical",group:"energy"},{name:p+"H",group:"energy",nonnegative:false}];
@@ -122,7 +122,11 @@ export function createRegionalLake({columns,schema,terrain}){
   // never manufactured to make the limiting reaction proceed.
   add(i,{[meth+"C"]:-q,[meth+"WE"]:-usedWE,[meth+"OReference"]:o,[meth+"Chemical"]:-e,[meth+"H"]:-h,[co]:q,[coO]:o,[ox]:-2*o,[w+"Water"]:usedWE,[w+"H"]:e+h});return q;
  }
- function tissue(ch,i,a,b,m){const old=f[a+"C"][i];if(!(old>0&&m>0))return;const fraction=clamp(m/old);for(const suffix of tissueSuffix){const x=f[a+suffix][i]*fraction;merge(ch,a+suffix,-x);merge(ch,b+suffix,x);}}
+ // Preserve each gross physical flux as a separate paired reaction. Netting
+ // simultaneous settling, resuspension, burial and dissolution before audit
+ // destroys significant bits when opposite transfers nearly cancel. All
+ // packets still share the same immutable donor snapshot and limiter.
+ function tissue(i,a,b,m){const old=f[a+"C"][i];if(!(old>0&&m>0))return;const fraction=clamp(m/old),ch={};for(const suffix of tissueSuffix){const x=f[a+suffix][i]*fraction;ch[a+suffix]=-x;ch[b+suffix]=x;}add(i,ch);}
  function listWet(){wet=[];for(let i=0;i<n;i++)if(water("surface",i)+water("pool",i)+f.surfaceIce[i]+f.poolIce[i]>1e-8||f.deepC[i]>0||f.waterC[i]>0||f.waterO2[i]>0||f.deepO2[i]>0||f.lakeBedC[i]>0||f.waterDOCC[i]>0||f.deepDOCC[i]>0||f.waterMethaneC[i]>0||f.deepMethaneC[i]>0)wet.push(i);return wet;}
  function rebalance(cells=listWet()){
   // If the final parcel drains, any residual sensible heat physically belongs
@@ -190,10 +194,10 @@ export function createRegionalLake({columns,schema,terrain}){
  }
  function organic(dt,forcing={}){
   const cells=listWet();let settledC=0,resuspendedC=0,buriedC=0,respiredC=0,methaneC=0,oxidizedC=0;
-  for(const i of cells){const tot=v("surface",i)+v("pool",i),sediment=f.waterDetritusC[i],T=columns.local(tot>0&&water("pool",i)>0?"pool":"surface",i).T,ch={},depth=tot/area,settle=sediment*(-Math.expm1(-dt*.00004/Math.max(.05,depth))),hydro=sediment*(-Math.expm1(-dt/86400*.07));
-   tissue(ch,i,"waterDetritus","lakeBed",settle);tissue(ch,i,"waterDetritus","waterDOC",hydro);const bed=f.lakeBedC[i],wind=Math.max(0,typeof forcing.windSpeed==="number"?forcing.windSpeed:forcing.windSpeed?.[i]??2),iceCover=clamp(f.surfaceIce[i]/(RHO*area*.12)),tauWind=1.225*.0013*wind*wind*(1-iceCover)*Math.exp(-depth/Math.max(.08,.018*wind*wind)),tauFlow=terrain.surfaceShearPa?.[i]??0,resusp=tot>1e-8?bed*(-Math.expm1(-dt*.00002*Math.max(0,(tauWind+tauFlow)/.12-1))):0,bury=bed*(-Math.expm1(-dt/(365*86400)*.20)),release=bed*(-Math.expm1(-dt/86400*.04*Math.pow(2,clamp((T-20)/10,-4,3))));
-   tissue(ch,i,"lakeBed","lakeBuried",bury);tissue(ch,i,"lakeBed","waterDetritus",resusp);if(tot>1e-8)tissue(ch,i,"lakeBed",water("pool",i)>0?"deepDOC":"waterDOC",release);
-   add(i,ch);settledC+=settle;resuspendedC+=resusp;buriedC+=bury;
+  for(const i of cells){const tot=v("surface",i)+v("pool",i),sediment=f.waterDetritusC[i],T=columns.local(tot>0&&water("pool",i)>0?"pool":"surface",i).T,depth=tot/area,settle=sediment*(-Math.expm1(-dt*.00004/Math.max(.05,depth))),hydro=sediment*(-Math.expm1(-dt/86400*.07));
+   tissue(i,"waterDetritus","lakeBed",settle);tissue(i,"waterDetritus","waterDOC",hydro);const bed=f.lakeBedC[i],wind=Math.max(0,typeof forcing.windSpeed==="number"?forcing.windSpeed:forcing.windSpeed?.[i]??2),iceCover=clamp(f.surfaceIce[i]/(RHO*area*.12)),tauWind=1.225*.0013*wind*wind*(1-iceCover)*Math.exp(-depth/Math.max(.08,.018*wind*wind)),tauFlow=terrain.surfaceShearPa?.[i]??0,resusp=tot>1e-8?bed*(-Math.expm1(-dt*.00002*Math.max(0,(tauWind+tauFlow)/.12-1))):0,bury=bed*(-Math.expm1(-dt/(365*86400)*.20)),release=bed*(-Math.expm1(-dt/86400*.04*Math.pow(2,clamp((T-20)/10,-4,3))));
+   tissue(i,"lakeBed","lakeBuried",bury);tissue(i,"lakeBed","waterDetritus",resusp);if(tot>1e-8)tissue(i,"lakeBed",water("pool",i)>0?"deepDOC":"waterDOC",release);
+   settledC+=settle;resuspendedC+=resusp;buriedC+=bury;
   }commit();
   for(const [w,p] of [["surface","water"],["pool","deep"]]){
    const doc=p+"DOC",meth=p+"Methane";
@@ -210,7 +214,7 @@ export function createRegionalLake({columns,schema,terrain}){
    }commit();
   }
   // Dried basins keep organic and mineral residues, no phantom production.
-  for(const i of cells){if(v("surface",i)+v("pool",i)>1e-8)continue;const ch={};tissue(ch,i,"waterDOC","lakeBed",f.waterDOCC[i]);tissue(ch,i,"deepDOC","lakeBed",f.deepDOCC[i]);add(i,ch);}commit();
+  for(const i of cells){if(v("surface",i)+v("pool",i)>1e-8)continue;tissue(i,"waterDOC","lakeBed",f.waterDOCC[i]);tissue(i,"deepDOC","lakeBed",f.deepDOCC[i]);}commit();
   columns.gravity?.reconcile({only:["aquatic","surface","pool"],heat:"surfaceH",cells});columns.equilibrate(cells);
   return {settledC,resuspendedC,buriedC,respiredC,methaneC,oxidizedC};
  }

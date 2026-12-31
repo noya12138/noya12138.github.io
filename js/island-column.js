@@ -3,19 +3,19 @@
 // as an unrelated state. Liquid water at 0 C is the common enthalpy datum.
 // No empirical energy resets. Air is an effective fixed-depth local column;
 // its boundary exchange is an explicit external flux, not closed atmosphere CFD.
-import {createVolumeLedger,createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.0";
-import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-biochemical.js?v=0.0.2.0";
-import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=0.0.2.0";
-import {GRAVITY_FIELDS,geometryPotential,createTerrainEnergy} from "./island-terrain-energy.js?v=0.0.2.0";
-import {BUILD_FIELDS} from "./island-regional-buildings.js?v=0.0.2.0";
-import {AGENT_FIELDS} from "./island-regional-agents.js?v=0.0.2.0";
-import {FOODWEB_FIELDS} from "./island-regional-foodweb.js?v=0.0.2.0";
-import {ITEM_FIELDS} from "./island-regional-items.js?v=0.0.2.0";
-import {TREE_FIELDS} from "./island-region-trees.js?v=0.0.2.0";
-import {WILD_FIELDS} from "./island-regional-diversity.js?v=0.0.2.0";
-import {LAKE_FIELDS} from "./island-regional-lake.js?v=0.0.2.0";
-import {MATRIC_FIELDS,initialMatric,createMatricEnergy} from "./island-soil-hydraulics.js?v=0.0.2.0";
-import {EROSION_FIELDS} from "./island-regional-erosion.js?v=0.0.2.0";
+import {createVolumeLedger,createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
+import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-biochemical.js?v=0.0.2.1";
+import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=0.0.2.1";
+import {GRAVITY_FIELDS,geometryPotential,createTerrainEnergy} from "./island-terrain-energy.js?v=0.0.2.1";
+import {BUILD_FIELDS} from "./island-regional-buildings.js?v=0.0.2.1";
+import {AGENT_FIELDS} from "./island-regional-agents.js?v=0.0.2.1";
+import {FOODWEB_FIELDS} from "./island-regional-foodweb.js?v=0.0.2.1";
+import {ITEM_FIELDS} from "./island-regional-items.js?v=0.0.2.1";
+import {TREE_FIELDS} from "./island-region-trees.js?v=0.0.2.1";
+import {WILD_FIELDS} from "./island-regional-diversity.js?v=0.0.2.1";
+import {LAKE_FIELDS} from "./island-regional-lake.js?v=0.0.2.1";
+import {MATRIC_FIELDS,initialMatric,createMatricEnergy} from "./island-soil-hydraulics.js?v=0.0.2.1";
+import {EROSION_FIELDS} from "./island-regional-erosion.js?v=0.0.2.1";
 export const THERMO=Object.freeze({water:4186,ice:2100,dryAir:1005,vapor:1850,fusion:333700,vaporization:2450000,gravity:9.81});
 export const MEDIA=Object.freeze(["surface","root","vadose","aquifer","pool"]);
 export const COLUMN_SCHEMA=Object.freeze([

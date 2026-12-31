@@ -2,11 +2,11 @@
 // worker snapshots. A shared-corner mesh preserves all 1 m land cells. LOD is
 // visual (instancing and texture); never reduces the simulation resolution.
 import * as THREE from "../vendor/three/three.module.js";
-import {microSurface,textureRepeat,rockShape,grassTuft,leafShape,needleSprig,organicVolume,webbedFoot,brickFinish,windFlex,seededRandom,wildlifeGeometry} from "./island-region-detail.js?v=0.0.2.0";
-import {createRegionalOptics} from "./island-region-optics.js?v=0.0.2.0";
-import {createDetailedRegionalVegetation} from "./island-region-vegetation-visual.js?v=0.0.2.0";
-import {createRegionalResidentVisual} from "./island-region-people-detail.js?v=0.0.2.0";
-import {createMotionPlayback,pathPose} from "./island-region-playback.js?v=0.0.2.0";
+import {microSurface,textureRepeat,rockShape,grassTuft,leafShape,needleSprig,organicVolume,webbedFoot,brickFinish,windFlex,seededRandom,wildlifeGeometry} from "./island-region-detail.js?v=0.0.2.1";
+import {createRegionalOptics} from "./island-region-optics.js?v=0.0.2.1";
+import {createDetailedRegionalVegetation} from "./island-region-vegetation-visual.js?v=0.0.2.1";
+import {createRegionalResidentVisual} from "./island-region-people-detail.js?v=0.0.2.1";
+import {createMotionPlayback,pathPose} from "./island-region-playback.js?v=0.0.2.1";
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),random=(i,s=1)=>{let n=Math.imul(i+17,2654435761)^s;n=Math.imul(n^(n>>>15),1597334677);return ((n^(n>>>16))>>>0)/4294967296;};
 const palette=[0x6d9654,0x436f45,0xaba370,0x54896a,0x83a075,0x497683,0x969486,0xa7ac88,0xc8b68b].map(c=>new THREE.Color(c));
 const waterColor=new THREE.Color(0x4b8592),iceColor=new THREE.Color(0xd7e7e6),brown=new THREE.Color(0x927b51);

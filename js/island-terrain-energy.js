@@ -3,9 +3,9 @@
 // Potential changes are work: boundary mass carries height energy, internal
 // vertical phase/biochemical transfers exchange with an explicit heat node.
 // Hydrostatic free-surface and unconfined-aquifer potential use integrated head.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.0";
-import {aquaticMass,soilBioticMass,AQUATIC_MASS_FIELDS} from "./island-regional-foodweb.js?v=0.0.2.0";
-import {LAKE_TOP_EXTRA_MASS,LAKE_DEEP_MASS,LAKE_BED_MASS,LAKE_SOIL_MASS,LAKE_VADOSE_MASS,LAKE_AQUIFER_MASS} from "./island-regional-lake.js?v=0.0.2.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.2.1";
+import {aquaticMass,soilBioticMass,AQUATIC_MASS_FIELDS} from "./island-regional-foodweb.js?v=0.0.2.1";
+import {LAKE_TOP_EXTRA_MASS,LAKE_DEEP_MASS,LAKE_BED_MASS,LAKE_SOIL_MASS,LAKE_VADOSE_MASS,LAKE_AQUIFER_MASS} from "./island-regional-lake.js?v=0.0.2.1";
 export const GRAVITY=9.81;
 const RHO=1000;
 export const GRAVITY_FIELDS=Object.freeze(["surface","root","vadose","aquifer","pool","air","cloud","plant","litter","mineral","roof","aquatic","microbe","vadoseSolute","aquiferSolute"].map(p=>({name:p+"G",group:"energy",nonnegative:false})));

@@ -2,7 +2,7 @@
 // Geometry is SI-sized, deterministic, and visual only. Physics owns all
 // foliage C, growth, mortality and litter stocks. No synthetic stock resets.
 import * as THREE from "../vendor/three/three.module.js";
-import {seededRandom,leafShape,microSurface,textureRepeat,fbm} from "./island-region-detail.js?v=0.0.2.0";
+import {seededRandom,leafShape,microSurface,textureRepeat,fbm} from "./island-region-detail.js?v=0.0.2.1";
 const TAU=2*Math.PI,PHI=2.399963229728653,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),Y=V(0,1,0);
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;

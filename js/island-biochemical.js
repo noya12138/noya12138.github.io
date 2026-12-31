@@ -2,7 +2,7 @@
 // ledger as the physical column. Biomass carbohydrate is approximated by
 // CH2O: C + H2O-equivalent in biomass; CO2-bound oxygen and O2 are separate
 // oxygen accounts. N and P are mineral/organic stocks, not generated at need.
-import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.0";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.1";
 export const BIO_FIELDS=Object.freeze([
  {name:"co2C",group:"carbon"},{name:"co2O",group:"oxygen"},{name:"o2",group:"oxygen"},
  ...["plant","litter"].flatMap(p=>[{name:p+"C",group:"carbon"},{name:p+"WE",group:"water"},{name:p+"N",group:"nitrogen"},{name:p+"P",group:"phosphorus"},{name:p+"Chemical",group:"energy"},{name:p+"H",group:"energy",nonnegative:false}]),

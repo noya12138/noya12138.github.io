@@ -3,7 +3,7 @@
 // External ports are distinguished from cells. No balancing correction/residual
 // is ever injected into the state. Thermal enthalpy may be signed; absolute
 // mass/chemical/kinetic stocks may not. All arithmetic uses Float64.
-import {stableSum} from "./island-numerics.js?v=0.0.2.0";
+import {stableSum} from "./island-numerics.js?v=0.0.2.1";
 export const BOUNDARY=-1;
 export function pairFlux(delta,from,to,q){
   if(from!==BOUNDARY)delta[from]-=q;

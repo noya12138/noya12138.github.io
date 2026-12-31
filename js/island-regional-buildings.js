@@ -1,8 +1,8 @@
 // Dimensioned regional masonry envelopes, indoor wet air and foundations.
 // All mobile water, solids and sensible/latent/mechanical energy remain in the
 // SI ledger. Constitutive rates are reduced order and not calibrated FEA.
-import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.0";
-import {GRAVITY} from "./island-terrain-energy.js?v=0.0.2.0";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.1";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.2.1";
 export const BUILD_FIELDS=Object.freeze([
  ...[
  ["buildingMass","solidMass"],["buildingH","energy",1],["buildingG","energy",1],

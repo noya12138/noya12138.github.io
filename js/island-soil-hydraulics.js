@@ -4,7 +4,7 @@
 // Adsorption/surface energy is represented as an effective mechanical
 // potential; full pore-scale hysteresis and freezing-point depression are
 // not claimed. The thermal phase datum remains 0 C and latent heat 333.7 kJ/kg.
-import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.0";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.1";
 export const HYDRAULIC_PROFILE=Object.freeze({rootDepth:.6,vadoseDepth:.8,rootCenter:.3,vadoseCenter:1,aquiferDepth:1.6,aquiferBottom:3,alpha:3.6,n:1.56,residual:.078,tortuosity:.5,dryLimitM:50});
 export const MATRIC_FIELDS=Object.freeze([{name:"rootMatric",group:"energy"},{name:"vadoseMatric",group:"energy"}]);
 const P=HYDRAULIC_PROFILE,RHO=1000,G=9.81,LF=333700,HN=P.n,HM=1-1/HN,N=4096;

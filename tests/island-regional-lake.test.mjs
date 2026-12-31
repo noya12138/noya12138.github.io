@@ -81,3 +81,20 @@ test("trace aerobic DOC and methane reoxidation constrain both actual substrate 
     w=setup({mutate:a=>{for(const p of names){const d=p+"DOC",m=p+"Methane";a[p+"O2"][0]=.01;a[d+"C"][0]=C;a[d+"WE"][0]=1.5*C*(1+1.5e-13);a[d+"N"][0]=C/20;a[d+"P"][0]=C/180;a[d+"Chemical"][0]=39e6*C;a[d+"H"][0]=1.5*C*CP*20;a[m+"C"][0]=C;a[m+"WE"][0]=3*C*(1-1.5e-13);a[m+"OReference"][0]=-OX*C*(1-3e-13);a[m+"Chemical"][0]=66.8e6*C;a[m+"H"][0]=3*C*CP*20;}for(const p of ["lakeBed","waterDetritus"]){for(const k of ["C","WE","N","P","Chemical","H"])a[p+k][0]=0;}}});
  const before=names.map(p=>w.f[p+"MethaneC"][0]);for(let t=0;t<5;t++){w.lake.organic(86400);w.lake.subsurfaceOrganic(86400);check(w);}for(const [i,p] of names.entries()){assert(w.f[p+"MethaneC"][0]<before[i],p);assert(w.f[p+"MethaneWE"][0]>=0&&w.f[p+"MethaneOReference"][0]<=0,p);}
 });
+
+// Counter-directed physical fluxes must be independently balanced, even when
+// net changes are three orders smaller than either gross phosphorus transfer.
+test("nearly cancelling sediment settling and resuspension conserve phosphorus without relaxing the reaction audit",()=>{
+ const i=2,dt=10,bedP=.00010002000000000001,detritusP=.00020295459244078958;
+ const w=setup({T:20,mutate:a=>{
+  for(const p of ["lakeBed","waterDetritus"])for(const [suffix,value] of Object.entries({C:.012,WE:.018,N:.001,P:p==="lakeBed"?bedP:detritusP,Chemical:468000,H:.018*4186*20}))a[p+suffix][i]=value;
+ }});
+ w.terrain.surfaceShearPa=new Float64Array(6);w.terrain.surfaceShearPa[i]=5;
+ const f=w.f,settle=-Math.expm1(-dt*.00004/.1),hydro=-Math.expm1(-dt/86400*.07),resusp=-Math.expm1(-dt*.00002*(5/.12-1)),bury=-Math.expm1(-dt/(365*86400)*.20),release=-Math.expm1(-dt/86400*.04);
+ const before=Object.fromEntries(["waterDetritusP","lakeBedP","lakeBuriedP","waterDOCP","waterP"].map(k=>[k,f[k][i]]));
+ w.lake.organic(dt,{windSpeed:0});
+ const expected={waterDetritusP:detritusP-detritusP*settle-detritusP*hydro+bedP*resusp,lakeBedP:bedP+detritusP*settle-bedP*(resusp+bury+release),lakeBuriedP:before.lakeBuriedP+bedP*bury};
+ for(const [k,v] of Object.entries(expected))assert(Math.abs(f[k][i]-v)<=8*Number.EPSILON*Math.abs(v),k);
+ const p0=Object.values(before).reduce((a,b)=>a+b,0),p1=Object.keys(before).reduce((a,k)=>a+f[k][i],0);
+ assert(Math.abs(p1-p0)<=8*Number.EPSILON*p0);check(w);
+});

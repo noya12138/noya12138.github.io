@@ -3,7 +3,7 @@
 // Visible atmosphere is vertically compressed (0.075 m/m) to keep the island
 // and its cloud columns in the same view. No numerical CFD is implied.
 import * as THREE from "../vendor/three/three.module.js";
-import {pathPose} from "./island-region-playback.js?v=0.0.2.0";
+import {pathPose} from "./island-region-playback.js?v=0.0.2.1";
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,f)=>a+(b-a)*f,R=Math.PI/180;
 const hash=(n,s=0)=>{let x=(Math.imul(n|0,0x9e3779b1)^s)>>>0;x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967295;};
 export const WATER_IOR=1.333;

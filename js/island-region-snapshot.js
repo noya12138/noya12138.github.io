@@ -1,4 +1,4 @@
-import {regionalMesoclimate} from "./island-region-weather.js?v=0.0.2.0";
+import {regionalMesoclimate} from "./island-region-weather.js?v=0.0.2.1";
 // Render snapshots are deliberately lossy Float32 views, never solver inputs.
 export function regionStatic(t){return {width:t.width,height:t.height,geometryRevision:t.geometryRevision??0,count:t.count,areaM2:t.areaM2,cellSizeM:t.cellSizeM,ids:new Int32Array(t.graph.ids),cellGrid:new Int32Array(t.cellGrid),elevation:Float32Array.from(t.elevation),habitat:new Uint8Array(t.habitat),landform:new Uint8Array(t.landform),poolCover:new Uint8Array(t.poolCover),garden:new Uint8Array(t.garden),trees:t.trees.map(x=>({...x})),buildings:t.buildings.map(x=>({...x})),route:Int32Array.from(t.route),stats:t.stats};}
 export function regionSnapshot(world,weather){

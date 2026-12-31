@@ -3,7 +3,7 @@
 // represents deeper substrate. Only actual accepted hydraulic face fluxes may
 // advect sediment. Sediment enthalpy, organic C/N/P and bound water, and
 // gravitational work are explicit stocks in the same SI ledger.
-import {createFluxBatch,BOUNDARY} from './island-control-volume.js?v=0.0.2.0';
+import {createFluxBatch,BOUNDARY} from './island-control-volume.js?v=0.0.2.1';
 const G=9.81,RHO_W=1000,RHO_GRAIN=2650,BULK=1350,CP_SOLID=800,CP_WATER=4186,CP_ICE=2100,LF=333700,PORE_KG_PER_DRY_KG=RHO_W*(1/BULK-1/RHO_GRAIN);
 const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x));
 const field=(name,group,nonnegative=true)=>({name,group,...(!nonnegative?{nonnegative:false}:{})});

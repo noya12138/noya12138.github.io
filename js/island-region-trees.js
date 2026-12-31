@@ -1,7 +1,7 @@
 // Dimensional woody ecology: separate actual structural, reserve and leaf
 // stores. Crown neighborhoods occupy real 1 m cells and share finite light,
 // minerals, water and oxygen with herbs, wild cohorts and soil.
-import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.0";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.2.1";
 const J=39e6,G=9.81,CP=4186,CV=1850,LV=2450000,OX=32/12,DAY=86400,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),rate=(r,dt)=>-Math.expm1(-Math.max(0,r)*dt/DAY);
 export const TREE_TYPES=Object.freeze({broadleaf:{density:610,E:10e9,leaf:.025,reserve:.045,drag:1.0,root:.26,rootDepth:.95,wet:.60,fall:.055,seed:.0015,deadDecay:.00025},conifer:{density:470,E:9e9,leaf:.028,reserve:.037,drag:.75,root:.31,rootDepth:1.45,wet:.48,fall:.012,seed:.0008,deadDecay:.00014},riparian:{density:420,E:6.8e9,leaf:.032,reserve:.050,drag:1.15,root:.22,rootDepth:.65,wet:.84,fall:.075,seed:.002,deadDecay:.00032}});
 const pools=["treeWood","treeReserve","treeLeaf","treeRoot","treeSeed","treeLeafLitter","treeDeadwood","treeDownwood"],suffix=["C","WE","N","P","Chemical","H","G"],groups=["carbon","water","nitrogen","phosphorus","energy","energy","energy"];

@@ -430,7 +430,7 @@
     <div class="island-caption">
       <a href="https://github.com/noya12138">GitHub <span aria-hidden="true">↗</span></a>
       <span>noya · island</span>
-      <span id="island-version" aria-label="Island application version">0.0.2.0</span>
+      <span id="island-version" aria-label="Island application version">0.0.2.1</span>
     </div>
     <nav class="world-entry" id="world-entry" aria-label="World interface">
       <button id="world-open" type="button" aria-expanded="false" aria-controls="world-page" aria-label="Open world interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M9 4.5v15M5.5 9h1M5.5 12h1M5.5 15h1"/></svg><span id="world-entry-label">World</span></button>
@@ -658,7 +658,7 @@
       let queued=false;
       const early=e=>{e.stopImmediatePropagation();queued=true;button.setAttribute("aria-busy","true");loader.hidden=false;loader.dataset.state="loading";label.textContent="Loading 3D.";};
       button.addEventListener("click",early,true);
-      import("./js/island-region-controller.js?v=0.0.2.0").then(()=>{
+      import("./js/island-region-controller.js?v=0.0.2.1").then(()=>{
         button.removeEventListener("click",early,true);
         if(queued&&button.getAttribute("aria-pressed")!=="true")button.click();
       }).catch(error=>{button.removeEventListener("click",early,true);button.setAttribute("aria-busy","false");loader.hidden=false;loader.dataset.state="error";label.textContent="3D unavailable";console.error(error);});

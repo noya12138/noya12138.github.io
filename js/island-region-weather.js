@@ -1,5 +1,5 @@
 // Physical seconds map to the existing Gregorian seasonal climate model.
-import {islandCalendar,seasonOffset,calendarWeather,climateProfile,solarPosition,radiationBudget} from "./island-region-climate.js?v=0.0.2.0";
+import {islandCalendar,seasonOffset,calendarWeather,climateProfile,solarPosition,radiationBudget} from "./island-region-climate.js?v=0.0.2.1";
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 export const REGION_DEFAULTS=Object.freeze({season:"auto",weather:"auto",intensity:"auto",time:"auto",hydraulicStep:"2",offsetDays:0});
 const seasons=["auto","spring","summer","autumn","winter"],weathers=["auto","clear","cloudy","rain","snow","fog","wind","storm"],intensities=["auto","light","moderate","strong"],times=["auto","dawn","day","dusk","night"];
