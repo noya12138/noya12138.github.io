@@ -1,7 +1,7 @@
-import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=0.1.4.1";
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=0.1.4.1";
-import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=0.1.4.1";
-import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=0.1.4.1";
+import {vaporCapacityRatio,darcyVolume,surfaceDeposition} from "./island-environment.js?v=0.1.4.2";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,aquiferWaterVolume} from "./island-core.js?v=0.1.4.2";
+import {WATER_CP,soilLiquid,groundLiquid,unfrozenFraction,changeLandWater} from "./island-transport.js?v=0.1.4.2";
+import {landWater,addLandWater} from "./island-aquatic-carbon.js?v=0.1.4.2";
 // Accelerated, reduced-order coupled water cycle. Volumes m³, dissolved
 // nitrogen kg, liquid sensible heat J (0°C reference), dissolved oxygen g.
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -66,25 +66,27 @@ export function createGroundwater(cells,{area,soilCap,edgeDistance,pondBedArea=n
   reset();
   function step(dt,{pondLevel,pondIn,pondOut,exportOut}){
     for(const c of land){
-      const V=WORLD.volumeM3,signed=rootAquiferExchange({rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0})/V,drain=Math.max(0,signed);
+      const V=WORLD.volumeM3,signed=rootAquiferExchange({rootWater:c.soilV*V,rootIce:(c.soilIceV||0)*V,rootCapacity:soilCap*V,groundWater:c.groundV*V,groundIce:(c.groundIceV||0)*V,groundCapacity:capacity*V,areaM2:area*WORLD.lengthMeters**2,seconds:dt*CALENDAR_RATE,compaction:c.compaction||0})/V,drain=Math.min(Math.max(0,signed),soilLiquid(c),Math.max(0,capacity-c.groundV));
       if(drain>0){const n=Math.min(c.nMass,c.nMass*drain/Math.max(soilLiquid(c),1e-12)*.18,drain*.008),load=landWater(c,"soil",drain,soilLiquid(c));addLandWater(c,"ground",load);c.soilV-=drain;c.nMass-=n;c.groundV+=drain;c.groundN+=n;totals.recharge+=drain;totals.leachedN+=n;}
-      const rise=Math.max(0,-signed);
-      if(rise>0){const n=c.groundN*rise/groundLiquid(c),load=landWater(c,"ground",rise,groundLiquid(c));addLandWater(c,"soil",load);c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
+      // SI→world volume conversion can round above the donor by one ULP.
+      // Bound the shared transfer in the native pool's units before debiting.
+      const rise=Math.min(Math.max(0,-signed),groundLiquid(c),Math.max(0,soilCap-c.soilV));
+      if(rise>0){const n=c.groundN*(rise/groundLiquid(c)),load=landWater(c,"ground",rise,groundLiquid(c));addLandWater(c,"soil",load);c.groundV-=rise;c.groundN-=n;c.soilV+=rise;c.nMass+=n;totals.capillary+=rise;}
     }
     const flows=[],out=new Float64Array(land.length);
     for(const [i,j] of edges){const a=land[i],b=land[j],d=head(a)-head(b);if(Math.abs(d)<1e-8)continue;const from=d>0?i:j,to=d>0?j:i,q=darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(land[from]),gradient:Math.abs(d)/WORLD.fieldSpacing,dt});if(q>0){out[from]+=q;flows.push([from,to,q]);}}
     const dn=new Float64Array(land.length),available=land.map(groundLiquid),temps=land.map(c=>c.soilTemp),n0=land.map(c=>c.groundN),remaining=available.slice(),credits=[];
-    for(const [i,j,q] of flows){const c=land[i],v=q*Math.min(1,available[i]/Math.max(out[i],1e-12));if(v<=0)continue;const n=n0[i]*v/Math.max(available[i],1e-12);dn[i]-=n;dn[j]+=n;const load=landWater(c,"ground",v,remaining[i]);remaining[i]-=v;changeLandWater(c,"groundV",-v);credits.push([j,v,temps[i],load]);}
+    for(const [i,j,q] of flows){const c=land[i],v=Math.min(q*Math.min(1,available[i]/Math.max(out[i],1e-12)),remaining[i],groundLiquid(c));if(v<=0)continue;const n=n0[i]*v/Math.max(available[i],1e-12);dn[i]-=n;dn[j]+=n;const load=landWater(c,"ground",v,remaining[i]);remaining[i]-=v;changeLandWater(c,"groundV",-v);credits.push([j,v,temps[i],load]);}
     for(const [j,v,t,load] of credits){changeLandWater(land[j],"groundV",v,t);addLandWater(land[j],"ground",load);}
     for(let i=0;i<land.length;i++){const c=land[i];c.groundN=Math.max(0,c.groundN+dn[i]);
-      if(c.groundV>capacity){const q=Math.min(groundLiquid(c),c.groundV-capacity),n=q>0?c.groundN*q/groundLiquid(c):0,load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;addLandWater(c,"surface",load);changeLandWater(c,"groundV",-q);c.groundN-=n;changeLandWater(c,"surfaceV",q,t);c.nMass+=n;totals.overflow+=q;}
+      if(c.groundV>capacity){const q=Math.min(groundLiquid(c),c.groundV-capacity),n=q>0?c.groundN*(q/groundLiquid(c)):0,load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;addLandWater(c,"surface",load);changeLandWater(c,"groundV",-q);c.groundN-=n;changeLandWater(c,"surfaceV",q,t);c.nMass+=n;totals.overflow+=q;}
       if(contacts[i]>0){
         const L=WORLD.lengthMeters,areaM2=Math.max(0,head(c)>pondLevel?wetArea(Math.max(pondLevel,bottomLevel+1e-7)):wetArea(pondLevel))*L*L*contacts[i]/contactTotal;
         const signed=pondBedExchange({stageM:pondLevel*L,bedM:bottomLevel*L,groundHeadM:head(c)*L,areaM2,seconds:dt*CALENDAR_RATE})/WORLD.volumeM3;
-        if(signed>0&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),signed),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;changeLandWater(c,"groundV",-q);c.groundN-=n;pondIn(q,n,t,load);totals.baseflow+=q;}
+        if(signed>0&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),signed),n=c.groundN*(q/groundLiquid(c)),load=landWater(c,"ground",q,groundLiquid(c)),t=c.soilTemp;changeLandWater(c,"groundV",-q);c.groundN-=n;pondIn(q,n,t,load);totals.baseflow+=q;}
         else if(signed<0&&c.groundV<capacity){const req=Math.min(capacity-c.groundV,-signed);const {q,n,load,temp}=pondOut(req);if(load)addLandWater(c,"ground",load);changeLandWater(c,"groundV",q,temp??c.soilTemp);c.groundN+=n;totals.leakage+=q;}
       }
-      if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(c),gradient:thickness(c)/(WORLD.fieldSpacing*WORLD.lengthMeters),dt})),n=c.groundN*q/groundLiquid(c),load=landWater(c,"ground",q,groundLiquid(c));changeLandWater(c,"groundV",-q);c.groundN-=n;exportOut(q,n,load);totals.discharge+=q;}
+      if(c.neighbors.length<4&&edgeDistance(c.p)<.82&&groundLiquid(c)>1e-12){const q=Math.min(groundLiquid(c),darcyVolume({conductivity:SOIL_PROFILE.groundConductivityMS,faceM2:WORLD.fieldSpacing*WORLD.lengthMeters*thickness(c),gradient:thickness(c)/(WORLD.fieldSpacing*WORLD.lengthMeters),dt})),n=c.groundN*(q/groundLiquid(c)),load=landWater(c,"ground",q,groundLiquid(c));changeLandWater(c,"groundV",-q);c.groundN-=n;exportOut(q,n,load);totals.discharge+=q;}
       c.waterTable=head(c);
     }
   }

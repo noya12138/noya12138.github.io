@@ -1,6 +1,7 @@
 // Persistent, simplified soil food web. C and N pools use kg of element.
 // Microbial biomass is explicit, not a rendered population of individuals.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.4.1";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=0.1.4.2";
+import {turfCapacity,turfEstablishment,turfPatch} from "./island-vegetation.js?v=0.1.4.2";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const CN=9,MOSS_CN=24,GRASS_CN=18;
 const turfMass=c=>(c.grassShoot||0)+(c.grassRoot||0);
@@ -16,7 +17,7 @@ export function initSoilLife(c,hydro){
  if(c.grassHabitat>0){
    const patch=.5+.5*Math.sin(c.i*2.7+c.j*3.9);
    allocate("moss",.00035+.0012*patch*(1-c.grassHabitat*.35),MOSS_CN);
-   allocate("grassSeed",.00014+.00025*patch,GRASS_CN);
+   allocate("grassSeed",.00007+.00033*turfPatch(c),GRASS_CN);
  }
 }
 export function soilMicrobialActivity(c){
@@ -50,22 +51,38 @@ export function spreadGroundLife(cells,dt,tick,hydro,carbon,season="spring"){
  const credits=new Map(),mossCredits=new Map();
  for(const c of cells){
    if(c.pondCell||c.grassHabitat<=0)continue;
-   const wet=C((c.moisture-.20)/.35),warm=C((c.soilTemp-2)/15),suit=wet*warm*C(c.rootOxygen)*(1-.75*c.compaction)*(1-.8*c.water)*(1-.9*c.snow);
+   const wet=C((c.moisture-.20)/.35),suit=turfEstablishment(c),capacity=turfCapacity(c),open=C(1-turfMass(c)/Math.max(1e-12,capacity));
    const germRate=season==="spring"?.004:season==="summer"?.00012:0;
-   const germ=Math.min(c.grassSeedC,dt*germRate*c.grassSeedC*suit,Math.max(0,.020*c.grassHabitat-(c.grassShoot+c.grassRoot)));
+   const germ=Math.min(c.grassSeedC,dt*germRate*c.grassSeedC*suit*open,Math.max(0,capacity-turfMass(c)));
    const gn=c.grassSeedC>0?Math.min(c.grassSeedN,c.grassSeedN*(germ/c.grassSeedC)):0;c.grassSeedC-=germ;c.grassSeedN-=gn;c.grassShoot+=germ*.60;c.grassRoot+=germ*.40;c.grassN+=gn;
    const dead=Math.min(c.grassSeedC,dt*c.grassSeedC*(.000015+.000035*(1-wet))),dn=c.grassSeedC>0?Math.min(c.grassSeedN,c.grassSeedN*(dead/c.grassSeedC)):0;c.grassSeedC-=dead;c.grassSeedN-=dn;carbon.deposit(c,dead);hydro.depositN(c.p,dn);
    if(c.mossC>.001&&suit>.10){const nearby=c.neighbors.filter(n=>!n.pondCell&&n.grassHabitat>0&&n.mossC<.003&&n.moisture>.35&&n.compaction<.5);if(nearby.length){const to=nearby[Math.abs(Math.imul(c.i+17*c.j+1,1664525)^tick)%nearby.length],m=Math.min(c.mossC*.02,dt*.015*c.mossC*suit),n=c.mossN*m/c.mossC;c.mossC-=m;c.mossN-=n;const q=mossCredits.get(to)||[0,0];q[0]+=m;q[1]+=n;mossCredits.set(to,q);}}
    if((season==="summer"||season==="autumn")&&c.grassShoot>.0018&&suit>.08){
      const seed=Math.min(Math.max(0,.003*c.grassHabitat-c.grassSeedC),Math.max(0,c.grassShoot-.0012*c.grassHabitat),dt*.0015*c.grassShoot*(.40+.60*suit)),n=Math.min(c.grassN,c.grassN*seed/Math.max(turfMass(c),1e-12));c.grassShoot-=seed;c.grassN-=n;c.grassSeedC+=seed;c.grassSeedN+=n;
    }
-   if(c.grassShoot<.0018||suit<.16||season==="winter")continue;
-   const candidates=c.neighbors.filter(n=>!n.pondCell&&n.grassHabitat>0&&n.grassShoot+n.grassRoot+n.grassSeedC<.016*n.grassHabitat);
-   if(!candidates.length)continue;
-   const pick=Math.abs(Math.imul(c.i*31+c.j+1,1103515245)^Math.imul(tick+1,12345))%candidates.length,to=candidates[pick];
-   const mass=Math.min(c.grassShoot*.04,dt*.0012*c.grassShoot*suit,Math.max(0,.012*to.grassHabitat-to.grassSeedC)),n=c.grassN*mass/Math.max(1e-12,c.grassShoot+c.grassRoot);
-   c.grassShoot-=mass;c.grassN-=n;
-   const q=credits.get(to)||[0,0];q[0]+=mass;q[1]+=n;credits.set(to,q);
+   if(c.grassShoot<.0018||suit<.12||(season!=="summer"&&season!=="autumn"))continue;
+   // Wind biases neighboring destinations; seed banks may remain dormant.
+   // Reserve destination capacity across donors before applying credits.
+   const candidates=[];
+   for(const to of c.neighbors){
+     if(to.pondCell||!(to.grassHabitat>0))continue;
+     const room=Math.max(0,.003*to.grassHabitat-to.grassSeedC-(credits.get(to)?.[0]||0));
+     if(!room)continue;
+     const dx=to.p[0]-c.p[0],dz=to.p[1]-c.p[1],length=Math.hypot(dx,dz),speed=Math.hypot(c.windX||0,c.windZ||0);
+     const flow=length>0&&speed>0?((c.windX||0)*dx+(c.windZ||0)*dz)/(speed*length):0;
+     const gap=C(1-turfMass(to)/Math.max(1e-12,turfCapacity(to)));
+     const weight=(.12+.88*gap)*(.55+.45*(1+flow*C(speed/5)));
+     candidates.push({to,room,weight});
+   }
+   const weightSum=candidates.reduce((a,b)=>a+b.weight,0);
+   if(!weightSum)continue;
+   const shootBefore=c.grassShoot,seedBudget=Math.min(shootBefore*.04,dt*.0012*shootBefore*suit);
+   for(const {to,room,weight} of candidates){
+     const mass=Math.min(room,seedBudget*weight/weightSum,c.grassShoot);
+     const n=Math.min(c.grassN,c.grassN*mass/Math.max(1e-12,turfMass(c)));
+     c.grassShoot-=mass;c.grassN-=n;
+     const q=credits.get(to)||[0,0];q[0]+=mass;q[1]+=n;credits.set(to,q);
+   }
  }
  for(const [c,[m,n]] of credits){c.grassSeedC+=m;c.grassSeedN+=n;}for(const [c,[m,n]] of mossCredits){c.mossC+=m;c.mossN+=n;}
 }

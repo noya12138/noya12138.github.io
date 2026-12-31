@@ -1,4 +1,5 @@
-import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.4.1";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.4.2";
+import {WORLD,fieldFractionX,fieldFractionZ} from "./island-core.js?v=0.1.4.2";
 // Exact acceleration caches. No simulation timestep, mesh density, texture
 // resolution, color formula or floating-point summation order is reduced.
 export const FIELD_COLUMNS=WORLD.fieldColumns,FIELD_ROWS=WORLD.fieldRows;
@@ -45,14 +46,14 @@ export function createSoilRaster(width,height,noise,trailZ,random01,{extendTrail
   nearest[k]=fieldIndex(Math.round(fi),Math.round(fj));const path=Math.abs(x)<(extendTrail?8.55:6.05)?C((.47+.12*(v-.4)-Math.abs(z-trailZ(x)))*8,0,1):0;
   paths[k]=path;noiseA[k]=(v-.5)*31;noiseB[k]=(random01(i*7+j*width+316)-.5)*(path>.5?23:8);
  }
- const wet=[59,88,67],snowRGB=[230,240,236],mud=[111,84,58],fertile=[105,151,76];
+ const wet=[59,88,67],snowRGB=[230,240,236],mud=[111,84,58],fertile=[105,151,76],vegetationCover=new Float64Array(FIELD_COLUMNS*FIELD_ROWS);
  function paint(grid,p,texData,roughData,{vegetation=false}={}){
-  const a=rgb(p.grass1),b=rgb(p.grass3),trail=rgb(p.trail);
+  const a=rgb(p.grass1),b=rgb(p.grass3),trail=rgb(p.trail);if(vegetation)for(let k=0;k<vegetationCover.length;k++)vegetationCover[k]=grid[k]?turfAppearance(grid[k]).density:0;
   for(let i=0;i<n;i++){
    let water=0,moist=0,cover=0,nutrient=0,compact=0,ice=0,bareSum=0,erosion=0,moss=0,sum=0;
-   for(let q=0;q<4;q++){const k=i*4+q,c=grid[indices[k]];if(!c)continue;const x=weights[k];sum+=x;water+=x*c.water;moist+=x*c.moisture;cover+=x*c.snow;nutrient+=x*c.nutrient;compact+=x*c.compaction;ice+=x*c.ice;if(vegetation){moss+=x*(c.mossC||0);erosion+=x*(c.erosion||0);bareSum+=x*(c.grassHabitat>0?C((.0035-c.grassShoot)/.0035,0,1)*.55:0);}}
+   for(let q=0;q<4;q++){const k=i*4+q,c=grid[indices[k]];if(!c)continue;const x=weights[k];sum+=x;water+=x*c.water;moist+=x*c.moisture;cover+=x*c.snow;nutrient+=x*c.nutrient;compact+=x*c.compaction;ice+=x*c.ice;if(vegetation){moss+=x*(c.mossC||0);erosion+=x*(c.erosion||0);bareSum+=x*(c.pondCell?0:1-vegetationCover[indices[k]]);}}
    if(sum){water/=sum;moist/=sum;cover/=sum;nutrient/=sum;compact/=sum;ice/=sum;bareSum/=sum;erosion/=sum;moss/=sum;}
-   const base=bases[i],path=paths[i],damp=C(water*.55+Math.max(0,moist-.42)*.5,0,.7),local=grid[nearest[i]],bare=vegetation?bareSum*(.90+.18*base):0,earth=C(compact*.44+(vegetation?erosion:(local?.erosion||0))*.35+bare,0,vegetation?.84:.65),fert=C((nutrient-.38)*.4,0,.3),s=C(cover*.9+ice*.45,0,1),k=i*4;
+   const base=bases[i],path=paths[i],damp=C(water*.55+Math.max(0,moist-.42)*.5,0,.7),local=grid[nearest[i]],bare=vegetation?bareSum*(.94+.06*base):0,earth=C(compact*.44+(vegetation?erosion:(local?.erosion||0))*.35+bare,0,vegetation?.97:.65),fert=C((nutrient-.38)*.4,0,.3),s=C(cover*.9+ice*.45,0,1),k=i*4;
    for(let c=0;c<3;c++){let x=a[c]*(1-base)+b[c]*base;x=x*(1-path)+trail[c]*path;x=x*(1-fert)+fertile[c]*fert;x=x*(1-earth)+mud[c]*earth;const mossCover=vegetation?C(moss/.0035,0,.72)*(1-path*.8)*( .65+.35*base):0;x=x*(1-mossCover)+[75,112,57][c]*mossCover;x=x*(1-damp)+wet[c]*damp;x=x*(1-s)+snowRGB[c]*s;texData[k+c]=C(x+noiseA[i]+noiseB[i],0,255);}
    texData[k+3]=255;const rough=C(230-water*120-ice*85,55,245);roughData[k]=roughData[k+1]=roughData[k+2]=rough;roughData[k+3]=255;
   }

@@ -1,4 +1,5 @@
-import {toMeters} from "./island-core.js?v=0.1.4.1";
+import {turfAppearance} from "./island-vegetation.js?v=0.1.4.2";
+import {toMeters} from "./island-core.js?v=0.1.4.2";
 // Presentation-only field station. Each metric has one owner, one label and
 // a separate value/unit. The UI never changes model state.
 export const number=(v,decimals=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-decimals?0:v).toFixed(decimals):"—";
@@ -15,6 +16,7 @@ const section=(title,rows,advanced=false)=>({title,rows,advanced});
 export function ecologyPages(view){
  const e=view.ecology,w=e.waterQuality||{},q=w.carbon||{},g=e.groundwater||{},h=e.landHeat||{},v=e.vaporField||{},s=e.soilLife||{},n=e.nutrients||{},m=e.materials||{},c=e.carbon||{},t=view.treeBiomass||[],b=view.buildingState||[];
  const ch=e.chemistry||{},pp=ch.pond||{},indoor=e.indoor||{},people=e.residents||{};
+ const turfCells=(view.fieldCells||[]).filter(c=>!c.pondCell&&c.grassHabitat>0),turfCover=turfCells.length?turfCells.reduce((sum,c)=>sum+turfAppearance(c).density,0)/turfCells.length:0;
  const sum=(key)=>b.length?b.reduce((a,x)=>a+(x[key]||0),0):undefined;
  const avg=(key)=>b.length?sum(key)/b.length:undefined;
  return {
@@ -33,8 +35,8 @@ export function ecologyPages(view){
   section("Surface processes",[num("net-radiation","Net radiation",e.radiation?.net,0,"W/m²"),num("runoff-speed","Maximum flow velocity",e.hydraulics?.maxVelocityMS,3,"m/s"),num("infiltration-rate","Mean infiltration capacity",e.hydraulics?.meanInfiltrationMmHr,1,"mm/h"),num("active-erosion","Eroding cells",e.hydraulics?.erodingCells)],true)
  ],
  life:[
-  section("Vegetation",[num("herbs","Herbaceous plants",e.plants),num("grass-cover","Grass cells",s.grassCover),num("moss-cover","Moss cells",s.mossCover),mass("evergreen","Evergreen foliage",t[0]?.leaf,0),mass("deciduous","Deciduous foliage",t[1]?.leaf,0),mass("litter-fresh","Fresh litter",n.fresh),mass("litter-aged","Decaying litter",n.aged)]),
-  section("Biomass & growth",[mass("grass-biomass","Grass biomass",e.grassCarbon,0),mass("tree-biomass","Tree biomass",e.treeCarbon,0),mass("herb-biomass","Herb biomass",e.plantCarbon,0),mass("seed-bank","Seed bank",s.seedC),mass("moss-biomass","Moss biomass",s.mossC),num("germinations","Germinations",e.germinations),num("plant-births","New organisms / items",e.births)],true),
+  section("Vegetation",[num("herbs","Herbaceous plants",e.plants),pct("grass-cover","Estimated grass cover",turfCover),num("moss-cover","Moss cells",s.mossCover),mass("evergreen","Evergreen foliage",t[0]?.leaf,0),mass("deciduous","Deciduous foliage",t[1]?.leaf,0),mass("litter-fresh","Fresh litter",n.fresh),mass("litter-aged","Decaying litter",n.aged)]),
+  section("Biomass & growth",[num("grass-cells","Occupied grass cells",s.grassCover),mass("grass-biomass","Grass biomass",e.grassCarbon,0),mass("tree-biomass","Tree biomass",e.treeCarbon,0),mass("herb-biomass","Herb biomass",e.plantCarbon,0),mass("seed-bank","Seed bank",s.seedC),mass("moss-biomass","Moss biomass",s.mossC),num("germinations","Germinations",e.germinations),num("plant-births","New organisms / items",e.births)],true),
   section("Leaf turnover",[mass("litter-air","Airborne leaves",n.air),mass("litter-fallen","Leaves deposited",n.fallen),mass("litter-decayed","Leaves decomposed",n.decayed),num("litter-n","Litter nitrogen",n.litterN*1000,2,"g N")],true)
  ],
  built:[

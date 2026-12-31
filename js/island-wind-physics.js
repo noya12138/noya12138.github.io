@@ -3,7 +3,7 @@
 // sheltered 0..1 intensity. Mineral particles are an open atmospheric
 // forcing, not silently created or removed from soil. The material removed
 // by abrasion must use the existing stone/mortar -> sediment transfers.
-import {VELOCITY_TO_MS} from "./island-core.js?v=0.1.4.1";
+import {VELOCITY_TO_MS} from "./island-core.js?v=0.1.4.2";
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function windVector(cell={},seconds=0,p=[0,0],fallbackWind=0){
  const has=Number.isFinite(cell.windX)&&Number.isFinite(cell.windZ),raw=has?Math.hypot(cell.windX,cell.windZ):0;

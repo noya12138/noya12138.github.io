@@ -1,4 +1,4 @@
-import {validLeafTone,legacyLeafTone,mixLeafTone,airLeafTone,groundLeafTone} from "./island-leaf-tone.js?v=0.1.4.1";
+import {validLeafTone,legacyLeafTone,mixLeafTone,airLeafTone,groundLeafTone} from "./island-leaf-tone.js?v=0.1.4.2";
 // Conservative leaf litter and soil organic nutrient stores (kg C/N).
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const fields=["humusC","humusN","freshLeafC","freshLeafN","agedLeafC","agedLeafN"];

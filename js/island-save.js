@@ -1,4 +1,4 @@
-import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=0.1.4.1";
+import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=0.1.4.2";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
 // last verified checkpoint separately, and never overwrite a newer tab's save.

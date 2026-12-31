@@ -1,4 +1,4 @@
-# noya12138.github.io - 0.1.4.1
+# noya12138.github.io - 0.1.4.2
 
 A self-contained 2D homepage and accelerated miniature 3D ecological sandbox.
 
@@ -337,3 +337,11 @@ The four original letter masks, foundations, door locations, Y transfer girders 
 ## Compact refinement 0.1.4.1
 
 Shed foliage captures the source canopy's linear color at shedding, transports that appearance with the actual litter C/N, and preserves it after landing and fresh-litter drift. Aging changes the litter toward brown; narrow needles and broad leaves retain distinct shapes. Natural item leaves carry the source tone too. The pet is resculpted with visible continuous body/head shape, region-colored down, layered folded wings, spatulate bill, expressive eyes and rounded webbed feet. Pointer-anchored wheel zoom allows close observation while the default view and physical scale are preserved. The artificial winter hut is replaced with a shallow exposed grass/leaf/down ground nest; separate outdoor finite resident water and grain bowls have passive ambient exchange and no heater. Old roof water/snow is returned conservatively to ground, and obsolete hut colliders are removed on restore. Realism takes priority over guaranteeing animal survival.
+
+## Calendar, residents and living turf 0.1.4.2
+
+The independent Gregorian island calendar begins at 0000-04-15 (the original spring start), with correctly handled years 0–99, leap days and month/year rollover. Existing elapsed day indices, saved inventories and progress are preserved. Solar/lunar and seasonal computations use the same date constructor. Residents walk at mechanically converted human paces, with stride tied to stature and actual travel, weather/slope/fatigue effects, and an accepted trip finishes even when the accelerated 30-second calendar day makes the nominal work window impossible. Local travel needs use the mechanical clock, indoor/off-island activity the calendar clock.
+
+Grass establishment varies coherently with site quality; canopy growth draws actual water, C and N, roots remobilize reserves, and seed dormancy, wind-biased dispersal, competition and flood/drought/trampling govern recruitment. The renderer uses a stable jittered grid of potential tillers; actual living biomass sets local coverage and height, including true exposed soil. No random reshuffling, forced germination or added nutrient stocks. Native donor/receiver bounds eliminate sub-ULP groundwater transfer underflow without changing audit tolerances.
+
+Growth audit: herb growth and reproduction, grass shoots/roots/seeds, woody organs/seasonal canopy, soil moss/microbes and pooled aquatic life are represented. The duck has metabolic body/reserve condition and mortality/decomposition but not a juvenile-to-adult morphology or reproductive lifecycle; fish are pooled biomass proxies rather than individual aging fish, residents are not growing/aging humans. The model is still reduced-order, not measured ecology.

@@ -1,8 +1,9 @@
-import {solarPosition} from "./island-environment.js?v=0.1.4.1";
-import {WORLD} from "./island-core.js?v=0.1.4.1";
+import {utcDate,formatYear} from "./island-date.js?v=0.1.4.2";
+import {solarPosition} from "./island-environment.js?v=0.1.4.2";
+import {WORLD} from "./island-core.js?v=0.1.4.2";
 // Independent, deterministic Gregorian island calendar and regional weather.
 // 30 seconds of active simulation = one simulated day; no wall-clock dependency.
-export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=Date.UTC(2026,3,15),INITIAL_PHASE=.34;
+export const DAY_SECONDS=WORLD.activeSecondsPerDay,DAY_MS=WORLD.calendarSecondsPerDay*1000,EPOCH_MS=utcDate(0,3,15),INITIAL_PHASE=.34;
 export const SEASONS=Object.freeze(["spring","summer","autumn","winter"]);
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=C(x);return x*x*(3-2*x);},mix=(a,b,f)=>a+(b-a)*f;
 const temp=[-7,-5,7,14,20,24,27,25,20,12,4,-6],length=[.37,.43,.50,.55,.60,.65,.64,.59,.52,.47,.41,.38],wet=[.38,.40,.55,.61,.65,.70,.75,.68,.46,.40,.47,.42];
@@ -11,26 +12,26 @@ export const seasonOfMonth=m=>m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=1
 function dateParts(time){const d=new Date(time);if(!Number.isFinite(d.valueOf()))throw Error("Calendar date out of range");return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),weekday:d.getUTCDay()};}
 export function islandCalendar(seconds,offsetDays=0){
  const elapsed=INITIAL_PHASE+seconds/DAY_SECONDS,index=Math.floor(elapsed)+offsetDays,phase=elapsed-Math.floor(elapsed),date=dateParts(EPOCH_MS+index*DAY_MS),minutes=Math.min(1439,Math.floor(phase*1440+1e-8));
- return {...date,dayIndex:index,phase,hour:Math.floor(minutes/60),minute:minutes%60,date:date.year+"-"+pad(date.month)+"-"+pad(date.day),clock:pad(Math.floor(minutes/60))+":"+pad(minutes%60),season:seasonOfMonth(date.month)};
+ return {...date,dayIndex:index,phase,hour:Math.floor(minutes/60),minute:minutes%60,date:formatYear(date.year)+"-"+pad(date.month)+"-"+pad(date.day),clock:pad(Math.floor(minutes/60))+":"+pad(minutes%60),season:seasonOfMonth(date.month)};
 }
 const mid={spring:[3,15],summer:[6,15],autumn:[9,15],winter:[0,15]}; // zero-based months: Apr/Jul/Oct/Jan.
 export function seasonOffset(seconds,offset,season){
- const c=islandCalendar(seconds,offset),[m,d]=mid[season];let goal=Date.UTC(c.year,m,d),now=EPOCH_MS+c.dayIndex*DAY_MS;if(goal<now){if(c.season===season)return offset;goal=Date.UTC(c.year+1,m,d);}
+ const c=islandCalendar(seconds,offset),[m,d]=mid[season];let goal=utcDate(c.year,m,d),now=EPOCH_MS+c.dayIndex*DAY_MS;if(goal<now){if(c.season===season)return offset;goal=utcDate(c.year+1,m,d);}
  return offset+Math.round((goal-now)/DAY_MS);
 }
 export function migrateCalendar(seconds,season){
- const oldYear=Math.floor(seconds/240),[m,d]=mid[season]||mid.spring,year=2026+oldYear,target=Date.UTC(year+(season==="winter"?1:0),m,d),current=EPOCH_MS+Math.floor(INITIAL_PHASE+seconds/DAY_SECONDS)*DAY_MS;
+ const oldYear=Math.floor(seconds/240),[m,d]=mid[season]||mid.spring,year=oldYear,target=utcDate(year+(season==="winter"?1:0),m,d),current=EPOCH_MS+Math.floor(INITIAL_PHASE+seconds/DAY_SECONDS)*DAY_MS;
  return Math.round((target-current)/DAY_MS);
 }
 function between(c,monthValues){
- const current=Date.UTC(c.year,c.month-1,c.day)+c.phase*DAY_MS,center=Date.UTC(c.year,c.month-1,15),prev=current<center;
- const a=prev?Date.UTC(c.year,c.month-2,15):center,b=prev?center:Date.UTC(c.year,c.month,15),i=prev?(c.month+10)%12:c.month-1,j=(i+1)%12;
+ const current=utcDate(c.year,c.month-1,c.day)+c.phase*DAY_MS,center=utcDate(c.year,c.month-1,15),prev=current<center;
+ const a=prev?utcDate(c.year,c.month-2,15):center,b=prev?center:utcDate(c.year,c.month,15),i=prev?(c.month+10)%12:c.month-1,j=(i+1)%12;
  return mix(monthValues[i],monthValues[j],smooth((current-a)/(b-a)));
 }
 export function climateProfile(c){return {temp:between(c,temp),dayLength:solarPosition(c).dayLength,wetness:between(c,wet)};}
 export function seasonalBlend(c){
- const t=Date.UTC(c.year,c.month-1,c.day)+c.phase*DAY_MS,centers=[];
- for(let y=c.year-1;y<=c.year+1;y++)for(const s of SEASONS){const [m,d]=mid[s];centers.push({name:s,t:Date.UTC(y,m,d)});}centers.sort((a,b)=>a.t-b.t);
+ const t=utcDate(c.year,c.month-1,c.day)+c.phase*DAY_MS,centers=[];
+ for(let y=c.year-1;y<=c.year+1;y++)for(const s of SEASONS){const [m,d]=mid[s];centers.push({name:s,t:utcDate(y,m,d)});}centers.sort((a,b)=>a.t-b.t);
  let i=centers.findIndex(x=>x.t>t);if(i<=0)i=1;const a=centers[i-1],b=centers[i];
  return {a:a.name,b:b.name,f:smooth((t-a.t)/(b.t-a.t))};
 }

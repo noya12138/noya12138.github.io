@@ -1,13 +1,14 @@
+import {utcDate} from "./island-date.js?v=0.1.4.2";
 // Physically motivated environmental laws in SI; reference-volume and active
 // time conversion is explicit. Coefficients are effective, not field-calibrated.
-import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=0.1.4.1";
-import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.4.1";
+import {WORLD,CALENDAR_RATE,VELOCITY_TO_MS,toMeters,SOIL_PROFILE} from "./island-core.js?v=0.1.4.2";
+import {compensatedAdd,emptyCorrection,restoreCorrection,stableSum} from "./island-numerics.js?v=0.1.4.2";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),R=Math.PI/180;
 export const ENV=Object.freeze({latitudeDeg:42,longitudeDeg:0,solarConstant:1361,stefanBoltzmann:5.670374419e-8,airHeatCapacity:5e6,waterDensity:1000,hydraulicSecondsPerActiveSecond:CALENDAR_RATE,referenceThermalFlux:WORLD.fieldArea*WORLD.lengthMeters**2*CALENDAR_RATE/WORLD.thermalJ});
 // NOAA fractional-year series; local mean solar clock at a fictitious meridian.
 // x east, y up, z south. Geometric direction and apparent day length separated.
 export function solarPosition(cal,phase=cal.phase,latitude=ENV.latitudeDeg){
- const start=Date.UTC(cal.year,0,1),days=(Date.UTC(cal.year+1,0,1)-start)/86400000,n=(Date.UTC(cal.year,cal.month-1,cal.day)-start)/86400000;
+ const start=utcDate(cal.year,0,1),days=(utcDate(cal.year+1,0,1)-start)/86400000,n=(utcDate(cal.year,cal.month-1,cal.day)-start)/86400000;
  const g=2*Math.PI/days*(n+phase-.5),decl=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
  const equation=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
  const lat=latitude*R,h=(phase-.5+equation/1440)*2*Math.PI,sinE=Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos(h);

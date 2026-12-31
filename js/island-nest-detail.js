@@ -1,7 +1,7 @@
 // Natural duck ground nest: dry grass, rushes, leaf litter and a thin down
 // lining. Soft nest material is not a wall, roof, protected room or food pool.
 // The two occasional human supply bowls are a separate object and location.
-import {REFUGE} from "./island-refuge.js?v=0.1.4.1";
+import {REFUGE} from "./island-refuge.js?v=0.1.4.2";
 
 export function createNestDetail(THREE){
   const group=new THREE.Group(),supplyGroup=new THREE.Group();

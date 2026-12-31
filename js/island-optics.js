@@ -1,6 +1,7 @@
+import {utcDate} from "./island-date.js?v=0.1.4.2";
 // Reduced-order rendering optics, read-only with respect to the world.
 // Coefficients are visual equivalents, not a spectral radiative-transfer solver.
-import {saturationDensity} from "./island-environment.js?v=0.1.4.1";
+import {saturationDensity} from "./island-environment.js?v=0.1.4.2";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),R=Math.PI/180;
 export const WATER_IOR=1.333;
 export function fresnelSchlick(cosine,ior=WATER_IOR){const f=((ior-1)/(ior+1))**2;return f+(1-f)*(1-C(cosine))**5;}
@@ -16,8 +17,8 @@ export function beerLambert(extinction,depth,cosine=1){return extinction.map(k=>
 export function encodeBedHeight(h,min=-1.5,max=.8){const q=Math.round(C((h-min)/(max-min))*65535);return [q>>>8,q&255];}
 export function decodeBedHeight(r,g,min=-1.5,max=.8){return min+(max-min)*(r*256+g)/65535;}
 export function moonGeometry(calendar,phase,solar,latitude=42){
- const epoch=Date.UTC(2000,0,6,18,14),date=Date.UTC(calendar.year,calendar.month-1,calendar.day)+phase*86400000,age=((date-epoch)/86400000/29.530588853%1+1)%1,elong=age*2*Math.PI;
- const day=(date-Date.UTC(calendar.year,0,1))/86400000,lambda=(day-79)*2*Math.PI/365.2422+elong;
+ const epoch=utcDate(2000,0,6,18,14),date=utcDate(calendar.year,calendar.month-1,calendar.day)+phase*86400000,age=((date-epoch)/86400000/29.530588853%1+1)%1,elong=age*2*Math.PI;
+ const day=(date-utcDate(calendar.year,0,1))/86400000,lambda=(day-79)*2*Math.PI/365.2422+elong;
  const dec=Math.asin(C(Math.sin(23.44*R)*Math.sin(lambda)+.089*Math.sin((date-epoch)/86400000*2*Math.PI/27.212),-1,1));
  const hour=(phase-.5+(solar?.equationMinutes||0)/1440)*2*Math.PI-elong,lat=latitude*R;
  const y=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour),x=-Math.cos(dec)*Math.sin(hour),north=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(hour);
