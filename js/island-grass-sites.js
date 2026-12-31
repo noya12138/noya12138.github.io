@@ -1,7 +1,7 @@
 // Stable potential grass crowns. Slots are visual samples of living turf,
 // never extra carbon, water, seeds, or guaranteed surviving plants.
-import {seededRandom} from "./island-detail.js?v=0.1.10.2";
-import {REFUGE,clamp,trailZ,treeSpecs,buildingZones,dist,pondFactor,onIsland,terrainHeight} from "./island-world.js?v=0.1.10.2";
+import {seededRandom} from "./island-detail.js?v=0.1.10.3";
+import {REFUGE,clamp,trailZ,treeSpecs,buildingZones,dist,pondFactor,onIsland,terrainHeight} from "./island-world.js?v=0.1.10.3";
 
 export const GRASS_TUFT_CAPACITY=2**15;
 const spacing=.080,cols=Math.ceil(15.7/spacing),rows=Math.ceil(9.44/spacing);

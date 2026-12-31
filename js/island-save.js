@@ -1,4 +1,4 @@
-import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=0.1.10.2";
+import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=0.1.10.3";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
 // last verified checkpoint separately, and never overwrite a newer tab's save.
@@ -38,19 +38,25 @@ export function createIslandSave(storage){
     if(initial!==null||backup!==null)blocked=true;
     return blocked?"Save unavailable · existing data retained":"Local autosave ready";
   }
-  function save(world,{force=false}={}){
+  function commitEncoded(next,currentRevision,{force=false}={}){
     if(blocked)return {ok:false,message:"Autosave paused · stored data protected"};
-    if(!world.snapshot().physics?.enabled)return {ok:false,message:"Waiting for 3D world"};
-    if(!force&&world.snapshot().revision===revision)return {ok:true,skipped:true};
+    if(!Number.isSafeInteger(currentRevision)||typeof next!=="string"||next.length>LIMIT*1.3)return {ok:false,message:"Invalid checkpoint · previous save retained"};
+    if(currentRevision<revision||!force&&currentRevision===revision)return {ok:true,skipped:true};
     try{
       if(storage.getItem(SAVE_KEY)!==initial){blocked=true;return {ok:false,message:"Autosave paused · another tab saved"};}
-      const next=encodeCheckpoint(world.saveState());
-      // Backup failure (quota, security) must not destroy the current save.
       if(lastGood!==null&&storage.getItem(BACKUP_KEY)!==lastGood)storage.setItem(BACKUP_KEY,lastGood);
       storage.setItem(SAVE_KEY,next);
-      lastGood=initial=next;revision=world.snapshot().revision;
+      lastGood=initial=next;revision=currentRevision;
       return {ok:true,message:"Saved locally · "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})};
     }catch{return {ok:false,message:"Autosave failed · previous save retained"};}
   }
-  return {options,accept,save};
+  function save(world,{force=false}={}){
+    if(blocked)return {ok:false,message:"Autosave paused · stored data protected"};
+    const state=world.snapshot();
+    if(!state.physics?.enabled)return {ok:false,message:"Waiting for 3D world"};
+    if(!force&&state.revision===revision)return {ok:true,skipped:true};
+    try{return commitEncoded(encodeCheckpoint(world.saveState()),state.revision,{force});}
+    catch{return {ok:false,message:"Autosave failed · previous save retained"};}
+  }
+  return {options,accept,save,commitEncoded};
 }

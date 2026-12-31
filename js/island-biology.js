@@ -1,7 +1,7 @@
-import {soilNutrientProfile} from "./island-soil-nutrients.js?v=0.1.10.2";
+import {soilNutrientProfile} from "./island-soil-nutrients.js?v=0.1.10.3";
 // Reduced-order carbon and physiology. All carbon pools in kg C, time is
 // accelerated; the rates are illustrative, not calibrated plant/duck biology.
-import {waterLimitedCarbon} from "./island-ecology-rates.js?v=0.1.10.2";
+import {waterLimitedCarbon} from "./island-ecology-rates.js?v=0.1.10.3";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const organKeys=["leaf","root","stem","reserve","fruit"];
 export const HERB_CN=15,TREE_CN=25,FOOD_CN=12;

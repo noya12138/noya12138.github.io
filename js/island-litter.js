@@ -1,6 +1,6 @@
-import {WORLD} from './island-core.js?v=0.1.10.2';
-import {soilNutrientProfile} from "./island-soil-nutrients.js?v=0.1.10.2";
-import {validLeafTone,legacyLeafTone,mixLeafTone,airLeafTone,groundLeafTone} from "./island-leaf-tone.js?v=0.1.10.2";
+import {WORLD} from './island-core.js?v=0.1.10.3';
+import {soilNutrientProfile} from "./island-soil-nutrients.js?v=0.1.10.3";
+import {validLeafTone,legacyLeafTone,mixLeafTone,airLeafTone,groundLeafTone} from "./island-leaf-tone.js?v=0.1.10.3";
 // Conservative leaf litter and soil organic nutrient stores (kg C/N).
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const HUMUS_TURNOVER_PER_YEAR=.025;
