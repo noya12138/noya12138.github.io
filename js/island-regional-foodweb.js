@@ -3,7 +3,7 @@
 // An effective dissolved CO2 pool (not full carbonate chemistry), O2 gas
 // exchange and soil pore gas limit actual respiration. Light is partitioned
 // once, so algal chemical energy is not an extra energy source.
-import {createFluxBatch} from "./island-control-volume.js?v=control-1";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.1.0";
 const J=39e6,OX=32/12,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const pools=["algae","prey","aquaticMicrobe","waterDetritus","soilMicrobe"];
 export const FOODWEB_FIELDS=Object.freeze([

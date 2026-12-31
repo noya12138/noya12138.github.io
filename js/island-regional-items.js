@@ -1,10 +1,9 @@
 // Small solid objects with SI gravity, resolved impact restitution, Coulomb
 // tangential friction, terrain-supported rest and floating light material.
 // Discrete energy loss is independently checked against contact work. The
-// regional scene uses a reduced-order sphere/collision solver, not Rapier
-// rigid-body claims for these new objects; old layouts retain Rapier.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
-import {GRAVITY} from "./island-terrain-energy.js?v=control-1";
+// regional scene uses a dimensional reduced-order sphere/contact solver.
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.1.0";
 const KEYS=[["itemMass","solidMass"],["itemC","carbon"],["itemWE","water"],["itemN","nitrogen"],["itemP","phosphorus"],["itemChemical","energy"],["itemH","energy",1],["itemG","energy",1],["itemK","energy"],["itemPx","momentumX",1],["itemPz","momentumZ",1]];
 export const ITEM_FIELDS=Object.freeze(KEYS.map(([name,group,signed])=>({name,group,...(signed?{nonnegative:false}:{})})));
 const names=KEYS.map(v=>v[0]),mass=s=>s.itemMass+s.itemC+s.itemWE+s.itemN+s.itemP,sq=v=>v[0]**2+v[1]**2+v[2]**2,clamp=(a,l,h)=>Math.min(h,Math.max(l,a));
@@ -21,7 +20,7 @@ function material(kind,T){
  const stone=kind==="stone",seed=kind==="seed",C=stone?0:seed?.0018:.0028,s={itemMass:stone?.028:0,itemC:C,itemWE:1.5*C,itemN:C/25,itemP:C/200,itemChemical:C*39e6,itemH:(stone?.028*800:1.5*C*4186)*T,itemG:0,itemK:0,itemPx:0,itemPz:0};return {stores:s,radius:stone?.014:seed?.012:.022,density:stone?2700:seed?700:350,restitution:stone?.22:.10,friction:stone?.56:.48};
 }
 export function createRegionalItems({terrain,columns,schema,agents}){
- const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),sampler=regionGroundSampler(terrain),batch=createFluxBatch(schema.length,256,2048),items=[];let serial=0,time=0;
+ const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),sampler=regionGroundSampler(terrain),batch=createFluxBatch(schema.length,256,2048),items=[],histories=new Map();let serial=0,time=0;
  function packet(a,b,s,tag){const ks=[],q=[];for(const name in s){if(s[name]){ks.push(k[name]);q.push(s[name]);}}if(ks.length)batch.add(a,b,ks,q,tag);}
  function commit(){if(batch.view().size)columns.ledger.stepBatch(batch);batch.reset();}
  function support(o,x,z){const s=sampler(x,z);if(!s)return null;const depth=f.surfaceWater[s.cell]/1000;if(o.density<1000&&depth>o.radius*2){return {...s,height:Math.max(s.height,s.height+depth-o.radius*o.density/1000),normal:[0,1,0],slope:0};}return s;}
@@ -31,9 +30,10 @@ export function createRegionalItems({terrain,columns,schema,agents}){
  }
  // Exact ballistic integration, bisection of first contact with the same
  // triangulated terrain projected by the GPU. No force/energy boost at impact.
- function physical(o,dt){
+ function physical(o,dt,trace){
   const M=mass(o.stores);let heat=0,remaining=dt,oldEnergy=o.stores.itemG+o.stores.itemK,steps=0;
   while(remaining>1e-8&&steps++<20000){
+   const elapsed=dt-remaining;if(steps===1||elapsed-(trace.at(-1)?.[0]??-1)>=.048)trace.push([elapsed,o.x,o.y,o.z]);
    const s=support(o,o.x,o.z);if(!s)return {heat,escaped:true};
    const floor=s.height+o.radius,speed=Math.sqrt(sq(o.v));
    if(o.rest&&Math.abs(o.y-floor)<1e-5&&s.slope<=o.friction){break;}
@@ -70,14 +70,15 @@ export function createRegionalItems({terrain,columns,schema,agents}){
    if(lo<h-1e-6)remaining+=h-lo;
   }
   if(steps>=20000)throw Error("Regional item substep budget exceeded");
+  const end=dt-remaining;if(end>(trace.at(-1)?.[0]??-1))trace.push([end,o.x,o.y,o.z]);if(dt>end)trace.push([dt,o.x,o.y,o.z]);
   const delta=.5*M*sq(o.v)+M*GRAVITY*o.y-oldEnergy;
   if(Math.abs(delta+heat)>Math.max(1e-6,Math.abs(oldEnergy)*1e-6))throw Error("Unresolved solid contact work");
   return {heat:-delta,escaped:false};
  }
  function step(dt){
-  time+=dt;
+  time+=dt;histories.clear();
   for(let j=items.length-1;j>=0;j--){const o=items[j],old=o.cell;o.age+=dt;const duck=agents.views().find(a=>a.kind==="duck");
-   if(o.held&&(!duck?.alive||duck.away||o.carryAge>95)){o.held=false;o.rest=false;o.grounded=false;o.v=[0,0,0];}
+   if(o.held&&(!duck?.alive||o.carryAge>95)){o.held=false;o.rest=false;o.grounded=false;o.v=[0,0,0];}
    if(o.held){
      o.carryAge+=dt;const y=duck.y+.38,deltaG=mass(o.stores)*GRAVITY*y-o.stores.itemG,work=Math.max(0,deltaG)+mass(o.stores)*2*Math.hypot(duck.x-o.x,duck.z-o.z);
      if(!agents.canWork("duck-1",work)){o.held=false;o.rest=false;o.grounded=false;}else{
@@ -85,7 +86,7 @@ export function createRegionalItems({terrain,columns,schema,agents}){
       if(agents.performItemWork("duck-1",work,deltaG)){o.x=duck.x;o.z=duck.z;o.y=y;o.stores.itemG+=deltaG;continue;}o.held=false;o.rest=false;o.grounded=false;
      }
    }
-   const result=physical(o,dt),M=mass(o.stores),newG=M*GRAVITY*o.y,newK=.5*M*sq(o.v),dG=newG-o.stores.itemG,dK=newK-o.stores.itemK,loss=-(dG+dK);
+   const trace=[];histories.set(o.id,trace);const result=physical(o,dt,trace),M=mass(o.stores),newG=M*GRAVITY*o.y,newK=.5*M*sq(o.v),dG=newG-o.stores.itemG,dK=newK-o.stores.itemK,loss=-(dG+dK);
    if(Math.abs(loss-result.heat)>1e-5)throw Error("Solid impact heat check failed");
    const px=M*o.v[0],pz=M*o.v[2],dx=px-o.stores.itemPx,dz=pz-o.stores.itemPz;packet(o.cell,o.cell,{itemG:dG,itemK:dK,itemPx:dx,itemPz:dz,groundPx:-dx,groundPz:-dz,surfaceH:loss});commit();o.stores.itemG=newG;o.stores.itemK=newK;o.stores.itemPx=px;o.stores.itemPz=pz;
    const next=sampler(o.x,o.z);
@@ -103,9 +104,9 @@ export function createRegionalItems({terrain,columns,schema,agents}){
   }
   return views();
  }
- function views(){return items.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,z:o.z,cell:o.cell,radius:o.radius,held:o.held,rest:o.rest}));}
+ function views({motion=false}={}){return items.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,z:o.z,cell:o.cell,radius:o.radius,held:o.held,rest:o.rest,...(motion?{trace:histories.get(o.id)??[]}: {})}));}
  function audit(){let max=0,energy=0;const sum=new Map();for(const o of items){const m=mass(o.stores);energy=Math.max(energy,Math.abs(o.stores.itemG-m*GRAVITY*o.y),Math.abs(o.stores.itemK-.5*m*sq(o.v)),Math.abs(o.stores.itemPx-m*o.v[0]),Math.abs(o.stores.itemPz-m*o.v[2]));const q=sum.get(o.cell)??Object.fromEntries(names.map(k=>[k,0]));for(const k of names)q[k]+=o.stores[k];sum.set(o.cell,q);}for(const k of names)for(let i=0;i<f[k].length;i++)max=Math.max(max,Math.abs(f[k][i]-(sum.get(i)?.[k]??0)));return {count:items.length,maxRecordError:max,mechanicalError:energy};}
  function save(){return {version:1,serial,time,items:structuredClone(items)};}
- function restore(s){if(s?.version!==1||!Number.isSafeInteger(s.serial)||s.serial<0||!Array.isArray(s.items)||s.items.length>128)throw Error("Invalid item checkpoint");items.splice(0,items.length,...structuredClone(s.items));serial=s.serial;time=s.time;const a=audit();if(a.maxRecordError>1e-7||a.mechanicalError>1e-7)throw Error("Item checkpoint mismatch");}
+ function restore(s){if(s?.version!==1||!Number.isSafeInteger(s.serial)||s.serial<0||!Array.isArray(s.items)||s.items.length>128)throw Error("Invalid item checkpoint");histories.clear();items.splice(0,items.length,...structuredClone(s.items));serial=s.serial;time=s.time;const a=audit();if(a.maxRecordError>1e-7||a.mechanicalError>1e-7)throw Error("Item checkpoint mismatch");}
  return {drop,step,views,audit,save,restore};
 }

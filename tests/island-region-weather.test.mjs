@@ -19,9 +19,9 @@ for (const season of ["spring","summer","autumn","winter"]) test("regional seaso
  console.log({season,air:weather.regionalTemp,rainKg:rain,snowKg:snow});
 });
 
-test("regional hydraulic precision setting preserves older saves and validates new choices",()=>{
- const old={season:"auto",weather:"auto",time:"auto",intensity:"auto",offsetDays:0};
- const d=regionalSettings(old,{},0);assert.equal(d.hydraulicStep,"2");
+test("regional hydraulic precision setting validates choices",()=>{
+ const initial={...REGION_DEFAULTS};
+ const d=regionalSettings(initial,{},0);assert.equal(d.hydraulicStep,"2");
  const fine=regionalSettings(d,{hydraulicStep:"0.25"},0);assert.equal(fine.hydraulicStep,"0.25");
  assert.throws(()=>regionalSettings(d,{hydraulicStep:"0.001"},0),/Invalid/);
 });

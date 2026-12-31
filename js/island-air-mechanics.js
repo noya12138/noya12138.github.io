@@ -2,8 +2,8 @@
 // unresolved velocity variance to sensible heat, not loss of total energy.
 // The resolved mean advection uses a conservative uniform-translation remap;
 // it is not a pressure-resolving atmospheric CFD model.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
-import {beamAirStep,mechanicalEnergy} from "./island-mechanics.js?v=control-1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
+import {beamAirStep,mechanicalEnergy} from "./island-mechanics.js?v=0.0.1.0";
 export const AIR_MECHANICAL_FIELDS=Object.freeze([
  {name:"airPx",group:"momentumX",nonnegative:false},{name:"airPz",group:"momentumZ",nonnegative:false},{name:"airK",group:"energy"},
  {name:"groundPx",group:"momentumX",nonnegative:false},{name:"groundPz",group:"momentumZ",nonnegative:false},

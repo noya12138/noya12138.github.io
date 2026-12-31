@@ -1,8 +1,8 @@
 // Roof, wall and indoor thermal storage share the conserved regional ledger.
 // Each actual roof footprint cell represents one square metre of envelope,
 // with finite structure mass and thermal capacity, roof water/ice and drain.
-import {createFluxBatch} from "./island-control-volume.js?v=control-1";
-import {GRAVITY} from "./island-terrain-energy.js?v=control-1";
+import {createFluxBatch} from "./island-control-volume.js?v=0.0.1.0";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.1.0";
 export const BUILD_FIELDS=Object.freeze([
  {name:"buildingMass",group:"solidMass"},{name:"buildingH",group:"energy",nonnegative:false},{name:"buildingG",group:"energy",nonnegative:false},
  {name:"roofWater",group:"water"},{name:"roofIce",group:"water"},{name:"roofH",group:"energy",nonnegative:false}
@@ -17,7 +17,7 @@ export function buildingGeometry(terrain,initialTemp=15){
    owner[c]=b;cover[c]=1;roofHeight[c]=p.height+.3;initial.buildingMass[c]=600;initial.buildingH[c]=600*solidCp*initialTemp;initial.buildingG[c]=GRAVITY*600*(terrain.elevation[c]+p.height*.5);area++;
   }
  }
- return {cover,roofHeight,owner,initial,area,count:terrain.buildings.length};
+ return {cover,roofHeight,owner,homes:terrain.buildings.map(p=>p.cell),elevation:terrain.elevation,initial,area,count:terrain.buildings.length};
 }
 export function createRegionalBuildings({columns,schema,geometry}){
  const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),cells=[];for(let i=0;i<geometry.cover.length;i++)if(geometry.cover[i])cells.push(i);
@@ -28,7 +28,7 @@ export function createRegionalBuildings({columns,schema,geometry}){
  function temperature(i){return f.buildingMass[i]>0?f.buildingH[i]/(solidCp*f.buildingMass[i]):columns.local("surface",i).T;}
  function roofTemperature(i){const m=f.roofWater[i],ice=f.roofIce[i],h=f.roofH[i],c=CP*m+CI*ice;return c>0?(h+LF*ice)/c:temperature(i);}
  function advance(dt){
-   let sensible=0,evaporationKg=0,drainKg=0;
+   let sensible=0,evaporationKg=0,drainKg=0,cisternKg=0;
    for(const i of cells){
     const a=temperature(i),b=columns.airTemp(i),s=columns.local("surface",i),cap=solidCp*f.buildingMass[i],airCap=1005*columns.dryMass(i)+1850*f.vapor[i],soilCap=columns.mat.surface+CP*s.liquid+CI*s.ice;
     const q1=(a-b)/(1/cap+1/airCap)*Math.min(.4,-Math.expm1(-2.8*(1/cap+1/airCap)*dt)),q2=(a-s.T)/(1/cap+1/soilCap)*Math.min(.4,-Math.expm1(-.7*(1/cap+1/soilCap)*dt));
@@ -40,9 +40,13 @@ export function createRegionalBuildings({columns,schema,geometry}){
      // Retain only a small water film; vaporization is energy limited.
      const deficit=Math.max(0,(610.94*Math.exp(17.625*a/(243.04+a)))/(461.5*(a+273.15))*columns.airVolume-f.vapor[i]),kg=Math.min(m,deficit,m*CP*r/(LV+CV*r),dt*.00008*Math.max(0,r-a+3)),h=kg*(LV+CV*r);if(kg>0){transfer(i,"roofWater","vapor","roofH","airH",kg,h);evaporationKg+=kg;}
    }commit();columns.airMechanics?.massExchange({cells});columns.gravity?.reconcile({heat:"airH",only:["roof","air"],cells});columns.equilibrate(cells);
-   for(const i of cells){const m=Math.max(0,f.roofWater[i]-.2)*(-Math.expm1(-dt/80)),h=m*CP*roofTemperature(i);transfer(i,"roofWater","surfaceWater","roofH","surfaceH",m,h);drainKg+=m;}
-   commit();columns.gravity?.reconcile({heat:"surfaceH",only:["roof","surface"],passive:true,cells});columns.equilibrate(cells);
-   return {count:geometry.count,roofArea:geometry.area,sensibleJ:sensible,evaporationKg,drainKg};
+   const collected=[],room=geometry.homes.map(i=>Math.max(0,300-f.pantryWater[i]));
+   for(const i of cells){const m=Math.max(0,f.roofWater[i]-.2)*(-Math.expm1(-dt/80)),T=roofTemperature(i),owner=geometry.owner[i],home=geometry.homes[owner],q=Math.min(m*.65,room[owner]),g=GRAVITY*q*(geometry.elevation[home]+1),h=q*CP*T;
+    if(q>0){batch.add(i,i,[k.roofWater,k.roofH,k.pantryWater,k.pantryH,k.pantryG,k.surfaceH],[-q,-h,q,h,g,-g]);room[owner]-=q;cisternKg+=q;if(i!==home)collected.push({i,home,q,h,g});}
+    transfer(i,"roofWater","surfaceWater","roofH","surfaceH",m-q,(m-q)*CP*T);drainKg+=m-q;}
+   commit();for(const o of collected)batch.add(o.i,o.home,[k.pantryWater,k.pantryH,k.pantryG],[o.q,o.h,o.g]);commit();
+   columns.gravity?.reconcile({heat:"surfaceH",only:["roof","surface"],passive:true,cells});columns.equilibrate(cells);
+   return {count:geometry.count,roofArea:geometry.area,sensibleJ:sensible,evaporationKg,drainKg,cisternKg};
  }
  return {geometry,cells,temperature,roofTemperature,advance};
 }

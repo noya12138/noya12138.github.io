@@ -2,8 +2,8 @@
 // same spatial ledger and checked against it. Coarse locomotion starts/ends at
 // rest each interval: explicit metabolic cost of distance and elevation gain,
 // dissipated as body/environment heat; no free motion or direct user control.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
-import {GRAVITY} from "./island-terrain-energy.js?v=control-1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.1.0";
 const J=39e6,OX=32/12,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const fields=(prefix,pairs)=>pairs.map(([name,group,signed])=>({name:prefix+name,group,...(signed?{nonnegative:false}:{})}));
 const animalPairs=[["BodyC","carbon"],["ReserveC","carbon"],["Water","water"],["WE","water"],["N","nitrogen"],["P","phosphorus"],["Inert","solidMass"],["Chemical","energy"],["H","energy",1],["G","energy",1]];
@@ -27,21 +27,21 @@ function stockFor(kind,z){
 const pantryMass=s=>s.pantryC+s.pantryWE+s.pantryWater+s.pantryN+s.pantryP;
 function provisions(c,z,water=2.5,ambient=15){const s={pantryC:c,pantryWE:c*1.5,pantryWater:water,pantryN:c/25,pantryP:c/200,pantryChemical:J*c,pantryH:(1.5*c+water)*CP*ambient,pantryG:0};s.pantryG=GRAVITY*pantryMass(s)*(z+1);return s;}
 export function initialRegionalAgents(t,initialTemp=15){
- const n=t.count,initial=Object.fromEntries(AGENT_FIELDS.map(p=>[p.name,new Float64Array(n)])),agents=[],gate=t.route.at(-1)??-1,roadStart=t.route[0]??-1;
- const add=(id,kind,cell,home=-1,route=[])=>{const stores=stockFor(kind,t.elevation[cell]);if(kind==="duck"&&initialTemp>=0){const depth=(t.waterDepths?.surface?.[cell]??0)+(t.waterDepths?.pool?.[cell]??0);stores.animalG=GRAVITY*mass(stores)*(t.elevation[cell]+Math.max(0,depth-mass(stores)/(1000*.035))+.18);}const a={id,kind,cell,home,route,routeIndex:0,away:false,supplyPending:false,alive:true,health:1,deprivation:0,carry:0,yaw:0,trail:[cell],action:kind==="duck"?"Exploring":"At home",stores};agents.push(a);for(const k of AK)initial[k][cell]+=stores[k];};
+ const n=t.count,initial=Object.fromEntries(AGENT_FIELDS.map(p=>[p.name,new Float64Array(n)])),agents=[],roadStart=t.route[0]??-1;
+ const add=(id,kind,cell,home=-1,route=[])=>{const stores=stockFor(kind,t.elevation[cell]);if(kind==="duck"&&initialTemp>=0){const depth=(t.waterDepths?.surface?.[cell]??0)+(t.waterDepths?.pool?.[cell]??0);stores.animalG=GRAVITY*mass(stores)*(t.elevation[cell]+Math.max(0,depth-mass(stores)/(1000*.035))+.18);}const a={id,kind,cell,home,route,routeIndex:0,alive:true,health:1,deprivation:0,carry:0,yaw:0,trail:[cell],distanceMeters:0,motionSeconds:0,goal:null,goalReason:null,recent:[],decision:0,action:kind==="duck"?"Exploring":"At home",stores};agents.push(a);for(const k of AK)initial[k][cell]+=stores[k];};
  const dry=(a,b)=>!t.poolCover[b]&&Math.abs(t.elevation[b]-t.elevation[a])<.55;
  for(let i=0;i<t.buildings.length;i++){const home=t.buildings[i].cell,link=roadStart>=0?findPath(t,home,roadStart,dry):[home],route=link.at(-1)===roadStart?[...link,...t.route.slice(1)]:[home];for(let j=0;j<2;j++)add("resident-"+(i*2+j+1),"resident",home,home,route);
-   const provision=provisions(1.2,t.elevation[home],20,initialTemp);for(const k of PK)initial[k][home]+=provision[k];
+   const provision=provisions(5,t.elevation[home],80,initialTemp);for(const k of PK)initial[k][home]+=provision[k];
  }
  let duck=0,best=Infinity;
  // A shore-accessible cell beside the actual largest-valley water feature,
  // never spawn inside a house or deep unreached water.
  for(let i=0;i<n;i++)if(!t.poolCover[i]&&t.habitat[i]!==7&&neighbor(t,i).some(j=>t.poolCover[j])){const q=(t.x[i]+15)**2+(t.z[i]-25)**2;if(q<best){duck=i;best=q;}}
  if(!Number.isFinite(best)){for(let i=0;i<n;i++)if(!t.poolCover[i]&&t.habitat[i]!==7){duck=i;break;}}
- add("duck-1","duck",duck);return {initial,agents,gate};
+ add("duck-1","duck",duck);return {initial,agents};
 }
 export function createRegionalAgents({terrain:t,columns,schema,initial}){
- const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),batch=createFluxBatch(schema.length,512,4096),gate=initial.gate;
+ const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),batch=createFluxBatch(schema.length,512,4096);
  let agents=structuredClone(initial.agents),physSeconds=0;
  const keys=[],vals=[],used=new Map(),touched=new Set();
  function available(name,i){return Math.max(0,f[name][i]-(used.get(name+":"+i)||0));}
@@ -57,12 +57,12 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
    const post={};for(const key of AK)post[key]=a.stores[key]+(ch[key]??0);
    const d=GRAVITY*mass(post)*support(a,cell,post)-a.stores.animalG;ch.animalG=d;return d;
  }
- function active(){return agents.filter(a=>!a.away&&a.alive);}
+ function active(){return agents.filter(a=>a.alive);}
  function feedAndDrink(dt){
    const settled=active(),cells=[...new Set(settled.map(a=>a.cell))];for(const a of settled){
     const i=a.cell,duck=a.kind==="duck",home=!duck&&i===a.home,r=a.stores.animalReserveC,goal=duck?.028:.26;let ch={};
-    const wildSource=duck?columns.diversity?.duckFood(i):null;
-      let source=duck?(wildSource?"wild":f.preyC[i]>1e-6?"prey":t.habitat[i]!==7?"plant":null):home?"pantry":null;
+    const wildSource=duck?columns.diversity?.duckFood(i):null,harvest=!duck&&t.garden?.[i]&&f.plantC[i]>.04;
+      let source=duck?(wildSource?"wild":f.preyC[i]>1e-6?"prey":t.habitat[i]!==7?"plant":null):home?"pantry":harvest?"plant":null;
     if(source&&r<goal){
       const stock=source==="wild"?wildSource.s[0]:f[source+"C"][i],c=Math.min(available(source+"C",i),stock),m=Math.min(c,Math.max(0,goal-r),dt*(duck?.000014:.00010));if(m>0&&stock>0){
        const ratio=m/stock,digest=duck?.78:.88;let srcG=0;
@@ -73,37 +73,42 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
        const dg=addGravity(a,ch);ch.surfaceH=srcG-dg;emit(i,i,ch);change(a,ch);if(source==="wild")columns.diversity.duckTake(wildSource,ratio);a.action=duck?"Foraging":"Eating at home";
       }
     }
-    const sourceWater=duck?"surfaceWater":home?"pantryWater":null,target=duck?.70:40;
+    const sourceWater=duck?"surfaceWater":home&&f.pantryWater[i]>0?"pantryWater":f.surfaceWater[i]>5?"surfaceWater":null,target=duck?.70:40;
     if(sourceWater&&a.stores.animalWater<target){const m=Math.min(available(sourceWater,i),Math.max(0,target-a.stores.animalWater),dt*(duck?.0001:.0015));
-      if(m>0){const h=m*CP*(duck?columns.local("surface",i).T:f.pantryH[i]/Math.max(1,CP*(f.pantryWE[i]+f.pantryWater[i]))),sourceH=duck?"surfaceH":"pantryH";ch={[sourceWater]:-m,[sourceH]:-h,animalWater:m,animalH:h};let sg=0;if(!duck){sg=GRAVITY*m*(t.elevation[i]+1);ch.pantryG=-sg;}const dg=addGravity(a,ch);ch.airH=sg-dg;emit(i,i,ch);change(a,ch);a.action=duck?"Drinking":"Drinking at home";}
+      if(m>0){const h=m*CP*(sourceWater==="surfaceWater"?columns.local("surface",i).T:f.pantryH[i]/Math.max(1,CP*(f.pantryWE[i]+f.pantryWater[i]))),sourceH=sourceWater==="surfaceWater"?"surfaceH":"pantryH";ch={[sourceWater]:-m,[sourceH]:-h,animalWater:m,animalH:h};let sg=0;if(sourceWater==="pantryWater"){sg=GRAVITY*m*(t.elevation[i]+1);ch.pantryG=-sg;}const dg=addGravity(a,ch);ch.airH=sg-dg;emit(i,i,ch);change(a,ch);a.action=duck?"Drinking":"Drinking at home";}
     }
    }
    commit();columns.gravity?.reconcile({only:["plant","litter","surface","aquatic"],heat:"surfaceH",cells});
  }
- function chooseDuck(a){
-   const origin=a.cell,grid=t.cellGrid[origin],r=Math.floor(grid/t.width),c=grid%t.width,thirst=a.stores.animalWater<.59,hunger=a.stores.animalReserveC<.018;
-   let best=origin,score=-Infinity;
+ function chooseDuck(a,phase,weather){
+   const origin=a.cell,grid=t.cellGrid[origin],r=Math.floor(grid/t.width),c=grid%t.width,thirst=a.stores.animalWater<.59,hunger=a.stores.animalReserveC<.018,reason=thirst?"Seeking water":hunger?"Foraging":phase<.19||phase>.85||weather==="storm"?"Resting":"Exploring";
+   const pass=(x,y)=>Math.abs(t.elevation[x]-t.elevation[y])<.55&&t.habitat[y]!==7;
+   // A need can override a persistent goal, but a render frame or unrelated UI
+   // event cannot. The duck remembers recent patches rather than following a
+   // repeating sine trajectory.
+   if(a.goalReason===reason&&a.goal!==null&&a.goal!==origin){const path=findPath(t,origin,a.goal,pass,2500);if(path.at(-1)===a.goal)return path;}
+   if(a.goal===origin){a.recent.push(origin);if(a.recent.length>36)a.recent.shift();}
+   if(reason==="Resting"&&f.surfaceWater[origin]<10&&t.slope[origin]<.18){a.goal=origin;a.goalReason=reason;return [origin];}
+   a.decision++;let best=origin,score=-Infinity;
+   function rnd(i){let u=Math.imul(i+137,0x45d9f3b)^Math.imul(a.decision+12138,0x119de1f3);u=Math.imul(u^(u>>>16),0x45d9f3b);return ((u^(u>>>16))>>>0)/4294967296;}
    for(let dz=-18;dz<=18;dz++)for(let dx=-18;dx<=18;dx++){const x=c+dx,z=r+dz;if(x<0||x>=t.width||z<0||z>=t.height||dx*dx+dz*dz>324)continue;const i=t.graph.ids[z*t.width+x];if(i<0||t.habitat[i]===7||t.slope[i]>.50)continue;
-    const d=Math.hypot(dx,dz),water=f.surfaceWater[i],food=f.plantC[i]+(columns.diversity?.duckFood(i)?.s[0]??0),v=thirst?(water>.015?4+Math.min(.3,water)*2:-2)-d*.09:hunger?Math.log1p(food)*2-(water>250?2:0)-d*.05:Math.sin((i+1)*.31+physSeconds/220)*.7+Math.sin((i+5)*.017+physSeconds/120)*.6-d*.025;
+    const d=Math.hypot(dx,dz),water=f.surfaceWater[i],food=f.plantC[i]+f.preyC[i]*4+(columns.diversity?.duckFood(i)?.s[0]??0)*4,visited=a.recent.includes(i),shelter=t.habitat[i]===1||t.habitat[i]===3;
+    const v=thirst?(water>3?4+Math.min(.3,water/1000)*2:-2)-d*.09:hunger?Math.log1p(food)*2-(water>250?2:0)-d*.05:reason==="Resting"?(water<10?2:0)+(shelter?1:0)-d*.12:rnd(i)*1.1+(shelter?.20:0)-d*.027-(visited?1.3:0)-(i===origin?.7:0);
     if(v>score){score=v;best=i;}
    }
-   return findPath(t,origin,best,(x,y)=>Math.abs(t.elevation[x]-t.elevation[y])<.55&&t.habitat[y]!==7,2500);
+   a.goal=best;a.goalReason=reason;return findPath(t,origin,best,pass,2500);
  }
  function phaseFor(a,phase,weather){
-   if(a.kind==="duck")return chooseDuck(a);
-   const work=phase>=.34&&phase<.75&&weather!=="storm";
-   // Never cut through the terrain; the route is derived from a dry BFS plus
-   // the actual regional path. A storm or dark returns residents to shelter.
-   if(a.route.length<2)return [a.cell];
-   const j=a.route.indexOf(a.cell);if(j<0)return [a.cell];return work?a.route.slice(j):a.route.slice(0,j+1).reverse();
- }
- function importReturning(phase,weather){
-   for(const a of agents)if(a.away&&(phase>=.75||phase<.34||weather==="storm")){
-     a.cell=gate;a.trail=[gate];a.away=false;a.supplyPending=true;a.action="Returning";a.stores.animalG=GRAVITY*mass(a.stores)*(t.elevation[gate]+height(a));emit(BOUNDARY,gate,a.stores,"resident-arrival");
-   }commit();
- }
- function replenish(){
-   for(const a of active())if(a.kind==="resident"&&a.supplyPending&&a.cell===a.home){const i=a.home,p=provisions(.26,t.elevation[i],2.5,columns.airTemp(i));emit(BOUNDARY,i,p,"resident-provisions");a.supplyPending=false;}commit();
+   if(a.kind==="duck")return chooseDuck(a,phase,weather);
+   const home=a.home,origin=a.cell,hungry=a.stores.animalReserveC<.14,thirst=a.stores.animalWater<33,work=(phase>=.34&&phase<.75||hungry&&f.pantryC[home]<.04||thirst&&f.pantryWater[home]<1)&&weather!=="storm";
+   const pass=(i,j)=>!t.poolCover[j]&&f.surfaceWater[j]<130&&Math.abs(t.elevation[j]-t.elevation[i])<.55;
+   if(!work)return findPath(t,origin,home,pass,16000);
+   if(thirst&&f.pantryWater[home]<1){let best=-1,score=Infinity;for(let i=0;i<t.count;i++){if(t.poolCover[i]||f.surfaceWater[i]<5||f.surfaceWater[i]>130)continue;const d=(t.x[i]-t.x[origin])**2+(t.z[i]-t.z[origin])**2;if(d<score){score=d;best=i;}}if(best>=0){const path=findPath(t,origin,best,pass,16000);if(path.at(-1)===best)return path;}}
+   const target=a.route.at(-1)??home;
+   // When present in the cultivation area, seek actual edible living stock
+   // nearby. No building export/arrival, purchased food or perpetual refill.
+   if(t.garden?.[origin]){let best=origin,score=-Infinity;const grid=t.cellGrid[origin],row=Math.floor(grid/t.width),col=grid%t.width;for(let dz=-7;dz<=7;dz++)for(let dx=-7;dx<=7;dx++){const x=col+dx,z=row+dz,i=x<0||x>=t.width||z<0||z>=t.height?-1:t.graph.ids[z*t.width+x];if(i<0||!t.garden[i]||!pass(origin,i))continue;const v=Math.min(1.5,f.plantC[i])-.045*Math.hypot(dx,dz);if(v>score){score=v;best=i;}}return findPath(t,origin,best,pass,2000);}
+   const j=a.route.indexOf(origin);return j>=0?a.route.slice(j):findPath(t,origin,target,pass,16000);
  }
  function metabolismAndMovement(dt,phase,weather){
   const moves=[],settled=active(),cells=[...new Set(settled.map(a=>a.cell))];columns.airMechanics?.snapshot(cells);
@@ -114,46 +119,50 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
     for(let j=1;j<path.length;j++){const p=path[j-1],next=path[j],d=stepDistance(t,p,next),cost=M*(duck?11:3.6)*d+Math.max(0,support(a,next)-support(a,p))*GRAVITY*M;
       if(travel+d>distanceBudget||basal+work+cost>availableEnergy+1e-7)break;travel+=d;work+=cost;dest=next;trail.push(next);
     }
-    a.trail=trail;a.carry=dest!==i?Math.min(1,distanceBudget-travel):Math.min(1,distanceBudget);
+    a.trail=trail;a.distanceMeters+=travel;a.motionSeconds=speed>0?Math.min(dt,travel/speed):0;a.carry=dest!==i?Math.min(1,distanceBudget-travel):Math.min(1,distanceBudget);
     const release=Math.min(availableEnergy,basal+work),carbon=release/J,metWater=Math.min(body.animalWE,1.5*carbon),urine=Math.min(body.animalWater,dt*(duck?.00000125:.000021)),excreteN=Math.min(Math.max(0,body.animalN-(duck?.03:1.8)),carbon/25),excreteP=Math.min(Math.max(0,body.animalP-(duck?.005:.65)),carbon/200),water=metWater+urine,h=water*CP*T;
     const ch={animalReserveC:-carbon,co2C:carbon,o2:-carbon*OX,co2O:carbon*OX,animalWE:-metWater,animalWater:-urine,surfaceWater:water,animalChemical:-release,animalN:-excreteN,mineralN:excreteN,animalP:-excreteP,mineralP:excreteP,animalH:-h,surfaceH:h};
     const dg=addGravity(a,ch,dest),thermal=release-dg;
     const newMass=M-carbon-metWater-urine-excreteN-excreteP,cap=Math.max(1,newMass*3500),warm=body.animalH-h+thermal,newT=warm/cap,U=duck?.22:sheltered?4.7:5.5,exchange=(newT-ambient)*cap*(-Math.expm1(-U*dt/cap));
     ch.animalH=-h+thermal-exchange;ch[sheltered&&f.buildingMass[i]>0?"buildingH":"airH"]=exchange;
-    emit(i,i,ch);change(a,ch);if(dest!==i){a.yaw=Math.atan2(t.x[dest]-t.x[i],t.z[dest]-t.z[i]);moves.push({a,from:i,to:dest});a.action=duck?"Exploring":phase>=.34&&phase<.75?"Walking to work":"Heading home";}
-    else if(!duck&&i===a.home)a.action="At home";
+    emit(i,i,ch);change(a,ch);if(dest!==i){a.yaw=Math.atan2(t.x[dest]-t.x[i],t.z[dest]-t.z[i]);moves.push({a,from:i,to:dest});a.action=duck?a.goalReason??"Exploring":phase>=.34&&phase<.75?"Walking to work":"Heading home";}
+    else if(duck&&a.goalReason==="Resting")a.action="Resting";else if(!duck&&i===a.home)a.action="At home";else if(!duck&&t.garden?.[i])a.action="Cultivating / foraging";else if(!duck)a.action="On island";
     if(basal<power*dt*.95||body.animalWater<(duck?.50:30)||temp(a)<(duck?33:30)||temp(a)>(duck?45:42)){a.health=Math.max(0,a.health-dt/172800);a.deprivation+=dt;}else{a.health=Math.min(1,a.health+dt/604800);a.deprivation=Math.max(0,a.deprivation-dt*.5);}
   }
   commit();columns.airMechanics?.massExchange({cells});columns.gravity?.reconcile({heat:"airH",only:["air","surface","mineral"],cells});columns.equilibrate(cells);
   for(const {a,from,to} of moves){emit(from,to,a.stores);a.cell=to;}
   commit();
-  for(const a of active())if(a.kind==="resident"&&a.cell===gate&&a.route.length>1&&phase>=.34&&phase<.75&&weather!=="storm"){emit(a.cell,BOUNDARY,a.stores,"resident-departure");a.away=true;a.action="Off island";}
-  commit();
  }
  function death(){
-  const cells=[];for(const a of active())if(a.kind==="duck"&&(a.deprivation>=172800||a.health<=0)){
+  const cells=[];for(const a of active())if((a.deprivation>=(a.kind==="duck"?172800:604800)||a.health<=0)){
    const i=a.cell,s=a.stores,ch=Object.fromEntries(AK.map(k=>[k,-s[k]]));ch.litterC=s.animalBodyC+s.animalReserveC;ch.litterWE=s.animalWE;ch.litterN=s.animalN;ch.litterP=s.animalP;ch.litterChemical=s.animalChemical;ch.litterH=s.animalH-s.animalWater*CP*temp(a);ch.surfaceWater=s.animalWater;ch.surfaceH=s.animalWater*CP*temp(a)+s.animalG;ch.detritusInert=s.animalInert;emit(i,i,ch);change(a,ch);a.alive=false;a.action="Decomposing";cells.push(i);
   }commit();if(cells.length){columns.gravity?.reconcile({only:["surface","litter"],heat:"surfaceH",cells});columns.equilibrate(cells);}
  }
+ // After excretion, grazing or hydrology, a floating body follows the actual
+ // displaced water surface. Potential work is exchanged with that cell,
+ // not an arbitrary numerical residual correction.
+ function settleSupport(){
+  for(let repeat=0;repeat<4;repeat++){const cells=[];for(const a of active()){const i=a.cell,d=GRAVITY*mass(a.stores)*support(a,i)-a.stores.animalG;if(Math.abs(d)<1e-10)continue;const ch={animalG:d,surfaceH:-d};emit(i,i,ch);change(a,ch);cells.push(i);}commit();if(!cells.length)break;columns.equilibrate(cells);}
+ }
  function step(dt,forcing={}){
   if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid physiology interval");const phase=forcing.calendar?.phase??((.34+physSeconds/86400)%1),weather=forcing.name??"clear";
-  importReturning(phase,weather);replenish();feedAndDrink(dt);metabolismAndMovement(dt,phase,weather);death();physSeconds+=dt;
+  feedAndDrink(dt);metabolismAndMovement(dt,phase,weather);death();settleSupport();physSeconds+=dt;
   return views();
  }
- function canWork(id,work){const a=agents.find(x=>x.id===id);return !!(a?.alive&&!a.away&&Number.isFinite(work)&&work>=0&&Math.min(a.stores.animalReserveC*J,a.stores.animalChemical,f.o2[a.cell]*J/OX)>=work);}
+ function canWork(id,work){const a=agents.find(x=>x.id===id);return !!(a?.alive&&Number.isFinite(work)&&work>=0&&Math.min(a.stores.animalReserveC*J,a.stores.animalChemical,f.o2[a.cell]*J/OX)>=work);}
  function performItemWork(id,work,deltaG){
    const a=agents.find(x=>x.id===id);if(!canWork(id,work)||!Number.isFinite(deltaG)||work<Math.max(0,deltaG))return false;const i=a.cell,c=work/J,we=Math.min(a.stores.animalWE,c*1.5),H=we*CP*temp(a);
    const ch={animalReserveC:-c,co2C:c,o2:-c*OX,co2O:c*OX,animalWE:-we,surfaceWater:we,animalChemical:-work,animalH:-H,surfaceH:H,itemG:deltaG};
    const dg=addGravity(a,ch);ch.airH=work-deltaG-dg;columns.airMechanics?.snapshot([i]);emit(i,i,ch);change(a,ch);commit();columns.airMechanics?.massExchange({cells:[i]});columns.gravity?.reconcile({only:["air","surface"],heat:"airH",cells:[i]});columns.equilibrate([i]);a.action="Carrying an object";return true;
  }
- function views(){return agents.map(a=>({id:a.id,kind:a.kind,cell:a.cell,home:a.home,x:t.x[a.cell],z:t.z[a.cell],y:support(a,a.cell)-height(a),swimming:a.kind==="duck"&&f.surfaceWater[a.cell]/1000>mass(a.stores)/(1000*.035),yaw:a.yaw,away:a.away,alive:a.alive,action:a.action,trail:(a.trail??[a.cell]).map(i=>[t.x[i],support(a,i)-height(a),t.z[i]]),health:a.health,energy:clamp(a.stores.animalReserveC/(a.kind==="duck"?.028:.26),0,1),hydration:clamp(a.stores.animalWater/(a.kind==="duck"?.70:40),0,1),bodyTemp:temp(a)}));}
+ function views(){return agents.map(a=>({id:a.id,kind:a.kind,cell:a.cell,home:a.home,x:t.x[a.cell],z:t.z[a.cell],y:support(a,a.cell)-height(a),swimming:a.kind==="duck"&&f.surfaceWater[a.cell]/1000>mass(a.stores)/(1000*.035),yaw:a.yaw,distanceMeters:a.distanceMeters,motionSeconds:a.motionSeconds,alive:a.alive,action:a.action,trail:(a.trail??[a.cell]).map(i=>[t.x[i],support(a,i)-height(a),t.z[i]]),health:a.health,energy:clamp(a.stores.animalReserveC/(a.kind==="duck"?.028:.26),0,1),hydration:clamp(a.stores.animalWater/(a.kind==="duck"?.70:40),0,1),bodyTemp:temp(a)}));}
  function audit(){
   const totals=new Map(),found=new Set();for(const a of active()){const i=a.cell,prior=totals.get(i)??Object.fromEntries(AK.map(k=>[k,0]));for(const k of AK)prior[k]+=a.stores[k];totals.set(i,prior);found.add(i);}
   let max=0,gravityError=0;for(const k of AK){const stock=f[k];for(let i=0;i<stock.length;i++)max=Math.max(max,Math.abs(stock[i]-(totals.get(i)?.[k]??0)));}
   for(const a of active())gravityError=Math.max(gravityError,Math.abs(a.stores.animalG-GRAVITY*mass(a.stores)*support(a,a.cell)));
-  return {maxRecordError:max,gravityError,active:active().length,away:agents.filter(a=>a.away).length,aliveDuck:agents.find(a=>a.kind==="duck")?.alive??false};
+  return {maxRecordError:max,gravityError,active:active().length,residentsOnIsland:agents.filter(a=>a.kind==="resident"&&a.alive).length,aliveDuck:agents.find(a=>a.kind==="duck")?.alive??false};
  }
  function save(){return {version:1,physSeconds,agents:structuredClone(agents)};}
  function restore(s){if(s?.version!==1||!Number.isFinite(s.physSeconds)||s.physSeconds<0||!Array.isArray(s.agents)||s.agents.length!==initial.agents.length)throw Error("Agent checkpoint mismatch");for(let j=0;j<s.agents.length;j++){const a=s.agents[j],orig=initial.agents[j];if(a.id!==orig.id||a.kind!==orig.kind||a.home!==orig.home||!Number.isSafeInteger(a.cell)||a.cell<0||a.cell>=t.count||AK.some(k=>!Number.isFinite(a.stores?.[k]))||JSON.stringify(a.route)!==JSON.stringify(orig.route))throw Error("Invalid agent checkpoint");}agents=structuredClone(s.agents);physSeconds=s.physSeconds;const a=audit();if(a.maxRecordError>1e-5||a.gravityError>1e-7)throw Error("Agent ledger does not match checkpoint");}
- return {step,views,audit,save,restore,canWork,performItemWork};
+ return {step,views,audit,save,restore,canWork,performItemWork,settleSupport};
 }

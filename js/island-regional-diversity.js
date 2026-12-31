@@ -1,7 +1,7 @@
 // Sparse ecological cohorts at real 1 m cells; wild stocks are single ledger
 // fields, not a dense 110k x species x nutrient allocation. Each cohort
 // records actual C, water-equivalent, N/P, chemical/sensible/gravity energy.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
 // Saturation calculation supplied by the physical column to avoid a module cycle.
 const saturationKg=(T,v)=>{const C=clamp(T,-70,75),p=C<0?611.15*Math.exp(22.452*C/(272.55+C)):610.94*Math.exp(17.625*C/(243.04+C));return v*p/(461.5*(C+273.15));};
 const DAY=86400,J=39e6,CP=4186,LV=2450000,CV=1850,OX=32/12,G=9.81;
@@ -55,12 +55,6 @@ const LIFE_LINKS=Object.freeze({tadpole:["frog",.06],frog:["tadpole",.02],mosqui
 const byId=new Map(TAXA.map(v=>[v.id,v])),W=WILD_SUFFIX.map(s=>"wild"+s),hash=(a,b)=>{let v=Math.imul(a+113,0x45d9f3b)^Math.imul(b+17,0x119de1f3);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296;};
 const add=(o,k,v)=>{o[k]=(o[k]??0)+v;};
 const sumMass=s=>s[0]+s[1]+s[2]+s[3];
-export function migrateDiversityLedger(saved,schema,count){
- const old=saved.schema;if(JSON.stringify(old)===JSON.stringify(schema))return saved;
- if(JSON.stringify(old)!==JSON.stringify(schema.slice(0,-WILD_FIELDS.length)))throw Error("Unknown pre-diversity ledger schema");
- const q={...saved,schema,fields:{...saved.fields},baseline:{...saved.baseline},conversion:{...saved.conversion},conversionCorrection:{...saved.conversionCorrection},ports:structuredClone(saved.ports),corrections:structuredClone(saved.corrections)};
- for(const k of W){q.fields[k]=new Float64Array(count);q.baseline[k]=q.conversion[k]=q.conversionCorrection[k]=0;for(const p of Object.values(q.ports))p[k]=0;for(const p of Object.values(q.corrections))p[k]=0;}return q;
-}
 export function createRegionalDiversity({columns,schema,terrain,enabled=true,maxCohorts=14000}){
  const f=columns.ledger.fields,k=Object.fromEntries(schema.map((v,i)=>[v.name,i])),n=terrain.count,batch=createFluxBatch(schema.length,4096,32768);
  const records=[],byCell=new Map(),keys=[],vals=[],used=new Map(),changed=new Set(),landPlants=new Float64Array(n),waterPlants=new Float64Array(n),landWeight=new Float64Array(n),waterWeight=new Float64Array(n),soilEngineers=new Float64Array(n),human=new Float32Array(n);
@@ -232,7 +226,7 @@ export function createRegionalDiversity({columns,schema,terrain,enabled=true,max
  function duckTake(r,fraction){if(!r||fraction<0||fraction>1)throw Error("Invalid duck bite");const amount=r.s[0]*fraction;for(let j=0;j<7;j++)r.s[j]*=1-fraction;remember(TAXA[r.tax].id,"duck",amount);reindex();}
  function step(dt,people=[]){
   if(!enabled)return;
-  elapsed+=dt;human.fill(0);for(const a of people)if(a.kind==="resident"&&a.alive&&!a.away){human[a.cell]=1;for(const j of neighbors(a.cell))human[j]=Math.max(human[j],.4);}
+  elapsed+=dt;human.fill(0);for(const a of people)if(a.kind==="resident"&&a.alive){human[a.cell]=1;for(const j of neighbors(a.cell))human[j]=Math.max(human[j],.4);}
   const cells=[...byCell.keys()];columns.airMechanics?.snapshot(cells);
   foodPhase(dt);
   for(const r of records){const t=TAXA[r.tax],q=suitable(t,r.cell,r.trait);respire(r,dt,q);const crowd=clamp(r.s[0]/(t.seed*18)-1,0,8),water=f.surfaceWater[r.cell]/1000,oxygen=f.waterO2[r.cell]/Math.max(.001,water),desiccation=t.aquatic?clamp(1-water/(t.id==="minnow"?.035:.013))*(t.id==="minnow"?5:t.id==="snail"?.25:t.role==="plant"?.55:1.4):0,hypoxia=t.aquatic?clamp(1-oxygen/(t.oxygen??.001))*.3:0,stress=(1-q)*t.m*3+crowd*t.m+desiccation+hypoxia;die(r,rate(t.m+stress,dt));if(r.s[0]>0&&r.s[0]<(t.role==="plant"?t.seed*.0001:Math.max(1e-10,t.mass*.05)))die(r,1);}

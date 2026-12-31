@@ -1,9 +1,9 @@
-import {createRegionalWorld} from "./island-regional-world.js?v=region-2";
-import {regionWeather,regionalSettings,regionalForcing,REGION_DEFAULTS} from "./island-region-weather.js?v=region-2";
-import {regionStatic,regionSnapshot,transferRegion} from "./island-region-snapshot.js?v=region-2";
-import {COLUMN_SCHEMA} from "./island-column.js?v=diversity-1";
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
-import {openRegionStore} from "./island-region-save.js?v=region-2";
+import {createRegionalWorld} from "./island-regional-world.js?v=0.0.1.0";
+import {regionWeather,regionalSettings,regionalForcing,REGION_DEFAULTS} from "./island-region-weather.js?v=0.0.1.0";
+import {regionStatic,regionSnapshot,transferRegion} from "./island-region-snapshot.js?v=0.0.1.0";
+import {COLUMN_SCHEMA} from "./island-column.js?v=0.0.1.0";
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
+import {openRegionStore} from "./island-region-save.js?v=0.0.1.0";
 let world,settings={...REGION_DEFAULTS},store=null,saveStatus="Local storage unavailable",lastSaved=-1,busy=false;
 const send=(kind,data={},arrays=[])=>postMessage({kind,...data},arrays);
 function snapshot(kind="snapshot"){const snap=regionSnapshot(world,regionWeather(world.time,settings,world.terrain.seed));send(kind,{snapshot:snap},transferRegion(snap));}

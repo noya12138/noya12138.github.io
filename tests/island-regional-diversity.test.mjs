@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {ISLAND_VERSION} from "../js/island-version.js";
 import {createRegionalTerrain} from "../js/island-region-terrain.js";
 import {createRegionalWorld} from "../js/island-regional-world.js";
 import {makeColumns,COLUMN_SCHEMA} from "../js/island-column.js";
-import {createRegionalDiversity,TAXA,WILD_FIELDS,migrateDiversityLedger} from "../js/island-regional-diversity.js";
+import {createRegionalDiversity,TAXA} from "../js/island-regional-diversity.js";
 import {initialFoodWeb} from "../js/island-regional-foodweb.js";
 import {createRegionalHydrology} from "../js/island-regional-hydrology.js";
 import {faceGraph,createFluxBatch,BOUNDARY} from "../js/island-control-volume.js";
@@ -38,12 +39,8 @@ test("resident presence changes real pantry pest consumption and all stocks rema
  const a=fixture({hab:7,pantry:.025}),b=fixture({hab:7,pantry:.025});for(const x of [a,b])add(x,[["mouse",.008]]);run(a,5);run(b,5,[{kind:"resident",alive:true,away:false,cell:4}]);const a1=a.world.summary().pantryLoss,b1=b.world.summary().pantryLoss;console.log("pantry loss",a1,b1);assert(a1>b1&&b1>0);assert(a.columns.ledger.fields.pantryC[4]<b.columns.ledger.fields.pantryC[4]);
 });
 test("sparse biodiversity checkpoint preserves exact stocks and ecological trajectory",async()=>{
- const a=fixture();add(a,[["forb",.035],["aphid",.001],["ladybird",.0003]]);run(a,1);const state=a.world.save(),ledger=a.columns.ledger.save({typed:true});const r=await encodeRegionalRecord({version:2,count:9,seed:3,intervals:1,ledger,diversity:state});const b=fixture(),decoded=await decodeRegionalRecord(r);b.columns.ledger.restore(decoded.checkpoint.ledger);b.world.restore(decoded.checkpoint.diversity);run(a,1);run(b,1);assert.deepEqual(a.world.save(),b.world.save());assert.deepEqual(a.columns.ledger.save(),b.columns.ledger.save());
+ const a=fixture();add(a,[["forb",.035],["aphid",.001],["ladybird",.0003]]);run(a,1);const state=a.world.save(),ledger=a.columns.ledger.save({typed:true});const r=await encodeRegionalRecord({version:ISLAND_VERSION,count:9,seed:3,intervals:1,ledger,diversity:state});const b=fixture(),decoded=await decodeRegionalRecord(r);b.columns.ledger.restore(decoded.checkpoint.ledger);b.world.restore(decoded.checkpoint.diversity);run(a,1);run(b,1);assert.deepEqual(a.world.save(),b.world.save());assert.deepEqual(a.columns.ledger.save(),b.columns.ledger.save());
 });
-test("v1 ledger migration adds zero fields and never rewrites original baseline or boundaries",()=>{
- const x=fixture(),v=x.columns.ledger.save({typed:true}),names=WILD_FIELDS.map(s=>s.name);const old={...v,schema:v.schema.slice(0,-names.length),fields:{...v.fields},baseline:{...v.baseline},conversion:{...v.conversion},conversionCorrection:{...v.conversionCorrection}};for(const k of names){delete old.fields[k];delete old.baseline[k];delete old.conversion[k];delete old.conversionCorrection[k];}const m=migrateDiversityLedger(old,COLUMN_SCHEMA,9);for(const k of names)assert.equal(m.fields[k].reduce((a,b)=>a+b,0),0);for(const k of Object.keys(old.baseline))assert.equal(m.baseline[k],old.baseline[k]);x.columns.ledger.restore(m);check(x);
-});
-
 test("daily dispersal allocates living parent biomass, inherits bounded traits and does not invent recruits",()=>{
  const a=fixture();add(a,[["meadowGrass",.22]]);const before=a.world.summary().imports;
  run(a,4);const records=a.world.records.filter(r=>TAXA[r.tax].id==="meadowGrass");
@@ -63,11 +60,4 @@ test("earthworm habitat engineering changes actual vertical water flux, not a de
  console.log("infiltration worms",ra.infiltrationKg,rb.infiltrationKg);assert(rb.infiltrationKg>ra.infiltrationKg);check(a);check(b);
 });
 
-test("complete regional v1 checkpoint upgrades with every previous stock unchanged",()=>{
- const options={width:100,height:80,target:5600},old=createRegionalWorld({terrain:createRegionalTerrain(12138,options),enableDiversity:false}),s=old.save({typed:true}),names=WILD_FIELDS.map(q=>q.name);
- s.version=1;delete s.diversity;s.ledger.schema=s.ledger.schema.slice(0,-names.length);for(const n of names){delete s.ledger.fields[n];delete s.ledger.baseline[n];delete s.ledger.conversion[n];delete s.ledger.conversionCorrection[n];for(const a of Object.values(s.ledger.ports))delete a[n];for(const a of Object.values(s.ledger.corrections))delete a[n];}
- const w=createRegionalWorld({terrain:createRegionalTerrain(12138,options),checkpoint:s});
- assert(w.diversity.summary().richness>0);assert.equal(w.time,s.time);
- for(const [n,a] of Object.entries(s.ledger.fields))assert(a.every((v,i)=>v===w.columns.ledger.fields[n][i]),n);
- assert.equal(w.audit().physical.diversity.maxRecordError,0);
-});
+test("regional world rejects another release without conversion",()=>{const t=createRegionalTerrain(12138,{width:100,height:80,target:5600}),w=createRegionalWorld({terrain:t}),q=w.save({typed:true});assert.throws(()=>w.restore({...q,version:2}),/checkpoint mismatch/);});

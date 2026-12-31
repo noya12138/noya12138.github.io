@@ -3,9 +3,9 @@
 // head; its remaining local gravitational work becomes heat. Donor/receiver
 // bound prevents the discrete pressure work from making energy uphill.
 // No forced inlet or artificial recovery reservoir.
-import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
-import {GRAVITY} from "./island-terrain-energy.js?v=control-1";
-import {AQUATIC_TRANSPORT_FIELDS,AQUATIC_MASS_FIELDS} from './island-regional-foodweb.js?v=control-1';
+import {createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=0.0.1.0";
+import {GRAVITY} from "./island-terrain-energy.js?v=0.0.1.0";
+import {AQUATIC_TRANSPORT_FIELDS,AQUATIC_MASS_FIELDS} from './island-regional-foodweb.js?v=0.0.1.0';
 const RHO=1000,CP=4186,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function createRegionalHydrology({columns,schema,terrain,foodWeb=false}){
  const {ledger,gravity,local,area}=columns;if(!gravity||terrain.count!==ledger.fields.surfaceWater.length)throw Error("Geometry-linked water ledger required");
