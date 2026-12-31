@@ -164,11 +164,19 @@ export function landWater(c,from,q,volume,particulate=false){
 export function addLandWater(c,to,load){for(const k of keys){const name=to+map[k],q=load[k]||0;if(!q)continue;if(Number.isFinite(c[name]))c[name]+=q;else if(k==="poc")c.soilCarbon+=q;else if(k==="pon")c.nMass+=q;else if(k==="pop"&&Number.isFinite(c.pOrganic))c.pOrganic+=q;else if(k==="dip"&&Number.isFinite(c.soilP))c.soilP+=q;}}
 export const carbonLoad=cMass,organicNitrogenLoad=nMass;
 export function scaleLoad(load,f){return Object.fromEntries(keys.map(k=>[k,(load[k]||0)*f]));}
-export function soilCarbonTransform(c,dt,carbon){
- if(c.pondCell)return;const source=Math.min(c.soilCarbon,dt*c.soilCarbon*.00010*(.2+c.moisture)*C((c.soilTemp+5)/25));c.soilCarbon-=source;c.soilDOC+=source*.55;c.soilDIC+=source*.45;
- const ox=C(c.rootOxygen),doc=Math.min(c.soilDOC,dt*c.soilDOC*.009*ox),don=c.soilDOC>0?c.soilDON*doc/c.soilDOC:0;c.soilDOC-=doc;c.soilDIC+=doc;c.soilDON-=don;c.nMass+=don;
- const gdoc=Math.min(c.groundDOC,dt*c.groundDOC*.002),gdon=c.groundDOC>0?c.groundDON*gdoc/c.groundDOC:0;c.groundDOC-=gdoc;c.groundDIC+=gdoc;c.groundDON-=gdon;c.groundN+=gdon;
+// Solubilisation is not oxidation. Aerobic DOC and methane oxidation require
+// finite oxygen; denitrification is handled by the mineral-N chemistry.
+// Saturated groundwater without a resolved O2 pool uses a slow anoxic endpoint.
+export function soilCarbonTransform(c,dt,carbon,oxygen=()=>0){
+ if(c.pondCell)return;const source=Math.min(c.soilCarbon,dt*c.soilCarbon*.00010*(.2+c.moisture)*C((c.soilTemp+5)/25));c.soilCarbon-=source;c.soilDOC+=source;
+ const ox=C(c.rootOxygen),nitrate=Math.max(0,c.nMass-(c.ammoniumN||0)),mineralise=(prefix,q,methaneShare)=>{const ck=prefix+"DOC",nk=prefix+"DON",don=c[ck]>0?c[nk]*q/c[ck]:0;c[ck]-=q;c[prefix+"DIC"]+=q*(1-methaneShare);c[prefix+"CH4"]+=q*methaneShare;c[nk]-=don;if(prefix==="soil")c.nMass+=don;else c.groundN+=don;};
+ const doc=oxygen(Math.min(c.soilDOC,dt*c.soilDOC*.009*ox),"doc");mineralise("soil",doc,0);
+ // Methanogenesis is suppressed while nitrate or oxygen is available.
+ const anoxic=(1-ox)**2*C((c.moisture-.75)/.25)*C(1-nitrate/.00008);
+ const anaerobic=Math.min(c.soilDOC,dt*c.soilDOC*.0005*anoxic);mineralise("soil",anaerobic,.5);
+ const groundwater=Math.min(c.groundDOC,dt*c.groundDOC*.00020);mineralise("ground",groundwater,.5);
  const flux=Math.min(c.soilDIC,dt*c.soilDIC*.014*(1-c.moisture*.8));c.soilDIC-=flux;carbon.giveAir(flux);
- const meth=Math.min(c.soilCH4,dt*c.soilCH4*.022);c.soilCH4-=meth;c.soilDIC+=meth;
+ const meth=oxygen(Math.min(c.soilCH4,dt*c.soilCH4*.022*ox),"methane",1000*64/12);c.soilCH4-=meth;c.soilDIC+=meth;
+ const escape=Math.min(c.soilCH4,dt*c.soilCH4*.001*C(1-c.moisture));c.soilCH4-=escape;carbon.emitMethane(escape);
  if(c.surfaceV<1e-8){c.soilCarbon+=c.surfacePOC;c.nMass+=c.surfacePON;c.surfacePOC=c.surfacePON=0;}
 }

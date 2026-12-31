@@ -1,7 +1,7 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-32";
-import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=layout-32";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-32";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-32";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-33";
+import {WORLD,VELOCITY_TO_MS} from "./island-core.js?v=layout-33";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-33";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-33";
 // Reduced-order, deterministic coupled environmental model.
 // Units: temperature °C, pressure hPa, wind vector model m/s, water/solid m³.
 // This is an accelerated miniature ecosystem, not a meteorological forecast.

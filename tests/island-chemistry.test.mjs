@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {createSoilChemistry,P_FIELDS} from "../js/island-chemistry.js";
+import {createSoilChemistry,P_FIELDS,DENIT_C_PER_N} from "../js/island-chemistry.js";
 import {createPondBiogeochemistry,landWater,addLandWater} from "../js/island-aquatic-carbon.js";
 import {createPondColumn} from "../js/island-water-cycle.js";
 import {createIslandWorld,pond} from "../js/island-world.js";
@@ -13,7 +13,7 @@ test("soil phosphorus moves through adsorption, mineralization, nutrient uptake 
  a.soilP=0;assert.equal(s.availableN(a),0);
 });
 test("waterlogged soil shifts towards low oxygen and denitrification; oxygen ledger closes",()=>{
- const a=cell(.4,.9),b=cell(.99,.05),s=createSoilChemistry([a,b],stub());s.initialize();const initial=a.nMass+b.nMass;let d=0;for(let i=0;i<150;i++){d+=s.step(a,.2);d+=s.step(b,.2);}const e=s.stats();assert(b.redox<a.redox&&e.nitrified>0&&e.denitrified>0);near(a.nMass+b.nMass+d,initial);near(e.oxygenError,0,1e-7);assert(a.ammoniumN>=0&&b.ammoniumN>=0);assert(e.oxygenIn>=0&&e.nitrate>=0);
+ const a=cell(.4,.9),b=cell(.99,.05);for(const c of [a,b]){c.soilDOC=.01;c.soilDIC=0;}const initialC=a.soilDOC+b.soilDOC,s=createSoilChemistry([a,b],stub());s.initialize();const initial=a.nMass+b.nMass;let d=0;for(let i=0;i<150;i++){d+=s.step(a,.2);d+=s.step(b,.2);}const e=s.stats();assert(b.redox<a.redox&&e.nitrified>0&&e.denitrified>0);near(a.nMass+b.nMass+d,initial);near(a.soilDIC+b.soilDIC,e.denitrified*DENIT_C_PER_N);near(a.soilDOC+b.soilDOC+a.soilDIC+b.soilDIC,initialC);near(e.oxygenError,0,1e-7);assert(a.ammoniumN>=0&&b.ammoniumN>=0);assert(e.oxygenIn>=0&&e.nitrate>=0);
 });
 function pondTest(oxygen,extraP=0,depleted=false){const a=initAquatic(.01),bio=createPondBiogeochemistry(),column=createPondColumn(1,20,oxygen),cells=[{soilCarbon:.2}],air={co2:1,ch4:0},carbon={takeAir:q=>{const x=Math.min(q,air.co2);air.co2-=x;return x;},giveAir:q=>air.co2+=q,emitMethane:q=>air.ch4+=q,co2Factor:()=>1};let n=.01-aquaticN(a);const takeN=q=>{const x=Math.min(n,q);n-=x;return x;},releaseN=q=>n+=q;bio.seed(a,1,carbon,cells,takeN);bio.enablePhosphorus(a,1);if(depleted){const cp=bio.save();for(const k of ["top","deep","bed","buried","ice","residue"]){cp[k].dip=cp[k].pop=0;}bio.restore(cp);}let initial=bio.phosphorus().total;bio.addPhosphate(extraP);for(let i=0;i<120;i++){bio.step(a,.2,{volume:1,airTemp:20,light:oxygen>1?.8:0,wind:.05,iceCover:0,silt:.0005,column,takeN,releaseN,carbon});}const p=bio.phosphorus();near(p.total,initial+extraP);const out=bio.waterOut(.1,1,"overflow");near(bio.phosphorus().total+out.dip+out.pop,initial+extraP);return {p,fixed:bio.stats(a,.9).fixed};}
 test("pond sediment releases phosphate in anoxia; aqueous phosphorus and exports conserve",()=>{const ox=pondTest(8),anoxic=pondTest(.02);assert(anoxic.p.release>ox.p.release);assert(anoxic.p.burial>0&&ox.p.uptake>0);});

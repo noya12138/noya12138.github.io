@@ -1,8 +1,8 @@
-import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-32";
+import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-33";
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {WORLD} from "./island-core.js?v=layout-32";
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-32";
+import {WORLD} from "./island-core.js?v=layout-33";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-33";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
@@ -19,14 +19,15 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  const light=C(c.sun)*(1-.92*snow),capacity=.020*c.grassHabitat;
  const regrow=Math.min(Math.max(0,c.grassRoot-.00006),dt*.009*c.grassRoot*light*warm*water*oxygen*C((.30-c.grassShoot/Math.max(total,1e-12))/.30));c.grassRoot-=regrow;c.grassShoot+=regrow;
  // Daily maintenance is independent of litterfall and nutrient acquisition.
- const q10=2**((c.soilTemp-20)/10),maintenance=dt/WORLD.activeSecondsPerDay*q10*(.0098*c.grassShoot+.00819*c.grassRoot*(.25+.75*warm));
+ const q10=2**((c.soilTemp-20)/10),rootMaintenance=dt/WORLD.activeSecondsPerDay*q10*.00819*c.grassRoot*(.25+.75*warm),maintenance=dt/WORLD.activeSecondsPerDay*q10*.0098*c.grassShoot+rootMaintenance;
  const availableN=Math.max(0,hydro.availableN?.(c.p)??c.nMass),storedN=Math.max(0,c.grassN-total/TURF_CN),space=Math.max(0,capacity-total);
  const potential=Math.min(dt*.022*c.grassShoot*light,dt*(c.turfLightCapacity??Infinity))*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006))*(carbon.co2Factor?.()??1)*C(c.grassN*TURF_CN/Math.max(total,1e-12));
  const demand=Math.min(potential,maintenance+1.25*Math.min(space,(availableN+storedN)*TURF_CN));
  const waterLimited=waterLimitedCarbon(demand,q=>hydro.transpire(c.p,q,undefined,0),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity)),fixed=carbon.fix(waterLimited);
- const maintenancePaid=Math.min(total+fixed,maintenance),draw=Math.max(0,maintenancePaid-fixed),shootDraw=total>0?draw*c.grassShoot/total:0;
+ const affordable=Math.min(total+fixed,maintenance),rootOffer=maintenance>0?affordable*rootMaintenance/maintenance:0,rootPaid=hydro.consumeSoilOxygen?.(c.p,rootOffer,"root")??rootOffer,maintenancePaid=affordable-rootOffer+rootPaid,draw=Math.max(0,maintenancePaid-fixed),shootDraw=total>0?draw*c.grassShoot/total:0;
  c.grassShoot-=shootDraw;c.grassRoot-=draw-shootDraw;
- const remaining=Math.max(0,fixed-maintenancePaid),growthOffer=Math.min(remaining/1.25,Math.max(0,capacity-turfCarbon(c))),n=hydro.takeN(c.p,Math.max(0,growthOffer/TURF_CN-storedN)),growth=Math.min(growthOffer,(n+storedN)*TURF_CN),growthCost=.25*growth,excess=Math.max(0,remaining-growth-growthCost);
+ // Unpaid maintenance is oxygen stress, not growth opportunity.
+ const remaining=Math.max(0,fixed-maintenance),growthOffer=Math.min(remaining/1.25,Math.max(0,capacity-turfCarbon(c))),n=hydro.takeN(c.p,Math.max(0,growthOffer/TURF_CN-storedN)),growth=Math.min(growthOffer,(n+storedN)*TURF_CN),growthCost=.25*growth,excess=Math.max(0,fixed-maintenancePaid-growth-growthCost);
  c.grassN+=n;
  const rootShare=.30+.26*(1-water)+.12*trample;
  c.grassShoot+=growth*(1-rootShare);c.grassRoot+=growth*rootShare;

@@ -1,17 +1,17 @@
-import {partitionRootBudget} from "./island-canopy.js?v=layout-32";
-import {soilEvaporationSupply,rootWaterAccess,catchRoofWater} from "./island-resilience.js?v=layout-32";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-32";
-import {createSoilChemistry} from "./island-chemistry.js?v=layout-32";
-import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-32";
-import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-32";
-import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-32";
-import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,transferSoilWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=layout-32";
+import {partitionRootBudget} from "./island-canopy.js?v=layout-33";
+import {soilEvaporationSupply,rootWaterAccess,catchRoofWater} from "./island-resilience.js?v=layout-33";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-33";
+import {createSoilChemistry} from "./island-chemistry.js?v=layout-33";
+import {ENV,vaporCapacityRatio,radiationBudget,pondTurbulentFlux,pondVaporExchange,evaporationLimit,infiltrationCapacity,criticalShear} from "./island-environment.js?v=layout-33";
+import {WORLD,TRANSPORT_DT,createWaterBoundary,CALENDAR_RATE,VELOCITY_TO_MS,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-33";
+import {createCloudCycle,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-33";
+import {createPondBiogeochemistry,LAND_C,initLandCarbon,landCarbon,landOrganicN,landWater,transferSoilWater,addLandWater,scaleLoad,carbonLoad,organicNitrogenLoad,soilCarbonTransform} from "./island-aquatic-carbon.js?v=layout-33";
 import {WALL_CAP} from "./island-materials.js?v=behavior-1";
 // Conservative finite-cell water and dissolved-nutrient bookkeeping.
 // Model time is accelerated; water volumes are m³, nutrient masses kg.
-import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-32";
-import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-32";
-import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-32";
+import {initAquatic,aquaticN,advanceAquatic} from "./island-systems.js?v=layout-33";
+import {surfaceFluxPlan,hydraulicSubsteps,FUSION,VAPORIZATION,WATER_CP,ICE_CP,soilLiquid,unfrozenFraction,surfaceCapacity,changeLandWater} from "./island-transport.js?v=layout-33";
+import {createGroundwater,createVaporField,createPondColumn} from "./island-water-cycle.js?v=layout-33";
 export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],roofAt=()=>-1,roofDrain=()=>null,erodibility=()=>1,itemWater=()=>0,refugeWater=()=>0,refugeRoofAt=()=>false,refugeIntercept=()=>{}}){
   const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),area=WORLD.fieldArea,soilCap=rootWaterVolume(area),wilting=rootWaterVolume(area,SOIL_PROFILE.wiltingPoint),residual=rootWaterVolume(area,SOIL_PROFILE.residualWater),fieldCapacity=rootWaterVolume(area,SOIL_PROFILE.fieldCapacity),surfaceCap=area*.050,snowCap=area*.085,Ncap=.035;
   const areaRatio=ACTIVE_LAYOUT.expanded?cells.length/395:1,airCap=5.0*areaRatio,duckCap=.00075;
@@ -98,7 +98,7 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
       c.compaction=C(c.compaction-dt*(.006+c.moisture*.012+thaw*.8),0,1);c.erosion=C(c.erosion-dt*.0006,0,1);// Root oxygen availability is derived from the finite chemistry reservoir below.
       if(!c.pondCell&&c.erodible>0){const settled=Math.min(c.sediment,Math.max(0,(.12-c.relief)*area),c.sediment*dt*(.24+.9*(1-c.water))*Math.exp(-oldShear/(c.criticalShearPa+5))*c.erodible);c.sediment-=settled;c.relief+=settled/area;c.height=c.baseHeight+c.relief;}
     }
-    if(carbonCycle)for(const c of cells){nExport+=chem.step(c,dt);soilCarbonTransform(c,dt,carbonCycle);}
+    if(carbonCycle)for(const c of cells){nExport+=chem.step(c,dt);soilCarbonTransform(c,dt,carbonCycle,(m,kind,ratio)=>chem.consumeSoilOxygen(c,m,kind,ratio));}
     // Roof reservoirs intercept precipitation exactly once. Melt, runoff and
     // evaporation return to the same water ledger, instead of duplicating rain.
     for(let i=0;i<buildings.length;i++){
@@ -234,5 +234,5 @@ export function createHydrology(cells,{terrain,pondFactor,localEnv,buildings=[],
     if(solid>0){c.soilV-=solid;c.soilIceV-=solid;changeLandWater(c,"iceV",solid,t);if(!c.pondCell)c.advectivePending-=(ICE_CP*t-FUSION)*solid;}
    }normalize(c);}groundwater.updateHeads();legacyGeometry=false;}
   for(const c of cells)normalize(c);
-  return Object.freeze({rootWaterFit:(p,depthM)=>rootWaterAccess(localEnv(p),depthM,area).fit,harvestAquatic:q=>{if(pondLiquid<=0||pondIce/(pondLiquid+pondIce)>.58)return {c:0,n:0,p:0};const b=bio.harvest(aquatic,q);chem.drink({pop:b.p});return b;},acceptFoodP:p=>chem.drink({pop:p}),consumeFungalOxygen:(p,q)=>chem.consumeFungalOxygen(localEnv(p),q),moistEnergyStats,rebaseMoistEnergy,migratePores,addSurfaceWater:(c,rain,snow,temp)=>{changeLandWater(c,"surfaceV",rain,Math.max(0,temp));changeLandWater(c,"snowV",snow,Math.min(0,temp));normalize(c);},restoreFields,initCarbon,initChemistry,availableN:p=>chem.availableN(localEnv(p)),addPhosphorus:(p,q)=>chem.addP(localEnv(p),q),carbonTotal,depositOrganic,exportLitterN:q=>{nExport+=Math.max(0,q);},step,view,humidity:()=>C(vapor/airCap),hydration:()=>C(duckWater/duckCap),pondLiquid:()=>pondLiquid,pondLevel:pondSurface,iceCover:()=>pondLiquid+pondIce>.001?C(pondIce/(pondLiquid+pondIce)):0,stats:subsurfaceStats,depositN,depositSediment,absorbItem,releaseItemWater,takeN,prepareRootBudgets,transpire,drink,drinkLand,drinkSnow,importRefugeWater,acceptRefugeWater,indoorCondensate,metabolize,returnCarcassWater,normalize,saveState,restoreState});
+  return Object.freeze({rootWaterFit:(p,depthM)=>rootWaterAccess(localEnv(p),depthM,area).fit,harvestAquatic:q=>{if(pondLiquid<=0||pondIce/(pondLiquid+pondIce)>.58)return {c:0,n:0,p:0};const b=bio.harvest(aquatic,q);chem.drink({pop:b.p});return b;},acceptFoodP:p=>chem.drink({pop:p}),consumeFungalOxygen:(p,q)=>chem.consumeFungalOxygen(localEnv(p),q),consumeSoilOxygen:(p,q,source,ratio)=>chem.consumeSoilOxygen(localEnv(p),q,source,ratio),recordRootInternalOxygen:q=>chem.recordRootInternalOxygen(q),moistEnergyStats,rebaseMoistEnergy,migratePores,addSurfaceWater:(c,rain,snow,temp)=>{changeLandWater(c,"surfaceV",rain,Math.max(0,temp));changeLandWater(c,"snowV",snow,Math.min(0,temp));normalize(c);},restoreFields,initCarbon,initChemistry,availableN:p=>chem.availableN(localEnv(p)),addPhosphorus:(p,q)=>chem.addP(localEnv(p),q),carbonTotal,depositOrganic,exportLitterN:q=>{nExport+=Math.max(0,q);},step,view,humidity:()=>C(vapor/airCap),hydration:()=>C(duckWater/duckCap),pondLiquid:()=>pondLiquid,pondLevel:pondSurface,iceCover:()=>pondLiquid+pondIce>.001?C(pondIce/(pondLiquid+pondIce)):0,stats:subsurfaceStats,depositN,depositSediment,absorbItem,releaseItemWater,takeN,prepareRootBudgets,transpire,drink,drinkLand,drinkSnow,importRefugeWater,acceptRefugeWater,indoorCondensate,metabolize,returnCarcassWater,normalize,saveState,restoreState});
 }

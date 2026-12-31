@@ -1,4 +1,4 @@
-import {WORLD} from "./island-core.js?v=layout-32";
+import {WORLD} from "./island-core.js?v=layout-33";
 const C=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const days=dt=>Math.max(0,dt)/WORLD.activeSecondsPerDay;
 const accrue=(v,bad,d)=>bad?v+d:Math.max(0,v-2*d);
@@ -20,14 +20,15 @@ export function decayFraction(dt,temp,moisture,rate=.10){
  const fit=C(2**((temp-20)/10),.02,3)*C(.15+.85*moisture,0,1);
  return -Math.expm1(-days(dt)*rate*fit);
 }
-export function initTreeLifecycle(initialC){return {phase:"alive",daysAlive:0,exhaustedDays:0,deathAt:-1,initialC,returnedC:0,returnedN:0};}
-export function validTreeLifecycle(v){return !!v&&["alive","standingDead"].includes(v.phase)&&Number.isFinite(v.deathAt)&&["daysAlive","exhaustedDays","initialC","returnedC","returnedN"].every(k=>Number.isFinite(v[k])&&v[k]>=0)&&(v.phase==="alive"?v.deathAt===-1:v.deathAt>=0)&&(v.snagLoad===undefined||Number.isFinite(v.snagLoad)&&v.snagLoad>=0)&&(v.snagBroken!==true||v.phase==="standingDead"&&Number.isFinite(v.breakAt)&&Number.isFinite(v.breakAngle));}
-export function updateTreeLifecycle(v,dt,b,at){
+export function initTreeLifecycle(initialC){return {phase:"alive",daysAlive:0,exhaustedDays:0,hypoxicDays:0,deathAt:-1,initialC,returnedC:0,returnedN:0};}
+export function validTreeLifecycle(v){return !!v&&["alive","standingDead"].includes(v.phase)&&Number.isFinite(v.deathAt)&&["daysAlive","exhaustedDays","initialC","returnedC","returnedN"].every(k=>Number.isFinite(v[k])&&v[k]>=0)&&(v.phase==="alive"?v.deathAt===-1:v.deathAt>=0)&&(v.hypoxicDays===undefined||Number.isFinite(v.hypoxicDays)&&v.hypoxicDays>=0)&&(v.snagLoad===undefined||Number.isFinite(v.snagLoad)&&v.snagLoad>=0)&&(v.snagBroken!==true||v.phase==="standingDead"&&Number.isFinite(v.breakAt)&&Number.isFinite(v.breakAngle));}
+export function updateTreeLifecycle(v,dt,b,at,{hypoxic=false,toleranceDays=10}={}){
  if(v.phase!=="alive")return false;
  const d=days(dt);v.daysAlive+=d;
  // Do not equate winter leaflessness with death. Root and reserve depletion
  // must persist, while a still-viable dormant tree can recover.
  v.exhaustedDays=accrue(v.exhaustedDays,b.root<v.initialC*.04&&b.reserve<v.initialC*.005,d);
- if(v.exhaustedDays<7)return false;
+ v.hypoxicDays=accrue(v.hypoxicDays??0,hypoxic,d);
+ if(v.exhaustedDays<7&&v.hypoxicDays<toleranceDays)return false;
  v.phase="standingDead";v.deathAt=at;return true;
 }
