@@ -1,6 +1,6 @@
-import {rootGasState,rootOxygenFit} from "./island-stress.js?v=layout-35";
-import {WORLD,SOIL_PROFILE} from "./island-core.js?v=layout-35";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-35";
+import {rootGasState,rootOxygenFit} from "./island-stress.js?v=layout-36";
+import {WORLD,SOIL_PROFILE} from "./island-core.js?v=layout-36";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
 // Conserved reference-equivalent P and soil oxygen, plus local mineral-N speciation.
 // Rates are illustrative effective kinetics, not calibrated field chemistry.
 // Soil P is lumped across the biological community; it does not pretend to

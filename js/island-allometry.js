@@ -1,8 +1,8 @@
 // Representative woody components, crown projection and foliage area.
 // Stored masses are reference-equivalent carbon; no measured specimen fit.
 // USDA Jenkins component fractions and MOD17 specific leaf area inform ranges.
-import {WORLD} from "./island-core.js?v=layout-35";
-import {OPTICS} from "./island-canopy.js?v=layout-35";
+import {WORLD} from "./island-core.js?v=layout-36";
+import {OPTICS} from "./island-canopy.js?v=layout-36";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const BASE_C=1.625;
 export const TREE_ALLOMETRY=Object.freeze({broadleaf:{lai:3.5,rootFraction:.20,reserveFraction:.06,leafWoodRatio:.10,fineRootFraction:.15,dryWoodDensity:550},needle:{lai:5,rootFraction:.23,reserveFraction:.06,leafWoodRatio:.18,fineRootFraction:.15,dryWoodDensity:420}});
@@ -26,6 +26,17 @@ export function treeCrownState(b,size,needle,initialC=BASE_C){
  // form factor, not the stylised mesh radius. 75% bole, 25% branches/bark.
  const heightM=1.66*size*WORLD.lengthMeters*height,volume=Math.max(0,b.stem)*WORLD.massKg/.47/q.dryWoodDensity*.75,dbhM=Math.sqrt(4*volume/(Math.PI*Math.max(.01,heightM)*.45));
  return {width,height,area,leafArea,lai,target,dbhM,heightM,foliageFraction:leafC/Math.max(1e-12,(b.leaf||0)+(b.root||0)+(b.stem||0)+(b.reserve||0)+(b.fruit||0))};
+}
+// Shared representative rigid bole geometry in scene units. The radius is
+// the equivalent DBH/2, not the old decorative trunk diameter. Quantization
+// prevents microscopic changes in wood stock from rebuilding native shapes.
+// The broken snag retains only the straight lower bole. Branches, flared
+// roots and bend remain visual approximations, not collision meshes.
+export const BOLE_TOP=.65,TREE_TOP=1.66;
+export function treeBoleGeometry(b,size,needle,life={}){
+ const initial=life.initialC??BASE_C,stock=b??matureTreeBiomass(initial,size,needle),shape=treeCrownState(stock,size,needle,initial),round=v=>Math.round(v*1000)/1000;
+ const visible=stock.stem>0&&shape.dbhM/(2*WORLD.lengthMeters)>=.0005,fullHeight=round(shape.heightM/WORLD.lengthMeters),radius=visible?Math.max(.001,round(shape.dbhM/(2*WORLD.lengthMeters))):0,broken=life.snagBroken===true,height=visible?round(fullHeight*(broken?BOLE_TOP/TREE_TOP:1)):0;
+ return {radius,height,fullHeight,scale:fullHeight/TREE_TOP,visible,broken,key:[radius,height].join(',')};
 }
 export function treeFineRootFraction(needle){return profileFor(needle).fineRootFraction;}
 

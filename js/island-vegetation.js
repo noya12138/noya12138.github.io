@@ -1,8 +1,8 @@
-import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-35";
+import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-36";
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {WORLD} from "./island-core.js?v=layout-35";
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-35";
+import {WORLD} from "./island-core.js?v=layout-36";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-36";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 // Mixed temperate pasture leaf turnover: representative 460 growing degree

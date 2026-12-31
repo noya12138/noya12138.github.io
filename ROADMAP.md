@@ -30,7 +30,7 @@
 | 33 (local complete) | Actual respiration and oxygen demand | Actual belowground O2 stoichiometry and mineral N distribution; 133 checks and 360 audits pass, rain root O2 access rises 0.0385 to 0.3808 |
 | 34 (local complete) | Canopy radiation, sensible and latent energy | Single light and pairwise heat budget; actual transpiration latent at leaves, 142 targeted checks and 480 audit samples passed |
 | 35 (local complete) | Calendar tissue turnover and independent ecology validation | Actual litter C/N, 75 checks, 660 audits; equal-stock 14/8 class comparison does not establish a resilience advantage |
-| 36 (in progress) | Integrated geometry and acceptance | Align rendered and physical geometry, validate saves, interaction and performance; final bounded acceptance |
+| 36 (local complete; experimental performance/stability limits) | Integrated geometry and acceptance | Shared tree bole geometry, 266 regression executions passed / 4 layout skips, 1,020 audit samples (28 accounts), deterministic persistence and hardware rendering passed; mosaic runs ~2 FPS headless and grass declines sharply; not deployed |
 
 顺序可根据发现的物理瓶颈调整，必要时合并相近机制，避免重复实现和无价值测试。区域 20 到 21 的任务必须先解决存档兼容性，不能以静默重置旧岛作为迁移。
 
@@ -39,3 +39,5 @@
 - 普通改动：专项测试；物理改动：解析、边界/极端、四季独立短窗；耦合系统：30日连续。
 - 用原始单位、真实外部参考、库存与各量的守恒检查；不以更好的生存率或更多植物作为正确性的唯一依据。
 - 仅发布验收执行完整回归和730日连续仿真。性能测量使用实际硬件 GPU，独立测试有限并行，连续仿真保持确定性；及时退出专用浏览器。
+
+Stage 36 closes the planned work locally. See README for the bounded 30-day acceptance, actual ecological results, and known remaining performance/field-validation limitations. The extended 730-day run was deliberately not repeated for this candidate.

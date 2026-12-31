@@ -1,36 +1,36 @@
-import {VELOCITY_TO_MS} from "./island-core.js?v=layout-35";
-import {matureTreeBiomass,treeCrownState,treeNitrogenRequirement,lowPlantState,lowPlantBiomass,lowPlantReference,herbVegetativeN} from "./island-allometry.js?v=layout-35";
-import {CELL_M2,opticalDepth,interceptLayer,crownCoverage,carbonCapacity} from "./island-canopy.js?v=layout-35";
-import {rootVentilation,rootFloodStress} from "./island-stress.js?v=layout-35";
-import {MOSAIC_TREES,MOSAIC_HERBS,MOSAIC_SHRUBS,MOSAIC_CONTROL,mosaicExtra,mosaicProfile,mosaicTreeKind,mosaicHerbKind,mosaicWoodKind,disperseMosaic,initMosaicStats,validMosaicStats} from "./island-mosaic.js?v=layout-35";
-import {rootingDepth,initHousehold,validHousehold,irrigateHousehold,householdCompost,habitatSummary} from "./island-resilience.js?v=layout-35";
-import {FAUNA_FIELDS,faunaC,faunaN,validFauna,initFauna,initFoodWeb,validFoodWeb,accessibleFauna,consumeFauna,colonizeFauna,advanceFauna,foodWebSummary,rankPondContacts} from "./island-food-web.js?v=layout-35";
-import {WOODY,WOODY_SPECIES,WOOD_SEED_C,WOOD_CN,forestCellC,forestCellN,woodSeedC,woodSeedN,initForestCell,validForestCell,FOREST_FIELDS,initialForest,validForest,emptyWoodBank,addWoodSeed,addDeadwood,advanceForestSoil,mycorrhizalTrade,advanceWoodSeedBank,forestSummary} from "./island-forest.js?v=layout-35";
-import {HERB_SPECIES,SEED_PACKET_C,emptySeedBank,seedBankC,seedBankN,validSeedBank,addSeed,initialSuccession,validSuccession,herbEnvironment,initHerbViability,validHerbViability,updateHerbViability,advanceHerbSeedBank,immigrantExpectation,seedLandingCells} from "./island-habitat.js?v=layout-35";
-import {PN,INITIAL_MINERAL_N_CAP} from "./island-chemistry.js?v=layout-35";
-import {initRoom,validRoom,stepRoom,roomStats,serviceBuilding,initResidentNeeds,validNeeds,initDuckWellbeing,validDuckWellbeing,stepDuckWellbeing,rememberWater,waterRisk,selectWater} from "./island-behavior.js?v=layout-35";
-import {CHEM_FIELDS} from "./island-chemistry.js?v=layout-35";
-import {ENV,solarPosition,radiationBudget,terrainNormal,createAirHeat,canopyRadiationBudget,evaporationLimit,CANOPY_ALBEDO} from "./island-environment.js?v=layout-35";
-import {WORLD,CADENCE,MASTER_DT,FIELD_DT,FIELD_STRIDE,regionGeometry,createSimulationKernel,conservationAccounts,createConservationAudit,toPascal,timeDomains} from "./island-core.js?v=layout-35";
-import {DAY_SECONDS,INITIAL_PHASE,SEASONS,islandCalendar,seasonOffset,migrateCalendar,climateProfile,seasonalBlend,calendarWeather} from "./island-calendar.js?v=layout-35";
-import {wetLandCells,WATER_VISIBLE} from "./island-surface-water.js?v=layout-35";
+import {VELOCITY_TO_MS} from "./island-core.js?v=layout-36";
+import {matureTreeBiomass,treeCrownState,treeNitrogenRequirement,lowPlantState,lowPlantBiomass,lowPlantReference,herbVegetativeN} from "./island-allometry.js?v=layout-36";
+import {CELL_M2,opticalDepth,interceptLayer,crownCoverage,carbonCapacity} from "./island-canopy.js?v=layout-36";
+import {rootVentilation,rootFloodStress} from "./island-stress.js?v=layout-36";
+import {MOSAIC_TREES,MOSAIC_HERBS,MOSAIC_SHRUBS,MOSAIC_CONTROL,mosaicExtra,mosaicProfile,mosaicTreeKind,mosaicHerbKind,mosaicWoodKind,disperseMosaic,initMosaicStats,validMosaicStats} from "./island-mosaic.js?v=layout-36";
+import {rootingDepth,initHousehold,validHousehold,irrigateHousehold,householdCompost,habitatSummary} from "./island-resilience.js?v=layout-36";
+import {FAUNA_FIELDS,faunaC,faunaN,validFauna,initFauna,initFoodWeb,validFoodWeb,accessibleFauna,consumeFauna,colonizeFauna,advanceFauna,foodWebSummary,rankPondContacts} from "./island-food-web.js?v=layout-36";
+import {WOODY,WOODY_SPECIES,WOOD_SEED_C,WOOD_CN,forestCellC,forestCellN,woodSeedC,woodSeedN,initForestCell,validForestCell,FOREST_FIELDS,initialForest,validForest,emptyWoodBank,addWoodSeed,addDeadwood,advanceForestSoil,mycorrhizalTrade,advanceWoodSeedBank,forestSummary} from "./island-forest.js?v=layout-36";
+import {HERB_SPECIES,SEED_PACKET_C,emptySeedBank,seedBankC,seedBankN,validSeedBank,addSeed,initialSuccession,validSuccession,herbEnvironment,initHerbViability,validHerbViability,updateHerbViability,advanceHerbSeedBank,immigrantExpectation,seedLandingCells} from "./island-habitat.js?v=layout-36";
+import {PN,INITIAL_MINERAL_N_CAP} from "./island-chemistry.js?v=layout-36";
+import {initRoom,validRoom,stepRoom,roomStats,serviceBuilding,initResidentNeeds,validNeeds,initDuckWellbeing,validDuckWellbeing,stepDuckWellbeing,rememberWater,waterRisk,selectWater} from "./island-behavior.js?v=layout-36";
+import {CHEM_FIELDS} from "./island-chemistry.js?v=layout-36";
+import {ENV,solarPosition,radiationBudget,terrainNormal,createAirHeat,canopyRadiationBudget,evaporationLimit,CANOPY_ALBEDO} from "./island-environment.js?v=layout-36";
+import {WORLD,CADENCE,MASTER_DT,FIELD_DT,FIELD_STRIDE,regionGeometry,createSimulationKernel,conservationAccounts,createConservationAudit,toPascal,timeDomains} from "./island-core.js?v=layout-36";
+import {DAY_SECONDS,INITIAL_PHASE,SEASONS,islandCalendar,seasonOffset,migrateCalendar,climateProfile,seasonalBlend,calendarWeather} from "./island-calendar.js?v=layout-36";
+import {wetLandCells,WATER_VISIBLE} from "./island-surface-water.js?v=layout-36";
 import {initNutrient,validNutrient,nutrientN,newLitter,validLitter,litterAir,shedLeaf,advanceLitter,advanceNutrient,driftLitter,nutrientStats} from "./island-litter.js?v=ecology-8";
-import {initSoilLife,checkSoilLife,soilLifeC,soilLifeN,soilLifeStats,advanceSoilLife,spreadGroundLife,soilMicrobialActivity} from "./island-soil-life.js?v=layout-35";
-import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidents,residentViews,checkResidents,residentPosition} from "./island-residents.js?v=layout-35";
-import {initTurf,advanceTurf,checkTurf,turfCarbon} from "./island-vegetation.js?v=layout-35";
-import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=layout-35";
+import {initSoilLife,checkSoilLife,soilLifeC,soilLifeN,soilLifeStats,advanceSoilLife,spreadGroundLife,soilMicrobialActivity} from "./island-soil-life.js?v=layout-36";
+import {residentLayout,legacyResidentLayout,migrateResidentRoutes,makeResidents,advanceResidents,residentViews,checkResidents,residentPosition} from "./island-residents.js?v=layout-36";
+import {initTurf,advanceTurf,checkTurf,turfCarbon} from "./island-vegetation.js?v=layout-36";
+import {immutableCopy as readonlyCopy,createFieldSnapshotter,FIELD_COLUMNS,FIELD_ROWS,fieldIndex,gridAt} from "./island-performance.js?v=layout-36";
 import {MATERIALS,makeMaterial,checkMaterial,materialCapacity,advanceMaterial,impactMaterial,initBuildingMaterial,checkBuilding,buildingImpact,advanceStructure,WALL_CAP} from "./island-materials.js?v=behavior-1";
-import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,growthCarbonCapacity,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,herbPhenology,grazeTurf,accessibleTurfFood,affordableSnowWater,paySnowMelt,normalizeDuckCounters,advanceDuckHealth,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=layout-35";
-import {createLandHeat} from "./island-transport.js?v=layout-35";
-import {initDuckLifecycle,validDuckLifecycle,updateDuckLifecycle,decayFraction,initTreeLifecycle,validTreeLifecycle,updateTreeLifecycle} from "./island-lifecycle.js?v=layout-35";
-import {createTerrain} from "./island-terrain.js?v=layout-35";
-import {ACTIVE_LAYOUT,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-35";
-import {expandCompactCheckpoint} from "./island-expand.js?v=layout-35";
-import {cloudFields,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-35";
-import {regionalNutrientDeposition,cloverFixation,waterUseEfficiency,duckWaterDemand} from "./island-ecology-rates.js?v=layout-35";
-import {REFUGE,REFUGE_PARTS,initRefuge,validRefuge,refugePhase,refugeView,serviceRefuge,stepRefuge,interceptRefugeRoof,drinkRefuge as transferRefugeDrink,eatRefuge} from "./island-refuge.js?v=layout-35";
-import {createHydrology} from "./island-hydrology.js?v=layout-35";
-import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=layout-35";
+import {createCarbonCycle,makeBiomass,biomassTotal,itemCarbon,checkBiomass,takeBiomass,defaultCarbon,HERB_CN,TREE_CN,FOOD_CN,plantMetabolism,treePhenology,growthCarbonCapacity,allocateGrowth,allocateFruit,initDuckMetabolism,duckCarbon,checkDuck,metabolizeDuck,GUT_CAP,herbPhenology,grazeTurf,accessibleTurfFood,affordableSnowWater,paySnowMelt,normalizeDuckCounters,advanceDuckHealth,initBrain,senseItems,chooseDuckAction} from "./island-biology.js?v=layout-36";
+import {createLandHeat} from "./island-transport.js?v=layout-36";
+import {initDuckLifecycle,validDuckLifecycle,updateDuckLifecycle,decayFraction,initTreeLifecycle,validTreeLifecycle,updateTreeLifecycle} from "./island-lifecycle.js?v=layout-36";
+import {createTerrain} from "./island-terrain.js?v=layout-36";
+import {ACTIVE_LAYOUT,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-36";
+import {expandCompactCheckpoint} from "./island-expand.js?v=layout-36";
+import {cloudFields,RAIN_DEPTH_PER_ACTIVE_SECOND,SNOW_DEPTH_PER_ACTIVE_SECOND} from "./island-cloud-cycle.js?v=layout-36";
+import {regionalNutrientDeposition,cloverFixation,waterUseEfficiency,duckWaterDemand} from "./island-ecology-rates.js?v=layout-36";
+import {REFUGE,REFUGE_PARTS,initRefuge,validRefuge,refugePhase,refugeView,serviceRefuge,stepRefuge,interceptRefugeRoof,drinkRefuge as transferRefugeDrink,eatRefuge} from "./island-refuge.js?v=layout-36";
+import {createHydrology} from "./island-hydrology.js?v=layout-36";
+import {PLANTS,initAir,advanceAtmosphere,reliefSampler,reliefMesh,initRoof,thermalBuilding} from "./island-systems.js?v=layout-36";
 // Pure simulation. No DOM, canvas, or browser scheduling dependencies.
       const forceLabels={rain:"Local rain",wind:"Wind gust",heat:"Warm air",cold:"Cold air",shade:"Shade",nutrient:"Nutrient deposit",seed:"Scattered seed",stone:"Dropped pebbles",leaf:"Falling leaves"};
       const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -722,7 +722,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
             const pool=treeCarbon[i],before=biomassTotal(pool);let fine=0,coarse=0;
             for(const k of ["root","leaf","reserve","fruit","stem"]){const f=decayFraction(dt,c.soilTemp,c.moisture,k==="stem"?.001:.05),q=pool[k]*f;pool[k]-=q;if(k==="stem"||k==="root")coarse+=q;else fine+=q;}
             const n=before>0?treeN[i]*(coarse+fine)/before:0,nCoarse=coarse+fine>0?n*coarse/(coarse+fine):0;treeN[i]-=n;const pCoarse=Math.min(c.pBiota,nCoarse*PN);c.pBiota-=pCoarse;addDeadwood(c,coarse,nCoarse,pCoarse,forest);returnDetritus([x,z],fine,n-nCoarse);life.returnedC+=coarse+fine;life.returnedN+=n;treeVital[i]=0;
-            const weakness=clamp(1-pool.stem/Math.max(.001,life.initialC*.21),0,1);life.snagLoad=(life.snagLoad||0)+dt/WORLD.activeSecondsPerDay*Math.max(0,w.wind-.30)*weakness;if(!life.snagBroken&&weakness>.52&&life.snagLoad>.15&&pool.stem>0){const m=pool.stem*.45,n=treeN[i]*m/Math.max(1e-12,biomassTotal(pool)),p=Math.min(c.pBiota,n*PN),a=Math.atan2(c.windZ,c.windX),dst=localEnv([x+Math.cos(a)*.55,z+Math.sin(a)*.55]);if(!dst.pondCell&&roofAt(dst.p)<0&&addDeadwood(dst,m,n,p,forest,a)){pool.stem-=m;treeN[i]-=n;c.pBiota-=p;life.returnedC+=m;life.returnedN+=n;life.snagBroken=true;life.breakAt=seconds;life.breakAngle=a;forest.snagBreaks++;physics?.updateSnags({treeLifecycle,height:surfaceHeight});}}
+            const weakness=clamp(1-pool.stem/Math.max(.001,life.initialC*.21),0,1);life.snagLoad=(life.snagLoad||0)+dt/WORLD.activeSecondsPerDay*Math.max(0,w.wind-.30)*weakness;if(!life.snagBroken&&weakness>.52&&life.snagLoad>.15&&pool.stem>0){const m=pool.stem*.45,n=treeN[i]*m/Math.max(1e-12,biomassTotal(pool)),p=Math.min(c.pBiota,n*PN),a=Math.atan2(c.windZ,c.windX),dst=localEnv([x+Math.cos(a)*.55,z+Math.sin(a)*.55]);if(!dst.pondCell&&roofAt(dst.p)<0&&addDeadwood(dst,m,n,p,forest,a)){pool.stem-=m;treeN[i]-=n;c.pBiota-=p;life.returnedC+=m;life.returnedN+=n;life.snagBroken=true;life.breakAt=seconds;life.breakAngle=a;forest.snagBreaks++;physics?.updateSnags({treeLifecycle,treeBiomass:treeCarbon,height:surfaceHeight});}}
             continue;
           }
           const ex=exposureAt([x,z],w),spec=WOODY[treeKinds[i]];
@@ -853,7 +853,7 @@ function influenceAt(p){return influenceAtPoint(disturbances,p);}
 // receives contact poses, immersion, impact energy, and fallen-off-island events.
 function updatePhysics(advance=false){
   if(!physics)return;
-  const h=duckLifecycle.phase==="alive"?(seconds-hop)/.55:-1,water=hydro.view(),swim=swimmingAt(duckPos),env={seconds,weather:weatherNow,iceCover,pondLevel:water.pondLevel,pondExtent:water.pondExtent,pondLiquid:water.pondLiquid,groundY:surfaceHeight(duckPos)*(1-swim)+water.pondLevel*swim,terrainRevision,terrainMesh:terrainRevision?committedMesh():null,height:surfaceHeight,buildingState,treeLifecycle,duckPos:duckPos.slice(),duckYaw,duckPresent:duckLifecycle.phase!=="decomposed",swim,jump:h>=0&&h<=1?Math.sin(Math.PI*h)*.48*DUCK_SCALE:0,local:localEnv,influence:influenceAt};
+  const h=duckLifecycle.phase==="alive"?(seconds-hop)/.55:-1,water=hydro.view(),swim=swimmingAt(duckPos),env={seconds,weather:weatherNow,iceCover,pondLevel:water.pondLevel,pondExtent:water.pondExtent,pondLiquid:water.pondLiquid,groundY:surfaceHeight(duckPos)*(1-swim)+water.pondLevel*swim,terrainRevision,terrainMesh:terrainRevision?committedMesh():null,height:surfaceHeight,buildingState,treeLifecycle,treeBiomass:treeCarbon,duckPos:duckPos.slice(),duckYaw,duckPresent:duckLifecycle.phase!=="decomposed",swim,jump:h>=0&&h<=1?Math.sin(Math.PI*h)*.48*DUCK_SCALE:0,local:localEnv,influence:influenceAt};
   const result=advance?physics.step(worldItems,env):physics.sync(worldItems,env);
   for(let i=worldItems.length-1;i>=0;i--){
     const o=worldItems[i];
@@ -1053,7 +1053,7 @@ function restoreState(raw,fromCompact=false){
   worldItems.splice(0,worldItems.length,...s.worldItems);
   for(let i=0;i<cells.length;i++)Object.assign(fieldCells[i],cells[i]);
   if(raw.version<3)landHeat.reset(true);else landHeat.restoreState(raw.thermal);hydro.restoreFields(raw.version);for(const c of fieldCells){for(const k of ["treeLightCapacity","turfLightCapacity","mossLightCapacity","vegetationCover","canopyIncident","canopyAbsorbed","canopyShortwaveWm2","canopyReflectedWm2","treeVaporRate","turfVaporRate","mossVaporRate"])if(c[k]!==undefined&&(!Number.isFinite(c[k])||c[k]<0))throw Error("Invalid canopy field");if(c.canopyLongwaveWm2!==undefined&&!Number.isFinite(c.canopyLongwaveWm2))throw Error("Invalid canopy longwave");if(raw.version<17){c.airPhaseHeat=c.airSensiblePending=c.pondSensiblePending=0;c.shortwaveWm2=c.longwaveWm2=c.netRadiationWm2=0;c.albedo=.20;}else if(![c.airPhaseHeat,c.airSensiblePending,c.pondSensiblePending,c.shortwaveWm2,c.longwaveWm2,c.netRadiationWm2,c.albedo].every(Number.isFinite))throw Error("Invalid environment field");}solar=solarPosition(islandCalendar(seconds,calendarOffsetDays),solarPhase);airHeat.restore(raw.airThermal,raw.version,landHeat.stats().exchange.air,hydro.stats().pondEnergy?.sensible||0,refuge.heatAmbient);if(raw.version<5)carbon.reset();else carbon.restore(raw.carbon);for(const i of migrateTurf)initTurf(fieldCells[i],hydro);for(const i of migrateSoil)initSoilLife(fieldCells[i],hydro);hydro.initCarbon(carbon,cells,raw.version);if(raw.version<5)carbon.captureInitial();for(const i of migrateNutrients){const [c,n]=initNutrient(fieldCells[i],treeSpecs,roofAt,trailZ);carbon.input(c);nInput+=n;}
-  hydro.initChemistry(raw.version);for(const i of forestMigrate){const c=fieldCells[i];initForestCell(c,clamp(1-Math.min(...treeSpecs.map(t=>dist(c.p,t)))/3,0,1));}hydro.migratePores();if(raw.version<3){/* No independent thermal state existed: establish baseline only after legacy water/soil reconstruction. */landHeat.reset(true);}hydro.rebaseMoistEnergy(airHeat.stats().exchange.cloudPhase+fieldCells.reduce((s,c)=>s+(c.airPhaseHeat||0),0));if(physics){physics.restoreState(raw.physics,worldItems,buildingState);if(fromCompact)physics.expandTerrain(committedMesh(),terrainRevision);}
+  hydro.initChemistry(raw.version);for(const i of forestMigrate){const c=fieldCells[i];initForestCell(c,clamp(1-Math.min(...treeSpecs.map(t=>dist(c.p,t)))/3,0,1));}hydro.migratePores();if(raw.version<3){/* No independent thermal state existed: establish baseline only after legacy water/soil reconstruction. */landHeat.reset(true);}hydro.rebaseMoistEnergy(airHeat.stats().exchange.cloudPhase+fieldCells.reduce((s,c)=>s+(c.airPhaseHeat||0),0));if(physics){physics.restoreState(raw.physics,worldItems,buildingState);if(fromCompact)physics.expandTerrain(committedMesh(),terrainRevision);physics.updateSnags({treeLifecycle,treeBiomass:treeCarbon,height:surfaceHeight});}
   cached=null;cachedRevision=-1;
 }
 climateAt(0);updatePhysics();

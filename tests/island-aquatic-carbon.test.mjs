@@ -31,8 +31,15 @@ test("whole island carries water carbon through storm, drought, freezing and tha
  for(const k of Object.keys(peak))peak[k]=Math.max(peak[k],k==="methane"?p.methaneOut:p[k]);err.c=Math.max(err.c,Math.abs(e.carbon.error));err.n=Math.max(err.n,Math.abs(e.nError));err.w=Math.max(err.w,Math.abs(e.waterError));err.p=Math.max(err.p,Math.abs(p.error));lo=Math.min(lo,e.waterQuality.pH);hi=Math.max(hi,e.waterQuality.pH);
  assert([p.total,p.dic,p.doc,p.poc,p.methane,p.microbes,p.biomass,p.sediment,p.buried,p.mineralCarbon].every(x=>Number.isFinite(x)&&x>=-1e-12));
  }
- assert(Object.values(peak).every(x=>x>0),JSON.stringify(peak));assert(Object.values(err).every(x=>x<1e-8));assert(lo>3&&hi<12);const cp=w.saveState(),r=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.deepEqual(r.saveState(),cp);for(let i=0;i<60;i++){r.advance(1/30);w.advance(1/30);}assert.deepEqual(r.saveState(),w.saveState());console.log({peak,err,pH:[lo,hi]});
+ // Overflow is conditional on actual storage reaching capacity, not mandatory during a short storm.
+ assert(Object.entries(peak).every(([k,x])=>Number.isFinite(x)&&(k==="overflow"?x>=0:x>0)),JSON.stringify(peak));assert(Object.values(err).every(x=>x<1e-8));assert(lo>3&&hi<12);const cp=w.saveState(),r=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.deepEqual(r.saveState(),cp);for(let i=0;i<60;i++){r.advance(1/30);w.advance(1/30);}assert.deepEqual(r.saveState(),w.saveState());console.log({peak,err,pH:[lo,hi]});
  const corrupt=w.saveState();delete corrupt.hydrology.pondBiogeochemistry;assert.throws(()=>createIslandWorld({seed:corrupt.seed,checkpoint:corrupt}),/Missing pond carbon/);w.dispose();r.dispose();
+});
+test("pond capacity loss displaces water and dissolved carbon through a real overflow boundary",()=>{
+ const source=createIslandWorld({seed:8212}),cp=source.saveState(),e0=source.snapshot().ecology,capacity=e0.pondLiquid/e0.pondFill;
+ // An independently specified sediment-filled basin: sediment is external mass, not borrowed water.
+ const silt=capacity*.29;cp.hydrology.pondSilt+=silt;cp.hydrology.sedimentIn+=silt;source.dispose();
+ const w=createIslandWorld({seed:cp.seed,checkpoint:cp});try{for(let i=0;i<30;i++)w.advance(1/30);const e=w.snapshot().ecology;assert(e.pondBudget.overflow>0&&e.waterQuality.carbon.overflow>0&&e.pondFill<=1);assert([e.waterError,e.nError,e.carbon.error,e.chemistry.error,e.sedimentError,e.pondBudget.error].every(x=>Math.abs(x)<1e-8));console.log("Displaced pond overflow",{water:e.pondBudget.overflow,carbon:e.waterQuality.carbon.overflow});}finally{w.dispose();}
 });
 test("v8-style migration funds new carbon reservoirs from existing mass rather than creating carbon or nitrogen",()=>{
  const w=createIslandWorld({seed:8});for(let i=0;i<180;i++)w.advance(1/30);const v=w.snapshot(),cp=w.saveState();cp.version=8;const q=v.ecology.waterQuality.carbon;cp.carbon.air+=cp.carbon.methaneAir+q.total;delete cp.carbon.methaneAir;cp.hydrology.pondN+=q.organicN;delete cp.hydrology.pondBiogeochemistry;

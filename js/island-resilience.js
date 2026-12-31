@@ -1,6 +1,6 @@
-import {WORLD,CALENDAR_RATE,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-35";
-import {rootHydraulicState} from "./island-water-cycle.js?v=layout-35";
-import {saturationDensity} from "./island-environment.js?v=layout-35";
+import {WORLD,CALENDAR_RATE,SOIL_PROFILE,rootWaterVolume,aquiferWaterVolume} from "./island-core.js?v=layout-36";
+import {rootHydraulicState} from "./island-water-cycle.js?v=layout-36";
+import {saturationDensity} from "./island-environment.js?v=layout-36";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Reduced two-stage evaporation: atmospheric demand is already energy limited.
 // In dry soil use Darcy liquid supply plus vapor diffusion through a derived dry

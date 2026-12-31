@@ -1,6 +1,6 @@
-import {faunaHabitat,faunaResourceFit} from "./island-stress.js?v=layout-35";
-import {ACTIVE_LAYOUT,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-35";
-import {PN} from "./island-chemistry.js?v=layout-35";
+import {faunaHabitat,faunaResourceFit} from "./island-stress.js?v=layout-36";
+import {ACTIVE_LAYOUT,COMPACT_OUTLINE,polygonContains} from "./island-layout.js?v=layout-36";
+import {PN} from "./island-chemistry.js?v=layout-36";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const gauss=(p,x,z,rx,rz)=>Math.exp(-(((p[0]-x)/rx)**2+((p[1]-z)/rz)**2));
 export const OLD_EXPANDED=COMPACT_OUTLINE.map(([x,z])=>[x*1.30,z*1.34]);

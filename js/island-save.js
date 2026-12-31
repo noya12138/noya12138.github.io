@@ -1,4 +1,4 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-35";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-36";
 import {packCheckpoint,unpackCheckpoint} from "./island-save-codec.js?v=behavior-1";
 // Local, versioned and checksummed checkpoints. No account or network transfer.
 // localStorage.setItem replaces one complete string atomically. Retain the
