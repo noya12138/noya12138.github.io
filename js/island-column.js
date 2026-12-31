@@ -33,7 +33,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  Object.assign(initial,initialBio(count,{airVolume,initialTemp,...biology}));
  initial.dryAir=fill(1.2*airVolume-initial.co2C[0]-initial.co2O[0]-initial.o2[0]);initial.vapor=fill(saturationKg(initialTemp,airVolume)*humidity);initial.cloud=fill(0);initial.cloudIce=fill(0);initial.cloudH=fill(0);
  initial.airH=fill(((initial.dryAir[0]+initial.co2C[0]+initial.co2O[0]+initial.o2[0])*CA+initial.vapor[0]*CV)*initialTemp+LV*initial.vapor[0]);
- for(const p of MEDIA){const depth=waterDepths[p]??0;if(!Number.isFinite(depth)||depth<0)throw Error("Invalid water depth "+p);const m=depth*area*1000,ice=initialTemp<0?m:0;initial[p+"Water"]=fill(m-ice);initial[p+"Ice"]=fill(ice);initial[p+"H"]=fill(waterEnthalpy(m-ice,ice,initialTemp,mat[p]));}
+ for(const p of MEDIA){const depth=waterDepths[p]??0,m=typeof depth==="number"?fill(depth):Float64Array.from(depth);if(m.length!==count||m.some(v=>!Number.isFinite(v)||v<0))throw Error("Invalid water depth "+p);for(let i=0;i<count;i++)m[i]*=area*1000;initial[p+"Water"]=initialTemp<0?fill(0):m;initial[p+"Ice"]=initialTemp<0?m:fill(0);initial[p+"H"]=m.map((v,i)=>waterEnthalpy(initial[p+"Water"][i],initial[p+"Ice"][i],initialTemp,mat[p]));}
  const ledger=createVolumeLedger(count,COLUMN_SCHEMA,initial),f=ledger.fields;
  const get=(k,i)=>f[k][i];
  function dryMass(i){return get("dryAir",i)+get("co2C",i)+get("co2O",i)+get("o2",i);}
