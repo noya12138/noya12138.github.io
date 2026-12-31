@@ -23,7 +23,8 @@
 | 26（本地完成） | 人类与物质循环 | 居民活动与环境交互，庭院/菜地、种植采收、建筑照料、储存与废弃物；合理消耗/外部输入和输出；完善材料水热交换、结构损坏、维护和长期老化。 |
 | 27（本地完成） | 统一数值与空间性能 | 保持世界尺度、时钟与守恒；按区域/活跃度优化空间查找、GPU实例化、渲染LOD、多频率调度，先用剖析找瓶颈；独立试验并行，连续物理仿真仍确定性。 |
 | 28（本地完成） | 降水与旱涝恢复 | 降水强度及雨带、根区供氧、耐旱耐涝与食物网恢复；同面积短周期对照与存档验证 |
-| 29 | 植物能量平衡与长期稳定性 | 分析光合、呼吸、季节碳分配与养分限制；校验生态承载力与恢复，不人为补充；长期验证待需要时执行 |
+| 29 (local complete) | Plant maintenance and carbon allocation | Calendar tissue respiration, construction cost and reserves; paired six-day audit passed; plant carbon retained 92.36%, woody water access and turf decline remain |
+| 30 (planned) | Canopy radiation and shared water uptake | Diagnose radiation, plant transpiration partition and root competition with finite water/energy; avoid imposed recovery |
 
 顺序可根据发现的物理瓶颈调整，必要时合并相近机制，避免重复实现和无价值测试。区域 20 到 21 的任务必须先解决存档兼容性，不能以静默重置旧岛作为迁移。
 

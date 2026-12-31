@@ -1,6 +1,7 @@
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-28";
+import {WORLD} from "./island-core.js?v=layout-29";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-29";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
@@ -16,17 +17,26 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  const stress=C((1-water)*.55+(1-oxygen)*.45+flood*.65+trample*.80);
  const light=C(c.sun)*C(daylight*2)*(1-.92*snow),capacity=.020*c.grassHabitat;
  const regrow=Math.min(Math.max(0,c.grassRoot-.00006),dt*.009*c.grassRoot*light*warm*water*oxygen*C((.30-c.grassShoot/Math.max(total,1e-12))/.30));c.grassRoot-=regrow;c.grassShoot+=regrow;
- const demand=Math.min(Math.max(0,capacity-total),dt*.022*c.grassShoot*light*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006)),(hydro.availableN?.(c.p)??c.nMass)*TURF_CN);
- const fixed=carbon.fix(waterLimitedCarbon(demand,q=>hydro.transpire(c.p,q),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity))),n=hydro.takeN(c.p,fixed/TURF_CN);c.grassN+=n;
+ // Daily maintenance is independent of litterfall and nutrient acquisition.
+ const q10=2**((c.soilTemp-20)/10),maintenance=dt/WORLD.activeSecondsPerDay*q10*(.0098*c.grassShoot+.00819*c.grassRoot*(.25+.75*warm));
+ const availableN=Math.max(0,hydro.availableN?.(c.p)??c.nMass),storedN=Math.max(0,c.grassN-total/TURF_CN),space=Math.max(0,capacity-total);
+ const potential=dt*.022*c.grassShoot*light*warm*water*oxygen*(1-.75*trample)*(1-.25*C((c.mossC||0)/.006))*(carbon.co2Factor?.()??1)*C(c.grassN*TURF_CN/Math.max(total,1e-12));
+ const demand=Math.min(potential,maintenance+1.25*Math.min(space,(availableN+storedN)*TURF_CN));
+ const waterLimited=waterLimitedCarbon(demand,q=>hydro.transpire(c.p,q),waterUseEfficiency(c.airTemp??c.soilTemp,c.airHumidity)),fixed=carbon.fix(waterLimited);
+ const maintenancePaid=Math.min(total+fixed,maintenance),draw=Math.max(0,maintenancePaid-fixed),shootDraw=total>0?draw*c.grassShoot/total:0;
+ c.grassShoot-=shootDraw;c.grassRoot-=draw-shootDraw;
+ const remaining=Math.max(0,fixed-maintenancePaid),growthOffer=Math.min(remaining/1.25,Math.max(0,capacity-turfCarbon(c))),n=hydro.takeN(c.p,Math.max(0,growthOffer/TURF_CN-storedN)),growth=Math.min(growthOffer,(n+storedN)*TURF_CN),growthCost=.25*growth,excess=Math.max(0,remaining-growth-growthCost);
+ c.grassN+=n;
  const rootShare=.30+.26*(1-water)+.12*trample;
- c.grassShoot+=fixed*(1-rootShare);c.grassRoot+=fixed*rootShare;
+ c.grassShoot+=growth*(1-rootShare);c.grassRoot+=growth*rootShare;
+ carbon.respire(maintenancePaid+growthCost);if(excess)carbon.deposit(c,excess);
  // Shoots senesce faster in cold/drought/traffic. Surviving roots support
  // regrowth; litter carbon and nitrogen return to soil, respiration to air.
  const shootLoss=Math.min(c.grassShoot,dt*c.grassShoot*(.00030+.0056*stress+.0030*(1-warm)+.0018*snow));
  const rootLoss=Math.min(c.grassRoot,dt*c.grassRoot*(.00012+.00090*stress*(1-.72*C((.25-water)/.25))));
  const pre=turfCarbon(c),loss=shootLoss+rootLoss,returned=pre>0?c.grassN*loss/pre:0;
  c.grassShoot-=shootLoss;c.grassRoot-=rootLoss;c.grassN-=returned;
- hydro.depositN(c.p,returned);carbon.deposit(c,loss*.86);carbon.respire(loss*.14);
+ hydro.depositN(c.p,returned);carbon.deposit(c,loss);carbon.recordPlant?.("turf",demand,waterLimited,fixed,maintenance,maintenancePaid,growthCost,loss);
 
 }
 export function turfAppearance(c){
