@@ -29,8 +29,8 @@
 | 32 (local complete) | Herb/juvenile canopy and physical root-zone oxygen | Same initial W/C/N/P; physical footprint and gas diffusion; 94 checks, 360 audits passed, storm-hollow fixture resolved; strong oxygen limitation exposed |
 | 33 (local complete) | Actual respiration and oxygen demand | Actual belowground O2 stoichiometry and mineral N distribution; 133 checks and 360 audits pass, rain root O2 access rises 0.0385 to 0.3808 |
 | 34 (local complete) | Canopy radiation, sensible and latent energy | Single light and pairwise heat budget; actual transpiration latent at leaves, 142 targeted checks and 480 audit samples passed |
-| 35 (next) | Calendar tissue turnover and independent ecology validation | Calibrate actual turnover and organic nutrient recycling; compare matched climates without forced recovery |
-| 36 (next) | Integrated geometry and acceptance | Align rendered and physical geometry, validate saves, interaction and performance; final bounded acceptance |
+| 35 (local complete) | Calendar tissue turnover and independent ecology validation | Actual litter C/N, 75 checks, 660 audits; equal-stock 14/8 class comparison does not establish a resilience advantage |
+| 36 (in progress) | Integrated geometry and acceptance | Align rendered and physical geometry, validate saves, interaction and performance; final bounded acceptance |
 
 顺序可根据发现的物理瓶颈调整，必要时合并相近机制，避免重复实现和无价值测试。区域 20 到 21 的任务必须先解决存档兼容性，不能以静默重置旧岛作为迁移。
 

@@ -1,10 +1,21 @@
-import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-34";
+import {treeCrownState,matureTreeBiomass} from "./island-allometry.js?v=layout-35";
 // Persistent grass shoots and roots in each ground cell. Carbon and nitrogen
 // are transferred through the existing ledgers (kg C, kg N), not created.
-import {WORLD} from "./island-core.js?v=layout-34";
-import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-34";
+import {WORLD} from "./island-core.js?v=layout-35";
+import {waterLimitedCarbon,waterUseEfficiency} from "./island-ecology-rates.js?v=layout-35";
 const C=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const TURF_CN=18;
+// Mixed temperate pasture leaf turnover: representative 460 growing degree
+// days above 4 C (doi:10.1016/j.baae.2012.11.004). Root bulk stock has a
+// provisional 220-day mean turnover (observed grass roots vary widely;
+// doi:10.1111/1365-2435.12466). These are first-order pool hazards rather
+// than a fitted age-structured model. Severe injuries are separate bounded
+// effective hazards, not normal senescence caused by any moisture deficit.
+export function turfTurnoverRates({soilTemp,leafTemp=soilTemp,availableWater=1,oxygen=1,compaction=0,snow=0}){
+ const coldProtected=leafTemp+(soilTemp-leafTemp)*C(snow),thermalAge=Math.max(1/120,Math.min(1/14,Math.max(0,leafTemp-4)/460));
+ const drought=C((.25-availableWater)/.25)**2,anoxia=C((.40-oxygen)/.40)**2,frost=C((-1-coldProtected)/8)**2,traffic=C(compaction)**2;
+ return {shoot:thermalAge+drought/20+anoxia/20+frost/14+traffic/18,root:1/220+drought/90+anoxia/35+traffic/90};
+}
 export function turfCarbon(c){return (c.grassShoot||0)+(c.grassRoot||0);}
 export function initTurf(c,hydro){
  const amount=Math.min(.009*c.grassHabitat,c.soilCarbon||0,c.nMass*TURF_CN);
@@ -14,8 +25,8 @@ export function initTurf(c,hydro){
 export function checkTurf(c){return [c.grassShoot,c.grassRoot,c.grassN].every(x=>Number.isFinite(x)&&x>=0)&&turfCarbon(c)<=.040&&c.grassN<=.004;}
 export function advanceTurf(c,dt,daylight,hydro,carbon){
  if(!c.grassHabitat)return;
- const total=turfCarbon(c),warm=C((c.soilTemp+2)/14)*C((38-c.soilTemp)/12),water=(c.plantAvailableWater??C((c.moisture-.13)/.30))*C((.98-c.moisture)/.27+.20),oxygen=C(c.rootOxygen),trample=C(c.compaction),flood=C(c.water),snow=C(c.snow);
- const stress=C((1-water)*.55+(1-oxygen)*.45+flood*.65+trample*.80);
+ const total=turfCarbon(c),warm=C((c.soilTemp+2)/14)*C((38-c.soilTemp)/12),water=(c.plantAvailableWater??C((c.moisture-.13)/.30))*C((.98-c.moisture)/.27+.20),oxygen=C(c.rootOxygen),trample=C(c.compaction),snow=C(c.snow);
+ const turnover=turfTurnoverRates({soilTemp:c.soilTemp,leafTemp:c.airTemp??c.soilTemp,availableWater:c.plantAvailableWater??C((c.moisture-.13)/.30),oxygen,compaction:trample,snow});
  const light=C(c.sun)*(1-.92*snow),capacity=.020*c.grassHabitat;
  const regrow=Math.min(Math.max(0,c.grassRoot-.00006),dt*.009*c.grassRoot*light*warm*water*oxygen*C((.30-c.grassShoot/Math.max(total,1e-12))/.30));c.grassRoot-=regrow;c.grassShoot+=regrow;
  // Daily maintenance is independent of litterfall and nutrient acquisition.
@@ -34,11 +45,16 @@ export function advanceTurf(c,dt,daylight,hydro,carbon){
  carbon.respire(maintenancePaid+growthCost);if(excess)carbon.deposit(c,excess);
  // Shoots senesce faster in cold/drought/traffic. Surviving roots support
  // regrowth; litter carbon and nitrogen return to soil, respiration to air.
- const shootLoss=Math.min(c.grassShoot,dt*c.grassShoot*(.00030+.0056*stress+.0030*(1-warm)+.0018*snow));
- const rootLoss=Math.min(c.grassRoot,dt*c.grassRoot*(.00012+.00090*stress*(1-.72*C((.25-water)/.25))));
- const pre=turfCarbon(c),loss=shootLoss+rootLoss,returned=pre>0?c.grassN*loss/pre:0;
+ const days=dt/WORLD.activeSecondsPerDay,shootLoss=c.grassShoot*(-Math.expm1(-days*turnover.shoot)),rootLoss=c.grassRoot*(-Math.expm1(-days*turnover.root));
+ const pre=turfCarbon(c),loss=shootLoss+rootLoss,returned=pre>0?c.grassN*loss/pre:0,leafN=loss>0?returned*shootLoss/loss:0;
  c.grassShoot-=shootLoss;c.grassRoot-=rootLoss;c.grassN-=returned;
- hydro.depositN(c.p,returned);carbon.deposit(c,loss);carbon.recordPlant?.("turf",demand,waterLimited,fixed,maintenance,maintenancePaid,growthCost,loss);
+ // Living tissue is organic C/N. Surface leaves enter fresh litter; roots
+ // enter buried/aged detritus (no subsequent wind transport). The existing
+ // oxygen-, moisture- and temperature-limited decomposition mineralises
+ // these stores, instead of immediately turning dead tissue N into nitrate.
+ c.freshLeafC=(c.freshLeafC||0)+shootLoss;c.freshLeafN=(c.freshLeafN||0)+leafN;
+ c.agedLeafC=(c.agedLeafC||0)+rootLoss;c.agedLeafN=(c.agedLeafN||0)+returned-leafN;
+ carbon.recordPlant?.("turf",demand,waterLimited,fixed,maintenance,maintenancePaid,growthCost,loss);
 
 }
 export function turfAppearance(c){

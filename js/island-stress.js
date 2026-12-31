@@ -1,5 +1,5 @@
 // Reduced-order shared resource and stress response; physical stocks remain in their owning ledgers.
-import {WORLD,SOIL_PROFILE,CALENDAR_RATE} from "./island-core.js?v=layout-34";
+import {WORLD,SOIL_PROFILE,CALENDAR_RATE} from "./island-core.js?v=layout-35";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Millington-Quirk pore diffusivity and physical reference-volume oxygen stock.
 // Gas and dissolved phases are represented by one equilibrium-equivalent pool.

@@ -1,7 +1,7 @@
-import {mosaicProfile,OLD_EXPANDED} from "./island-mosaic.js?v=layout-34";
+import {mosaicProfile,OLD_EXPANDED} from "./island-mosaic.js?v=layout-35";
 // Shared height field used by hydrology, WebGL and Rapier.
 // Coordinates are simulation metres; time is accelerated for the miniature island.
-import {COMPACT_OUTLINE,polygonContains,ACTIVE_LAYOUT} from "./island-layout.js?v=layout-34";
+import {COMPACT_OUTLINE,polygonContains,ACTIVE_LAYOUT} from "./island-layout.js?v=layout-35";
 export function createTerrain(outline,pond,puddles,buildingZones,layout=ACTIVE_LAYOUT){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
   const f=([x,z])=>Math.hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);

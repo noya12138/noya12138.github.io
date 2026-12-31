@@ -1,9 +1,9 @@
-import {treeCrownState,treeFineRootFraction} from "./island-allometry.js?v=layout-34";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-34";
+import {treeCrownState,treeFineRootFraction} from "./island-allometry.js?v=layout-35";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-35";
 // Reduced-order carbon and physiology. All carbon pools in kg C, time is
 // accelerated; the rates are illustrative, not calibrated plant/duck biology.
-import {WORLD} from "./island-core.js?v=layout-34";
-import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-34";
+import {WORLD} from "./island-core.js?v=layout-35";
+import {waterLimitedCarbon} from "./island-ecology-rates.js?v=layout-35";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const organKeys=["leaf","root","stem","reserve","fruit"];
 export const HERB_CN=15,TREE_CN=25,FOOD_CN=12;

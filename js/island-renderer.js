@@ -1,12 +1,12 @@
-import {precipitationIntensityMmHr} from "./island-cloud-cycle.js?v=layout-34";
-import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-34";
-import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-34";
-import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-34";
+import {precipitationIntensityMmHr} from "./island-cloud-cycle.js?v=layout-35";
+import {toPhysicalVelocity,fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-35";
+import {ecologyPages,localRecords,duckRecords,subjectRecords,number,percent,record} from "./island-station.js?v=layout-35";
+import {buildFieldGrid,gridAt} from "./island-performance.js?v=layout-35";
 // World view controller: DOM input and read-only simulation snapshots.
 // Three.js is loaded only when the 3D view is requested. No legacy Canvas2D renderer.
-import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=layout-34";
-import {createIslandSave,createExpandedIslandSave,classicExpansionSources} from "./island-save.js?v=layout-34";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-34";
+import {REFUGE,createIslandWorld,forceLabels,clamp,allowedWeather,seasonLabel,weatherLabel,mixHex,treeSpecs,buildingZones,dist,itemTypes} from "./island-world.js?v=layout-35";
+import {createIslandSave,createExpandedIslandSave,classicExpansionSources} from "./island-save.js?v=layout-35";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-35";
 {
       const toggle = document.getElementById("view-switch");
       const cover = document.querySelector(".cover");
@@ -160,7 +160,7 @@ async function changeMode(to3D){
   if(!to3D){setMode(false);return;}
   if(gpu){setMode(true);return;}
   loading=true;toggle.disabled=true;toggle.setAttribute("aria-busy","true");toggle.removeAttribute("title");showViewLoad("loading");document.getElementById("pet-status").textContent="Loading 3D world…";
-  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-34"),import("./island-physics.js?v=layout-34")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.id==="expanded"){
+  try{await firstLoadingPaint();await saves.ready;const [{createIslandRenderer},{createIslandPhysics}]=await Promise.all([import("./island-gpu.js?v=layout-35"),import("./island-physics.js?v=layout-35")]);if(!view.physics?.enabled){let restored=null,chosen=null;for(const option of saves.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,physics,checkpoint:option.checkpoint});chosen=option;break;}catch(err){physics.dispose();console.warn('Checkpoint rejected',err);}}if(!restored&&ACTIVE_LAYOUT.id==="expanded"){
       if(!saves.canBootstrap())throw Error("Expanded save retained. Unable to restore it; the classic world remains available at ?layout=compact.");
       const sources=classicExpansionSources(storage);
       for(const option of sources.options){const physics=await createIslandPhysics();try{restored=createIslandWorld({seed:option.checkpoint.seed,checkpoint:option.checkpoint,physics,expandCompact:true});break;}catch(err){physics.dispose();console.warn("Classic expansion rejected",err);}}
