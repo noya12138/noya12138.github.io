@@ -68,6 +68,20 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
      v.group.position.set(p[0],p[1],p[2]);v.group.rotation.y=yaw;v.group.visible=a.alive&&(!a.away||progress<1);const walking=progress<1&&!reducedMotion(),swing=walking?Math.sin(now*.008)*.34:0;for(let j=0;j<v.limbs.length;j++)v.limbs[j].rotation.x=(j%2?1:-1)*swing;
    }
  }
+ // Instanced representations of actual sparse cohorts, with scale in metres.
+ // Tiny invertebrates remain observable via the station, not giant props.
+ const wildPlant=makeInst(new THREE.ConeGeometry(.12,1,5),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92}),1600);
+ const wildAnimal=makeInst(new THREE.SphereGeometry(1,6,4),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.87}),900);
+ function syncWildlife(s){let pi=0,ai=0;for(const q of s.wildlife??[]){
+  const i=q.cell,[x,z]=coord(i),y=t.elevation[i],j=q.role==="plant"?pi:ai,mesh=q.role==="plant"?wildPlant:wildAnimal;
+  if(j>=mesh.instanceMatrix.count||q.role==="plant"&&q.id%3!==0)continue;
+  if(q.role!=="plant"&&q.height<.035)continue;
+  const sz=q.role==="plant"?clamp(q.height*Math.sqrt(q.count),.04,.65):clamp(q.height*.9,.025,.14);
+  if(q.role==="plant"){transform(mesh,j,x,y+sz*.5,z,1,sz,1);pi++;}
+  else{transform(mesh,j,x,y+(q.aquatic?Math.min(s.water[i]*.5,.10):sz),z,sz*.85,sz*.52,sz*1.5);ai++;}
+  mesh.setColorAt(j,new THREE.Color(q.color));
+ }wildPlant.count=pi;wildAnimal.count=ai;for(const m of [wildPlant,wildAnimal]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+ }
  const itemVisuals=new Map();function syncItems(s){const present=new Set();for(const o of s.items??[]){present.add(o.id);let obj=itemVisuals.get(o.id);if(!obj){obj=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:o.kind==="stone"?0x77716a:o.kind==="seed"?0x867647:0x8c753c,roughness:.9}));scene.add(obj);itemVisuals.set(o.id,obj);}obj.position.set(o.x,o.y,o.z);obj.scale.setScalar(o.radius);if(o.kind==="leaf")obj.scale.y*=.24;}for(const [id,obj] of itemVisuals)if(!present.has(id)){scene.remove(obj);obj.geometry.dispose();obj.material.dispose();itemVisuals.delete(id);}}
  let latest=null,zoom=1,angle=32,w=1,h=1,frames=0,wetCount=0,cloudTiles=[];
  function coord(i){const cell=t.cellGrid[i];return [cell%t.width+.5-t.width/2,Math.floor(cell/t.width)+.5-t.height/2];}
@@ -85,7 +99,7 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
  function pan(dx,dz){const a=angle*Math.PI/180,scale=(camera.right-camera.left)/Math.max(1,w),right=new THREE.Vector3(Math.cos(a),0,-Math.sin(a)),front=new THREE.Vector3(Math.sin(a),0,Math.cos(a));center.addScaledVector(right,-dx*scale).addScaledVector(front,-dz*scale);center.x=clamp(center.x,-t.width*.5,t.width*.5);center.z=clamp(center.z,-t.height*.5,t.height*.5);cameraUpdate();}
  function reset(){center.set(0,8,0);angle=32;zoom=1;cameraUpdate();}
  function update(s){
-  latest=s;syncAgents(s);syncItems(s);wetCount=0;for(let i=0;i<t.count;i++){
+  latest=s;syncAgents(s);syncItems(s);syncWildlife(s);wetCount=0;for(let i=0;i<t.count;i++){
     const cell=t.cellGrid[i],j=cell*4,hab=t.habitat[i],depth=s.water[i]+s.ice[i],p=s.plant[i];col.copy(palette[hab]??palette[0]);if(hab<5){const stress=clamp(1-p/Math.max(.12,hab===1?1.2:.3),0,1);col.lerp(brown,stress*.45);}const tint=.88+.22*random(i,21);col.multiplyScalar(tint);if(s.ice[i]>.005)col.lerp(iceColor,.35);col.convertLinearToSRGB();data[j]=Math.round(clamp(col.r,0,1)*255);data[j+1]=Math.round(clamp(col.g,0,1)*255);data[j+2]=Math.round(clamp(col.b,0,1)*255);data[j+3]=255;
     if(depth>.008){const [x,z]=coord(i);transform(water,wetCount,x,t.elevation[i]+depth+.015,z,1,1,1);col.copy(waterColor).lerp(iceColor,clamp(s.ice[i]/Math.max(.001,depth),0,1));water.setColorAt(wetCount++,col);}
   }texture.needsUpdate=true;water.count=wetCount;water.instanceMatrix.needsUpdate=true;if(water.instanceColor)water.instanceColor.needsUpdate=true;
@@ -97,7 +111,7 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
   const tileSize=15,tiles=new Map();for(let i=0;i<t.count;i++)if(s.cloud[i]>.005||s.precipLiquid[i]+s.precipIce[i]>.00001){const c=t.cellGrid[i],r=Math.floor(c/t.width),x=c%t.width,key=Math.floor(x/tileSize)+Math.floor(r/tileSize)*1000,q=tiles.get(key)??{x:0,z:0,cloud:0,rain:0,snow:0,n:0};q.x+=x+.5-t.width/2;q.z+=r+.5-t.height/2;q.cloud+=s.cloud[i];q.rain+=s.precipLiquid[i];q.snow+=s.precipIce[i];q.n++;tiles.set(key,q);}
   cloudTiles=[...tiles.values()].map(q=>({...q,x:q.x/q.n,z:q.z/q.n}));let ci=0;for(const q of cloudTiles){if(ci>=cloud.instanceMatrix.count)break;const density=clamp(q.cloud/q.n,0,1);if(density<.005)continue;const width=5+5*Math.sqrt(density);transform(cloud,ci,q.x,50+5*random(ci,30),q.z,width,2+2*density,width*.7);col.setRGB(.75-.25*density,.79-.25*density,.81-.23*density);cloud.setColorAt(ci++,col);}cloud.count=ci;cloud.instanceMatrix.needsUpdate=true;if(cloud.instanceColor)cloud.instanceColor.needsUpdate=true;
   const daylight=clamp((s.weather.solar.cosZenith??0)*2.8,0,1);scene.background.copy(nightBg).lerp(bg,daylight);hemi.intensity=.4+2.0*daylight;sun.intensity=.07+2.7*daylight;const v=s.weather.solar.vector;if(Array.isArray(v))sun.position.set(v[0]*350,Math.max(.1,v[1])*350,v[2]*350);
-  canvas.dataset.regionWaterCells=String(wetCount);canvas.dataset.regionTreeCount=String(t.trees.length);canvas.dataset.regionCells=String(t.count);canvas.dataset.regionCloudTiles=String(cloud.count);canvas.dataset.auditPassed=String(s.audit.ok);canvas.dataset.regionTime=String(s.time);canvas.dataset.regionAgents=String((s.agents??[]).filter(a=>a.alive&&!a.away).length);canvas.dataset.regionItems=String(s.items?.length??0);
+  canvas.dataset.regionWaterCells=String(wetCount);canvas.dataset.regionTreeCount=String(t.trees.length);canvas.dataset.regionCells=String(t.count);canvas.dataset.regionCloudTiles=String(cloud.count);canvas.dataset.auditPassed=String(s.audit.ok);canvas.dataset.regionTime=String(s.time);canvas.dataset.regionAgents=String((s.agents??[]).filter(a=>a.alive&&!a.away).length);canvas.dataset.regionItems=String(s.items?.length??0);canvas.dataset.regionRichness=String(s.diversity?.richness??0);canvas.dataset.regionCohorts=String(s.audit.physical.diversity?.cohorts??0);
  }
  function rainFrame(now){if(!latest||reducedMotion()){rainGeo.setDrawRange(0,0);return;}let n=0;for(let j=0;j<cloudTiles.length&&n<2400;j++){const q=cloudTiles[j],amount=q.rain+q.snow;if(amount<=.000001)continue;const count=Math.min(15,Math.max(1,Math.round(amount*15))),snow=q.snow>q.rain;for(let k=0;k<count&&n<2400;k++){const seed=j*31+k,t=(now*(snow?.012:.045)+random(seed,78))%1,x=q.x+(random(seed,28)-.5)*12,z=q.z+(random(seed,32)-.5)*12,y=53*(1-t);if(y<0)continue;rainArray.set([x,y,z,x+(latest.weather.windX||0)*.04,y+(snow?.12:1.3),z+(latest.weather.windZ||0)*.04],n*6);n++;}}rainGeo.setDrawRange(0,n*2);rainGeo.attributes.position.needsUpdate=true;}
  function render(now=performance.now()){rainFrame(now/1000);poseAgents(now);renderer.render(scene,camera);frames++;canvas.dataset.renderedFrames=String(frames);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);}

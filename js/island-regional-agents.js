@@ -61,15 +61,16 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
  function feedAndDrink(dt){
    const settled=active(),cells=[...new Set(settled.map(a=>a.cell))];for(const a of settled){
     const i=a.cell,duck=a.kind==="duck",home=!duck&&i===a.home,r=a.stores.animalReserveC,goal=duck?.028:.26;let ch={};
-    let source=duck?(f.preyC[i]>1e-6?"prey":t.habitat[i]!==7?"plant":null):home?"pantry":null;
+    const wildSource=duck?columns.diversity?.duckFood(i):null;
+      let source=duck?(wildSource?"wild":f.preyC[i]>1e-6?"prey":t.habitat[i]!==7?"plant":null):home?"pantry":null;
     if(source&&r<goal){
-      const c=available(source+"C",i),stock=f[source+"C"][i],m=Math.min(c,Math.max(0,goal-r),dt*(duck?.000014:.00010));if(m>0&&stock>0){
+      const stock=source==="wild"?wildSource.s[0]:f[source+"C"][i],c=Math.min(available(source+"C",i),stock),m=Math.min(c,Math.max(0,goal-r),dt*(duck?.000014:.00010));if(m>0&&stock>0){
        const ratio=m/stock,digest=duck?.78:.88;let srcG=0;
        for(const [suffix,dest] of [["C","animalReserveC"],["WE","animalWE"],["N","animalN"],["P","animalP"],["Chemical","animalChemical"],["H","animalH"]]){
-         const amount=source==="pantry"&&suffix==="H"?f.pantryWE[i]*ratio*CP*(f.pantryH[i]/Math.max(1,CP*(f.pantryWE[i]+f.pantryWater[i]))):f[source+suffix][i]*ratio;ch[source+suffix]=-amount;ch[dest]=amount*digest;ch["litter"+suffix]=(ch["litter"+suffix]??0)+amount*(1-digest);
+         const amount=source==="wild"?wildSource.s[["C","WE","N","P","Chemical","H"].indexOf(suffix)]*ratio:source==="pantry"&&suffix==="H"?f.pantryWE[i]*ratio*CP*(f.pantryH[i]/Math.max(1,CP*(f.pantryWE[i]+f.pantryWater[i]))):f[source+suffix][i]*ratio;ch[source+suffix]=-amount;ch[dest]=amount*digest;ch["litter"+suffix]=(ch["litter"+suffix]??0)+amount*(1-digest);
        }
-       if(source==="pantry"){srcG=GRAVITY*(m+(-ch.pantryWE)+(-ch.pantryN)+(-ch.pantryP))*(t.elevation[i]+1);ch.pantryG=-srcG;}
-       const dg=addGravity(a,ch);ch.surfaceH=srcG-dg;emit(i,i,ch);change(a,ch);a.action=duck?"Foraging":"Eating at home";
+       if(source==="wild"){srcG=wildSource.s[6]*ratio;ch.wildG=-srcG;}else if(source==="pantry"){srcG=GRAVITY*(m+(-ch.pantryWE)+(-ch.pantryN)+(-ch.pantryP))*(t.elevation[i]+1);ch.pantryG=-srcG;}
+       const dg=addGravity(a,ch);ch.surfaceH=srcG-dg;emit(i,i,ch);change(a,ch);if(source==="wild")columns.diversity.duckTake(wildSource,ratio);a.action=duck?"Foraging":"Eating at home";
       }
     }
     const sourceWater=duck?"surfaceWater":home?"pantryWater":null,target=duck?.70:40;
@@ -83,7 +84,7 @@ export function createRegionalAgents({terrain:t,columns,schema,initial}){
    const origin=a.cell,grid=t.cellGrid[origin],r=Math.floor(grid/t.width),c=grid%t.width,thirst=a.stores.animalWater<.59,hunger=a.stores.animalReserveC<.018;
    let best=origin,score=-Infinity;
    for(let dz=-18;dz<=18;dz++)for(let dx=-18;dx<=18;dx++){const x=c+dx,z=r+dz;if(x<0||x>=t.width||z<0||z>=t.height||dx*dx+dz*dz>324)continue;const i=t.graph.ids[z*t.width+x];if(i<0||t.habitat[i]===7||t.slope[i]>.50)continue;
-    const d=Math.hypot(dx,dz),water=f.surfaceWater[i],food=f.plantC[i],v=thirst?(water>.015?4+Math.min(.3,water)*2:-2)-d*.09:hunger?Math.log1p(food)*2-(water>250?2:0)-d*.05:Math.sin((i+1)*.31+physSeconds/220)*.7+Math.sin((i+5)*.017+physSeconds/120)*.6-d*.025;
+    const d=Math.hypot(dx,dz),water=f.surfaceWater[i],food=f.plantC[i]+(columns.diversity?.duckFood(i)?.s[0]??0),v=thirst?(water>.015?4+Math.min(.3,water)*2:-2)-d*.09:hunger?Math.log1p(food)*2-(water>250?2:0)-d*.05:Math.sin((i+1)*.31+physSeconds/220)*.7+Math.sin((i+5)*.017+physSeconds/120)*.6-d*.025;
     if(v>score){score=v;best=i;}
    }
    return findPath(t,origin,best,(x,y)=>Math.abs(t.elevation[x]-t.elevation[y])<.55&&t.habitat[y]!==7,2500);

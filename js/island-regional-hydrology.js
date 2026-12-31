@@ -19,7 +19,7 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false}){
   keys.length=q.length=3;keys[0]=k[p+"Water"];keys[1]=k[p+"H"];keys[2]=k[p+"G"];let transferred=0,runoff=0,requested=0;
   function packet(a,b,externalHead,side){
     const difference=head[a]-(b<0?externalHead:head[b]);if(difference<=1e-10||water[a]<=1e-8)return;
-    const depth=water[a]/(RHO*storage),gradient=difference/spacing,wetRough=.033+.055*clamp((terrain.biology.plantC[a]??0)/1.2,0,1)+(ice[a]>0?.035:0),raw=aquifer?RHO*terrain.hydraulicK[a]*(1.6*spacing)*gradient*dt:RHO*depth**(5/3)*spacing*Math.sqrt(gradient)*dt/ wetRough;
+    const depth=water[a]/(RHO*storage),gradient=difference/spacing,wetRough=.033+.055*clamp(((f.plantC[a]??0)+(columns.diversity?.landPlants[a]??0))/1.2,0,1)+(ice[a]>0?.035:0),raw=aquifer?RHO*terrain.hydraulicK[a]*(1.6*spacing)*gradient*dt:RHO*depth**(5/3)*spacing*Math.sqrt(gradient)*dt/ wetRough;
     const m=Math.min(water[a]/4,RHO*storage*difference/8,raw);requested+=raw;if(m<=1e-10)return;
     const toHead=b<0?externalHead:head[b],faceHead=(head[a]+toHead)*.5;
     q[0]=m;q[1]=CP*temp[a]*m;q[2]=GRAVITY*faceHead*m;keys.length=q.length=3;
@@ -40,7 +40,7 @@ export function createRegionalHydrology({columns,schema,terrain,foodWeb=false}){
     const from=layers[j],to=layers[j+1];moveKeys.length=moveQ.length=4;moveKeys[0]=k[from+"Water"];moveKeys[1]=k[to+"Water"];moveKeys[2]=k[from+"H"];moveKeys[3]=k[to+"H"];
     for(let i=0;i<n;i++){
       const a=f[from+"Water"][i],b=f[to+"Water"][i]+f[to+"Ice"][i],cap=capacity[j+1]*area*RHO*(to==="aquifer"?geometry.aquiferYield:terrain.porosity[i]);
-      const donorCap=j===0?Math.max(a,1):capacity[j]*area*RHO*terrain.porosity[i],saturation=clamp(a/Math.max(1,donorCap),0,1),limit=j===0?a:Math.max(0,a-.50*donorCap),frozen=f[to+"Ice"][i]/Math.max(1,cap),K=terrain.hydraulicK[i]*(j===0&&terrain.poolCover[i]?.18:1)*(1-frozen)**3*(j===0?1:saturation**3);
+      const donorCap=j===0?Math.max(a,1):capacity[j]*area*RHO*terrain.porosity[i],saturation=clamp(a/Math.max(1,donorCap),0,1),limit=j===0?a:Math.max(0,a-.50*donorCap),frozen=f[to+"Ice"][i]/Math.max(1,cap),K=terrain.hydraulicK[i]*(1+.30*clamp((columns.diversity?.soilEngineers[i]??0)/.003,0,1))*(j===0&&terrain.poolCover[i]?.18:1)*(1-frozen)**3*(j===0?1:saturation**3);
       const mass=Math.min(limit,Math.max(0,cap-b),RHO*K*area*dt);if(mass<=1e-10)continue;const h=CP*local(from,i).T*mass;
       moveQ[0]=-mass;moveQ[1]=mass;moveQ[2]=-h;moveQ[3]=h;moveKeys.length=moveQ.length=4;if(foodWeb&&j===0&&a>0){for(const [src,dst] of [["waterN","mineralN"],["waterP","mineralP"],["waterC","soilDIC"],["waterCO2O","soilCO2O"],["waterO2","soilO2"]]){const q=f[src][i]*mass/a;if(q){moveKeys.push(k[src],k[dst]);moveQ.push(-q,q);}}}batch.add(i,i,moveKeys,moveQ);if(j===0)infiltration+=mass;else percolation+=mass;
     }

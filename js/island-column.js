@@ -8,15 +8,16 @@ import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-
 import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=control-1";
 import {GRAVITY_FIELDS,geometryPotential,createTerrainEnergy} from "./island-terrain-energy.js?v=control-1";
 import {BUILD_FIELDS} from "./island-regional-buildings.js?v=control-1";
-import {AGENT_FIELDS} from "./island-regional-agents.js?v=control-1";
+import {AGENT_FIELDS} from "./island-regional-agents.js?v=diversity-1";
 import {FOODWEB_FIELDS} from "./island-regional-foodweb.js?v=control-1";
 import {ITEM_FIELDS} from "./island-regional-items.js?v=control-1";
+import {WILD_FIELDS} from "./island-regional-diversity.js?v=diversity-1";
 export const THERMO=Object.freeze({water:4186,ice:2100,dryAir:1005,vapor:1850,fusion:333700,vaporization:2450000,gravity:9.81});
 export const MEDIA=Object.freeze(["surface","root","vadose","aquifer","pool"]);
 export const COLUMN_SCHEMA=Object.freeze([
  {name:"dryAir",group:"dryAir"},{name:"vapor",group:"water"},{name:"cloud",group:"water"},{name:"cloudIce",group:"water"},
  {name:"airH",group:"energy",nonnegative:false},{name:"cloudH",group:"energy",nonnegative:false},
- ...MEDIA.flatMap(p=>[{name:p+"Water",group:"water"},{name:p+"Ice",group:"water"},{name:p+"H",group:"energy",nonnegative:false}]),...BIO_FIELDS,...AIR_MECHANICAL_FIELDS,...GRAVITY_FIELDS,...BUILD_FIELDS,...AGENT_FIELDS,...FOODWEB_FIELDS,...ITEM_FIELDS
+ ...MEDIA.flatMap(p=>[{name:p+"Water",group:"water"},{name:p+"Ice",group:"water"},{name:p+"H",group:"energy",nonnegative:false}]),...BIO_FIELDS,...AIR_MECHANICAL_FIELDS,...GRAVITY_FIELDS,...BUILD_FIELDS,...AGENT_FIELDS,...FOODWEB_FIELDS,...ITEM_FIELDS,...WILD_FIELDS
 ]);
 const indexes=Object.fromEntries(COLUMN_SCHEMA.map((v,i)=>[v.name,i]));
 const {water:CP,ice:CI,dryAir:CA,vapor:CV,fusion:LF,vaporization:LV}=THERMO;
@@ -127,7 +128,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
   for(let i=0;i<count;i++){
     const p=absorption(i),a=airTemp(i),T=value("regionalTemp",i,a),rh=clamp(value("regionalRH",i,.6),0,1),v=get("vapor",i),target=saturationKg(T,airVolume)*rh,change=(target-v)*renew,sw=value("shortwave",i,0),lw=value("longwave",i,0);
     if(sw<0)throw Error("Absorbed shortwave cannot be negative");
-    const roof=geo("roofCover",i,0)>.5,capture=p==="surface"&&!roof&&geo("poolCover",i,0)<.5?canopyFraction(get("plantC",i),area):0,incident=sw*area*dt,aqueous=foodWeb&&!roof?Math.min(.48,1-Math.exp(-120*get("algaeC",i)))*(get("surfaceWater",i)>.5?1:0):0;
+    const roof=geo("roofCover",i,0)>.5,capture=p==="surface"&&!roof&&geo("poolCover",i,0)<.5?canopyFraction(get("plantC",i)+(geometry.diversity?.landPlants[i]??0),area):0,incident=sw*area*dt,aqueous=foodWeb&&!roof?Math.min(.48,1-Math.exp(-120*(get("algaeC",i)+(geometry.diversity?.waterPlants[i]??0))))*(get("surfaceWater",i)>.5?1:0):0;
     xfer1(i,roof?indexes.buildingH:heatKeys[p],incident*(1-capture)*(1-aqueous),roof?"shortwave-roof":"shortwave");xfer1(i,indexes.leafRadiation,incident*capture,"shortwave");xfer1(i,indexes.aquaticRadiation,incident*(1-capture)*aqueous,"shortwave");xfer1(i,roof?indexes.buildingH:heatKeys[p],lw*area*dt,roof?"longwave-roof":"longwave");
     if(change!==0){const h=LV+CV*(change>0?T:a);double[0]=indexes.vapor;double[1]=indexes.airH;doubleQ[0]=Math.abs(change);doubleQ[1]=Math.abs(change)*h;batch.add(change>0?BOUNDARY:i,change>0?i:BOUNDARY,double,doubleQ,"regional-vapor");}
     // Explicit open dry-gas renewal. Carbon/O stocks are tracers with
@@ -139,7 +140,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
     if(cChange){const c=Math.abs(cChange),o=c*32/12,sign=cChange>0;batch.add(sign?BOUNDARY:i,sign?i:BOUNDARY,[indexes.co2C,indexes.co2O,indexes.airH],[c,o,(c+o)*CA*(sign?T:a)],"regional-CO2");}
     xfer1(i,indexes.airH,(CA*dryMass(i)+CV*v)*(T-a)*renew,"regional-sensible");
   }
-  commit();airMechanics?.massExchange({boundary:true,windX:forcing.windX,windZ:forcing.windZ});gravity?.reconcile({boundary:true,only:["air","cloud"]});airMechanics?.regionalWind(dt,{windX:forcing.windX,windZ:forcing.windZ});phaseBatch();airMechanics?.snapshot();bio.photosynthesize(dt);airMechanics?.massExchange();gravity?.reconcile({heat:"airH",only:["air","root","plant","mineral"]});phaseBatch();
+  commit();airMechanics?.massExchange({boundary:true,windX:forcing.windX,windZ:forcing.windZ});gravity?.reconcile({boundary:true,only:["air","cloud"]});airMechanics?.regionalWind(dt,{windX:forcing.windX,windZ:forcing.windZ});phaseBatch();airMechanics?.snapshot();geometry.diversity?.photo(dt);bio.photosynthesize(dt);airMechanics?.massExchange();gravity?.reconcile({heat:"airH",only:["air","root","plant","mineral"]});phaseBatch();
   // Conductive and turbulent sensible exchanges. Each face uses at most
   // 1/4 of its two-node equilibration transfer, guaranteeing a bounded
   // temperature update when several faces simultaneously meet one node.

@@ -8,7 +8,7 @@ function crc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++)c=(c>>>8)^
 const encoder=new TextEncoder(),decoder=new TextDecoder("utf-8",{fatal:true});
 function byteView(a){return new Uint8Array(a.buffer,a.byteOffset,a.byteLength);}
 export function packRegionalCheckpoint(checkpoint,settings={}){
- if(!checkpoint||checkpoint.version!==1||!checkpoint.ledger||!Number.isSafeInteger(checkpoint.count)||checkpoint.count<=0)throw Error("Invalid regional snapshot");
+ if(!checkpoint||![1,2].includes(checkpoint.version)||!checkpoint.ledger||!Number.isSafeInteger(checkpoint.count)||checkpoint.count<=0)throw Error("Invalid regional snapshot");
  const {fields,...ledger}=checkpoint.ledger,names=ledger.schema.map(p=>p.name);
  if(names.length>200||names.some(k=>!fields[k]||fields[k].length!==checkpoint.count))throw Error("Invalid checkpoint field length");
  const meta=encoder.encode(JSON.stringify({checkpoint:{...checkpoint,ledger},settings,names})),dataLength=checkpoint.count*names.length*8,total=12+meta.length+dataLength+4;
@@ -22,7 +22,7 @@ export function unpackRegionalCheckpoint(raw){
  const bytes=raw instanceof Uint8Array?raw:new Uint8Array(raw);if(bytes.length<16||bytes.length>MAX)throw Error("Invalid regional binary size");const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  if(d.getUint32(0,true)!==MAGIC||d.getUint32(8,true)!==bytes.length||crc32(bytes.subarray(0,-4))!==d.getUint32(bytes.length-4,true))throw Error("Regional checkpoint checksum mismatch");
  const size=d.getUint32(4,true);if(size>bytes.length-16)throw Error("Invalid checkpoint header");const h=JSON.parse(decoder.decode(bytes.subarray(12,12+size))),cp=h.checkpoint,names=h.names,n=cp?.count;
- if(cp?.version!==1||!Number.isSafeInteger(n)||n<=0||!Array.isArray(names)||!cp.ledger?.schema||JSON.stringify(names)!==JSON.stringify(cp.ledger.schema.map(p=>p.name))||12+size+8*n*names.length+4!==bytes.length)throw Error("Invalid regional checkpoint schema");
+ if(![1,2].includes(cp?.version)||!Number.isSafeInteger(n)||n<=0||!Array.isArray(names)||!cp.ledger?.schema||JSON.stringify(names)!==JSON.stringify(cp.ledger.schema.map(p=>p.name))||12+size+8*n*names.length+4!==bytes.length)throw Error("Invalid regional checkpoint schema");
  const fields={};let at=12+size;for(const k of names){const a=new Float64Array(n);if(new Uint8Array(new Uint16Array([1]).buffer)[0]===1)byteView(a).set(bytes.subarray(at,at+8*n));else for(let i=0;i<n;i++)a[i]=d.getFloat64(at+i*8,true);if(a.some(v=>!Number.isFinite(v)))throw Error("Nonfinite stored regional field");fields[k]=a;at+=n*8;}
  return {checkpoint:{...cp,ledger:{...cp.ledger,fields}},settings:h.settings??{}};
 }

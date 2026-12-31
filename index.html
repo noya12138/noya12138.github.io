@@ -676,7 +676,7 @@
       const early=e=>{e.stopImmediatePropagation();queued=true;button.setAttribute("aria-busy","true");loader.hidden=false;loader.dataset.state="loading";label.textContent="Loading 3D.";};
       button.addEventListener("click",early,true);
       const regional=new URLSearchParams(location.search).get("layout")==="regional";
-      import(regional?"./js/island-region-controller.js?v=region-1":"./js/island-renderer.js?v=worker-1").then(()=>{
+      import(regional?"./js/island-region-controller.js?v=region-2":"./js/island-renderer.js?v=worker-1").then(()=>{
         button.removeEventListener("click",early,true);
         if(queued&&button.getAttribute("aria-pressed")!=="true")button.click();
       }).catch(error=>{button.removeEventListener("click",early,true);button.setAttribute("aria-busy","false");loader.hidden=false;loader.dataset.state="error";label.textContent="3D unavailable";console.error(error);});
