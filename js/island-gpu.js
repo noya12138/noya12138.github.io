@@ -1,22 +1,23 @@
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-31";
-import {WORLD} from "./island-core.js?v=layout-31";
-import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-31";
-import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-31";
-import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-31";
-import {surfaceWaterSample} from "./island-surface-water.js?v=layout-31";
+import {lowPlantState} from "./island-allometry.js?v=layout-32";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-32";
+import {WORLD} from "./island-core.js?v=layout-32";
+import {waterOptics,moonGeometry,lightingOptics,cloudOptics,windowDew} from "./island-optics.js?v=layout-32";
+import {fieldOpticalTexture,augmentSoilShader,createPondOptics,installGrassOptics} from "./island-optical-render.js?v=layout-32";
+import {fieldFractionX,fieldFractionZ} from "./island-core.js?v=layout-32";
+import {surfaceWaterSample} from "./island-surface-water.js?v=layout-32";
 import {createPeople} from "./island-people-render.js?v=behavior-1";
-import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-31";
-import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-31";
+import {turfAppearance,crownAppearance} from "./island-vegetation.js?v=layout-32";
+import {createCloudMotion,cloudPlacement,foundationProjection,smoothLeafWind} from "./island-visual-motion.js?v=layout-32";
 import {createRoofDrips} from "./island-drips.js?v=roof-drips-1";
 import {createCanopyMotion,canopyHinge} from "./island-motion.js?v=growth-1";
-import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-31";
+import {buildFieldGrid,gridAt,createSoilRaster} from "./island-performance.js?v=layout-32";
 import {materialResponse,buildingTransform} from "./island-materials.js?v=behavior-1";
-import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-31";
+import {reliefSampler,PLANTS} from "./island-systems.js?v=layout-32";
 import {seededRandom,fbm,microSurface,textureRepeat,rockShape,leafShape,grassTuft,needleSprig,organicVolume,webbedFoot,instanceSet,mergeStatic,brickFinish,grassWind,leafFlutter} from "./island-detail.js?v=growth-1";
 // Three.js WebGL 2 renderer. All inputs are read-only world snapshots.
 // The renderer cannot set animal routes or mutate ecological state.
 import * as THREE from "../vendor/three/three.module.js";
-import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,treeKinds,treeNeedle,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-31";
+import {REFUGE,REFUGE_PARTS,DUCK_SCALE,yTransferBeams,clamp,outline,mixHex,smooth,random01,trailZ,letters,bw,bh,gap,startX,treeSpecs,treeKinds,treeNeedle,buildingZones,dist,itemTypes,puddles,pond,pondFactor,onIsland,influenceAtPoint,terrainHeight as baseTerrainHeight,terrainMesh,islandResidents} from "./island-world.js?v=layout-32";
 
 export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>{}}={}){
   let terrainHeight=baseTerrainHeight,terrainVersion=-1;
@@ -326,7 +327,7 @@ export function createIslandRenderer(canvas,{reducedMotion=()=>false,onLost=()=>
   function syncItems(v){
     const ids=new Set(v.worldItems.map(o=>o.id));
     for(const [id,obj] of itemMeshes)if(!ids.has(id)){disposeItem(obj);itemMeshes.delete(id);}
-    for(const o of v.worldItems){let obj=itemMeshes.get(o.id);if(obj&&obj.userData.signature!==o.kind+":"+o.stage+(o.stage==="planted"?":"+o.species:o.stage==="woody"?":"+o.woodKind:"")){disposeItem(obj);itemMeshes.delete(o.id);obj=null;}if(!obj){obj=itemModel(o);itemsRoot.add(obj);itemMeshes.set(o.id,obj);}if(o.physics){if(!obj.userData.physAnchor){for(const child of obj.children)child.position.y-=o.physics.center;obj.userData.physAnchor=true;}obj.position.set(o.p[0],o.physics.y,o.p[1]);obj.quaternion.fromArray(o.physics.quaternion);}else{obj.position.set(o.p[0],terrainHeight(o.p)+.018,o.p[1]);obj.quaternion.identity();}if(o.stage==="loose")obj.scale.set(...(o.physics?.shapeScale||materialResponse(o).scale));else obj.scale.setScalar(1);obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0x655d45),clamp((1-o.quality)*.55+o.moisture*.18,0,1));if(obj.userData.plant){const biomass=(o.biomass?.leaf||0)+(o.biomass?.stem||0),massFit=clamp(Math.sqrt(biomass/.085),.15,1.35);obj.userData.plant.scale.setScalar(clamp((.18+.82*o.growth)*massFit,.07,1.35));if(obj.userData.bloom){obj.userData.bloom.visible=o.phase==="flowering"&&o.quality>.25;obj.userData.bloom.scale.setScalar(.35+.65*clamp((o.growth-.62)/.38,0,1));}obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0xa98b53),o.phase==="senescent"?.65:o.phase==="dormant"?.82:0);if(obj.userData.fruit){obj.userData.fruit.visible=o.phase==="fruiting"&&(o.fruitN||0)>.0002;obj.userData.fruit.scale.setScalar(.45+.55*(o.fruitRipeness||0));}}if(obj.userData.woody){const mass=(o.biomass?.leaf||0)+(o.biomass?.root||0)+(o.biomass?.stem||0),fit=clamp(Math.sqrt(mass/.035),.12,1.65);obj.userData.woody.scale.setScalar(fit);obj.userData.woodyLeaf.color.set(o.woodKind==="conifer"?0x47724c:o.woodKind==="shrub"?0x70944f:0x6e985c).lerp(scratch.set(0x7d694c),o.phase==="dormant"?.65:clamp(1-o.quality,0,1)*.6);}
+    for(const o of v.worldItems){let obj=itemMeshes.get(o.id);if(obj&&obj.userData.signature!==o.kind+":"+o.stage+(o.stage==="planted"?":"+o.species:o.stage==="woody"?":"+o.woodKind:"")){disposeItem(obj);itemMeshes.delete(o.id);obj=null;}if(!obj){obj=itemModel(o);itemsRoot.add(obj);itemMeshes.set(o.id,obj);}if(o.physics){if(!obj.userData.physAnchor){for(const child of obj.children)child.position.y-=o.physics.center;obj.userData.physAnchor=true;}obj.position.set(o.p[0],o.physics.y,o.p[1]);obj.quaternion.fromArray(o.physics.quaternion);}else{obj.position.set(o.p[0],terrainHeight(o.p)+.018,o.p[1]);obj.quaternion.identity();}if(o.stage==="loose")obj.scale.set(...(o.physics?.shapeScale||materialResponse(o).scale));else obj.scale.setScalar(1);obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0x655d45),clamp((1-o.quality)*.55+o.moisture*.18,0,1));if(obj.userData.plant){const shape=lowPlantState(o.biomass,PLANTS[o.species]||PLANTS.meadow);obj.userData.plant.scale.setScalar(shape.scale);if(obj.userData.bloom){obj.userData.bloom.visible=o.phase==="flowering"&&o.quality>.25;obj.userData.bloom.scale.setScalar(.35+.65*clamp((o.growth-.62)/.38,0,1));}obj.userData.mat.color.copy(obj.userData.base).lerp(scratch.set(0xa98b53),o.phase==="senescent"?.65:o.phase==="dormant"?.82:0);if(obj.userData.fruit){obj.userData.fruit.visible=o.phase==="fruiting"&&(o.fruitN||0)>.0002;obj.userData.fruit.scale.setScalar(.45+.55*(o.fruitRipeness||0));}}if(obj.userData.woody){const shape=lowPlantState(o.biomass,{shape:o.woodKind,needle:o.woodKind==="conifer"},true);obj.userData.woody.scale.setScalar(shape.scale);obj.userData.woodyLeaf.color.set(o.woodKind==="conifer"?0x47724c:o.woodKind==="shrub"?0x70944f:0x6e985c).lerp(scratch.set(0x7d694c),o.phase==="dormant"?.65:clamp(1-o.quality,0,1)*.6);}
     if(o.material&&o.stage==="loose"){obj.userData.mat.color.lerp(scratch.set(0x826d57),o.material.damage*.34);obj.userData.mat.roughness=clamp(.65+o.material.damage*.30-(o.material.frozenWater>0?.15:0),.35,1);}if(o.kind==="stone"){obj.userData.mat.roughness=.8+.15*(o.wear||0);obj.userData.mat.color.lerp(scratch.set(0x867f65),(o.wear||0)*.55);}}
     const c=v.carried&&v.seconds<=v.carryUntil?v.carried:null;
     if(c&&(!carry||carry.userData.signature!==c.kind+":"+c.stage)){if(carry)disposeItem(carry);carry=itemModel(c,false);head.add(carry);carry.position.set(.43,-.02,0);carry.scale.setScalar(.75/DUCK_SCALE);}

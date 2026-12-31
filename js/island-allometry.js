@@ -1,8 +1,8 @@
 // Representative woody components, crown projection and foliage area.
 // Stored masses are reference-equivalent carbon; no measured specimen fit.
 // USDA Jenkins component fractions and MOD17 specific leaf area inform ranges.
-import {WORLD} from "./island-core.js?v=layout-31";
-import {OPTICS} from "./island-canopy.js?v=layout-31";
+import {WORLD} from "./island-core.js?v=layout-32";
+import {OPTICS} from "./island-canopy.js?v=layout-32";
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const BASE_C=1.625;
 export const TREE_ALLOMETRY=Object.freeze({broadleaf:{lai:3.5,rootFraction:.20,reserveFraction:.06,leafWoodRatio:.10,fineRootFraction:.15,dryWoodDensity:550},needle:{lai:5,rootFraction:.23,reserveFraction:.06,leafWoodRatio:.18,fineRootFraction:.15,dryWoodDensity:420}});
@@ -31,3 +31,22 @@ export function treeFineRootFraction(needle){return profileFor(needle).fineRootF
 
 // Reference tissue C:N (not a species-specific tissue measurement).
 export const treeNitrogenRequirement=b=>Math.max(0,b.leaf)/25+Math.max(0,b.root)/50+Math.max(0,b.stem)/200;
+
+// Low vegetation denotes a localized patch/individual, not an entire 9 m2 cell.
+// Representative projected radii follow the existing species-form geometry.
+const LOW=Object.freeze({meadow:[.16,3],clover:[.18,3],marsh:[.13,4],dryland:[.12,1.8],woodland:[.19,2.5],shrub:[.19,3],needle:[.16,4],broadleaf:[.16,3.5]});
+function lowProfile(spec,woody){
+ const key=woody?(spec?.needle?"needle":spec?.shape==="shrub"?"shrub":"broadleaf"):(spec?.shape||"meadow"),r=LOW[key]||LOW.meadow,kind=woody?(spec?.needle?"needle":key==="shrub"?"shrub":"tree"):"herb";
+ const nominalArea=Math.PI*(WORLD.lengthMeters*r[0])**2,leafFraction=woody?.22:.35,rootFraction=woody?.28:.35,reserveFraction=woody?.10:.10,stemFraction=1-leafFraction-rootFraction-reserveFraction,refTotal=woody?.012:nominalArea*r[1]/(OPTICS[kind].sla*WORLD.massKg*leafFraction);
+ return {radius:r[0],lai:r[1],kind,nominalArea,leafFraction,rootFraction,reserveFraction,stemFraction,refTotal};
+}
+export function lowPlantState(b,spec,woody=false){
+ const p=lowProfile(spec,woody),struct=Math.max(0,(b.stem||0)+(b.root||0)),scale=C((struct/Math.max(1e-12,p.refTotal*(p.rootFraction+p.stemFraction)))**(woody?1/3:1/2),.08,1.35),radius=p.radius*scale,area=Math.PI*(radius*WORLD.lengthMeters)**2,leafArea=Math.max(0,b.leaf||0)*WORLD.massKg*OPTICS[p.kind].sla,target=area*p.lai/(WORLD.massKg*OPTICS[p.kind].sla);
+ return {...p,scale,radius,area,leafArea,actualLAI:leafArea/Math.max(1e-12,area),target,maturity:C(struct/Math.max(1e-12,p.refTotal*(p.rootFraction+p.stemFraction)))};
+}
+export function lowPlantBiomass(total,spec,woody=false,fruit=0){
+ const p=lowProfile(spec,woody),rest=Math.max(0,total-fruit),root=rest*p.rootFraction,reserve=rest*p.reserveFraction,stem=rest*p.stemFraction,leaf=rest*p.leafFraction,base={root,reserve,stem,leaf,fruit};
+ const accepted=Math.min(leaf,lowPlantState(base,spec,woody).target);return {...base,leaf:accepted,stem:stem+leaf-accepted};
+}
+export const lowPlantReference=(spec,woody=false)=>lowProfile(spec,woody).refTotal;
+export const herbVegetativeN=b=>Math.max(0,b.leaf)/25+Math.max(0,b.root)/40+Math.max(0,b.stem)/50;

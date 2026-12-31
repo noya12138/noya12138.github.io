@@ -50,8 +50,9 @@ test("actual v10 checkpoint seeds soil life from existing stores, preserves budg
 test("storm water accumulates in a new eroded hollow away from legacy puddles, with conserved water and sediment",()=>{
  const a=createIslandWorld({seed:902}),cp=a.saveState(),cell=cp.field.filter(c=>free(c.p)&&pondFactor(c.p)>1.5&&c.p[0]>0&&c.p[1]>1&&c.erodible>0).sort((a,b)=>Math.hypot(a.p[0]-3.3,a.p[1]-2.7)-Math.hypot(b.p[0]-3.3,b.p[1]-2.7))[0],idx=cp.field.indexOf(cell);
  cell.height=cell.baseHeight-.1;cell.relief=cell.meshRelief=-.1;cp.state.terrainRevision++;cp.hydrology.sedimentExport+=.1*.36;
- const w=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(w.snapshot().fieldCells[idx].surfaceDepth,0);w.configure({season:"summer",weather:"storm",intensity:"strong",time:"day"},{immediate:true});
- for(let i=0;i<600;i++)w.advance(1/30);const v=w.snapshot(),q=v.fieldCells[idx],neighbors=v.fieldCells.filter(c=>Math.abs(c.i-q.i)+Math.abs(c.j-q.j)===1);
+ const w=createIslandWorld({seed:cp.seed,checkpoint:cp});assert.equal(w.snapshot().fieldCells[idx].surfaceDepth,0);w.configure({season:"summer",weather:"storm",intensity:"strong",time:"auto"},{immediate:true});
+ // Give the physically limited storm a complete simulated day; the previous forced daytime 2/3-day experiment infiltrated the rain into unsaturated soil.
+ for(let i=0;i<900;i++)w.advance(1/30);const v=w.snapshot(),q=v.fieldCells[idx],neighbors=v.fieldCells.filter(c=>Math.abs(c.i-q.i)+Math.abs(c.j-q.j)===1);
  // The new surface solver permits infiltration and routing: test actual visible puddling, not an arbitrary 12.5 cm depth.
  assert(q.surfaceDepth>2*WATER_VISIBLE&&q.surfaceDepth>Math.max(...neighbors.map(c=>c.surfaceDepth))*2&&v.ecology.puddleCells>3);
  assert(wetLandCells(v.fieldCells,free).some(c=>c.i===q.i&&c.j===q.j));const grid=(i,j)=>v.fieldCells.find(c=>c.i===i&&c.j===j);assert(surfaceWaterSample(grid,...q.p,q.height,free).alpha>0);assert(Math.abs(v.ecology.waterError)<1e-8&&Math.abs(v.ecology.sedimentError)<1e-10);a.dispose();w.dispose();

@@ -1,5 +1,5 @@
-import {rootGasState} from "./island-stress.js?v=layout-31";
-import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-31";
+import {rootGasState,rootOxygenFit} from "./island-stress.js?v=layout-32";
+import {ACTIVE_LAYOUT} from "./island-layout.js?v=layout-32";
 // Conserved reference-equivalent P and soil oxygen, plus local mineral-N speciation.
 // Rates are illustrative effective kinetics, not calibrated field chemistry.
 // Soil P is lumped across the biological community; it does not pretend to
@@ -52,9 +52,9 @@ export function createSoilChemistry(cells,pond){
   const displaced=Math.max(0,c.soilO2-airCap);c.soilO2-=displaced;add("oxygenOut",displaced);
   // Exchange with atmospheric O2, then respiration and nitrification draw
   // from the same finite soil oxygen reservoir.
-  const gas=(target-c.soilO2)*(1-Math.exp(-dt*(.002+.42*gasState.relativeDiffusion)));c.soilO2+=gas;
+  const gas=(target-c.soilO2)*(-Math.expm1(-dt*gasState.exchangeRate));c.soilO2+=gas;
   if(gas>0)add("oxygenIn",gas);else add("oxygenOut",-gas);
-  let ox=C(c.soilO2/4.8);
+  let ox=rootOxygenFit(c.soilO2,gasState);
   const resp=Math.min(c.soilO2,dt*.04*w*(.25+C((c.microbeC||0)/.004,0,3)+C((c.grassRoot||0)/.008))*C(wet/.3));
   c.soilO2-=resp;add("respirationO2",resp);
   // N pools are an explicit NH4/NO3 partition of existing mineral N.
@@ -65,7 +65,7 @@ export function createSoilChemistry(cells,pond){
   c.ammoniumN=C(c.ammoniumN,0,now);
   const oxidized=Math.min(c.ammoniumN,dt*.010*c.ammoniumN*w*ox,c.soilO2/4570);
   c.ammoniumN-=oxidized;c.soilO2-=oxidized*4570;ledger.nitrified+=oxidized;add("nitrificationO2",oxidized*4570);
-  ox=C(c.soilO2/4.8);const reduced=Math.min(c.nMass-c.ammoniumN,dt*.00010*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
+  ox=rootOxygenFit(c.soilO2,gasState);const reduced=Math.min(c.nMass-c.ammoniumN,dt*.00010*(c.nMass-c.ammoniumN)*w*(1-ox)**2*C((wet-.5)/.5));
   c.nMass-=reduced;ledger.denitrified+=reduced;c.mineralNLast=c.nMass;
   c.redox=ox;c.rootOxygen=C(c.rootOxygen+(ox-c.rootOxygen)*(1-Math.exp(-dt*.8)),0,1);
   // Buffered soil pH; nitrification acidifies, weathering/reserves buffer.
