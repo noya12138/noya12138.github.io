@@ -8,12 +8,13 @@ import {BIO_FIELDS,initialBio,canopyFraction,createBiochemistry} from "./island-
 import {AIR_MECHANICAL_FIELDS,createAirMechanics} from "./island-air-mechanics.js?v=control-1";
 import {GRAVITY_FIELDS,geometryPotential,createTerrainEnergy} from "./island-terrain-energy.js?v=control-1";
 import {BUILD_FIELDS} from "./island-regional-buildings.js?v=control-1";
+import {AGENT_FIELDS} from "./island-regional-agents.js?v=control-1";
 export const THERMO=Object.freeze({water:4186,ice:2100,dryAir:1005,vapor:1850,fusion:333700,vaporization:2450000,gravity:9.81});
 export const MEDIA=Object.freeze(["surface","root","vadose","aquifer","pool"]);
 export const COLUMN_SCHEMA=Object.freeze([
  {name:"dryAir",group:"dryAir"},{name:"vapor",group:"water"},{name:"cloud",group:"water"},{name:"cloudIce",group:"water"},
  {name:"airH",group:"energy",nonnegative:false},{name:"cloudH",group:"energy",nonnegative:false},
- ...MEDIA.flatMap(p=>[{name:p+"Water",group:"water"},{name:p+"Ice",group:"water"},{name:p+"H",group:"energy",nonnegative:false}]),...BIO_FIELDS,...AIR_MECHANICAL_FIELDS,...GRAVITY_FIELDS,...BUILD_FIELDS
+ ...MEDIA.flatMap(p=>[{name:p+"Water",group:"water"},{name:p+"Ice",group:"water"},{name:p+"H",group:"energy",nonnegative:false}]),...BIO_FIELDS,...AIR_MECHANICAL_FIELDS,...GRAVITY_FIELDS,...BUILD_FIELDS,...AGENT_FIELDS
 ]);
 const indexes=Object.fromEntries(COLUMN_SCHEMA.map((v,i)=>[v.name,i]));
 const {water:CP,ice:CI,dryAir:CA,vapor:CV,fusion:LF,vaporization:LV}=THERMO;
@@ -44,13 +45,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  function airTemp(i){return (get("airH",i)-LV*get("vapor",i))/(CA*dryMass(i)+CV*get("vapor",i));}
  function local(p,i){return equilibriumWater(get(p+"Water",i)+get(p+"Ice",i),get(p+"H",i),mat[p]);}
  const bio=createBiochemistry({ledger,schema:COLUMN_SCHEMA,count,area,airVolume,airTemp,local,saturationKg}),airMechanics=mechanics?createAirMechanics({ledger,schema:COLUMN_SCHEMA,count,airVolume,saturationKg,gravity}):null;
- function equilibrate(){
-  const reactions=[];
-  for(let i=0;i<count;i++)for(const p of MEDIA){const e=local(p,i),d=e.ice-get(p+"Ice",i);if(d!==0)reactions.push({cell:i,q:vector({[p+"Water"]:-d,[p+"Ice"]:d})});}
-  for(let i=0;i<count;i++){const d=equilibriumWater(get("cloud",i)+get("cloudIce",i),get("cloudH",i)).ice-get("cloudIce",i);if(d)reactions.push({cell:i,q:vector({cloud:-d,cloudIce:d})});}
-  if(gravitationalGeometry?.elevation){for(let i=0;i<count;i++){const m=get("roofWater",i)+get("roofIce",i);if(m>0){const d=equilibriumWater(m,get("roofH",i)).ice-get("roofIce",i);if(d)reactions.push({cell:i,q:vector({roofWater:-d,roofIce:d})});}}}
-  if(reactions.length)ledger.step([],reactions);
- }
+ function equilibrate(cells=null){phaseBatch(cells);}
  function radiation(i,p,swWm2,lwWm2,dt){
   if(!MEDIA.includes(p)||![swWm2,lwWm2,dt].every(Number.isFinite)||swWm2<0||dt<0)throw Error("Invalid radiation");
   ledger.step([{from:BOUNDARY,to:i,port:"shortwave",q:vector({[p+"H"]:swWm2*area*dt})},{from:BOUNDARY,to:i,port:"longwave",q:vector({[p+"H"]:lwWm2*area*dt})}]);
@@ -116,7 +111,7 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
  const reaction2=(i,k1,k2,q)=>{if(q===0)return;double[0]=k1;double[1]=k2;doubleQ[0]=-q;doubleQ[1]=q;batch.add(i,i,double,doubleQ);};
  const reaction4=(i,k1,k2,k3,k4,m,h)=>{if(m===0)return;quad[0]=k1;quad[1]=k2;quad[2]=k3;quad[3]=k4;quadQ[0]=-m;quadQ[1]=m;quadQ[2]=-h;quadQ[3]=h;batch.add(i,i,quad,quadQ);};
  function commit(){if(batch.view().size)ledger.stepBatch(batch);batch.reset();}
- function phaseBatch(){if(gravitationalGeometry)for(let i=0;i<count;i++){const m=f.roofWater[i]+f.roofIce[i];if(m>0){const d=clamp(-f.roofH[i]/LF,0,m)-f.roofIce[i];reaction2(i,indexes.roofWater,indexes.roofIce,d);}}for(let i=0;i<count;i++){const m=f.cloud[i]+f.cloudIce[i],h=f.cloudH[i];if(m>0){const d=clamp(-h/LF,0,m)-f.cloudIce[i];reaction2(i,indexes.cloud,indexes.cloudIce,d);}}for(const p of MEDIA){const liq=f[p+"Water"],ice=f[p+"Ice"],H=f[p+"H"];for(let i=0;i<count;i++){const m=liq[i]+ice[i],h=H[i];if(ice[i]===0&&h>=0||liq[i]===0&&h<=-LF*m)continue;const d=clamp(-h/LF,0,m)-ice[i];reaction2(i,waterKeys[p],iceKeys[p],d);}}commit();}
+ function phaseBatch(cells=null){const N=cells?.length??count;if(gravitationalGeometry)for(let j=0;j<N;j++){const i=cells?cells[j]:j;const m=f.roofWater[i]+f.roofIce[i];if(m>0){const d=clamp(-f.roofH[i]/LF,0,m)-f.roofIce[i];reaction2(i,indexes.roofWater,indexes.roofIce,d);}}for(let j=0;j<N;j++){const i=cells?cells[j]:j,m=f.cloud[i]+f.cloudIce[i],h=f.cloudH[i];if(m>0){const d=clamp(-h/LF,0,m)-f.cloudIce[i];reaction2(i,indexes.cloud,indexes.cloudIce,d);}}for(const p of MEDIA){const liq=f[p+"Water"],ice=f[p+"Ice"],H=f[p+"H"];for(let j=0;j<N;j++){const i=cells?cells[j]:j,m=liq[i]+ice[i],h=H[i];if(ice[i]===0&&h>=0||liq[i]===0&&h<=-LF*m)continue;const d=clamp(-h/LF,0,m)-ice[i];reaction2(i,waterKeys[p],iceKeys[p],d);}}commit();}
  function advanceBatch(dt,forcing={},geometry={}){
   if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid physical interval");
   const value=(k,i,defaultValue)=>{const v=forcing[k],n=v===undefined?defaultValue:typeof v==="number"?v:v[i];if(!Number.isFinite(n))throw Error("Nonfinite forcing "+k);return n;};

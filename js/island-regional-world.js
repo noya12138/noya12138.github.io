@@ -7,6 +7,7 @@ import {makeColumns,COLUMN_SCHEMA} from "./island-column.js?v=control-1";
 import {createRegionalHydrology} from "./island-regional-hydrology.js?v=control-1";
 import {beamProperties} from "./island-mechanics.js?v=control-1";
 import {buildingGeometry,createRegionalBuildings} from "./island-regional-buildings.js?v=control-1";
+import {initialRegionalAgents,createRegionalAgents} from './island-regional-agents.js?v=control-1';
 export const REGION_VERSION=1;
 export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,initialTemp=15,enableBeams=true}={}){
  const geom=terrain??createRegionalTerrain(seed),n=geom.count,waterDepths={...geom.waterDepths,surface:geom.waterDepths.surface.map((v,i)=>v+geom.waterDepths.pool[i]),pool:new Float64Array(n)};
@@ -20,8 +21,8 @@ export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,ini
   treeSpecs.push({cell:p.cell,properties:beamProperties({length:p.height,radius:p.radius,youngModulus:8e9,density:550,crownMass:mass*.12,dragArea:Math.max(1,p.height*.45),dampingRatio:.16})});
  }
  for(const p of geom.trees)p.plantBaseline=biology.plantC[p.cell];
- const built=buildingGeometry(geom,initialTemp);
- const columns=makeColumns({count:n,area:1,airDepth:50,initialTemp,humidity:.65,waterDepths,biology,mechanics:true,terrainGeometry:{elevation:geom.elevation,cloudHeight:800,roofHeight:built.roofHeight},builtInitial:built.initial}),hydrology=createRegionalHydrology({columns,schema:COLUMN_SCHEMA,terrain:geom}),buildings=createRegionalBuildings({columns,schema:COLUMN_SCHEMA,geometry:built});
+ const built=buildingGeometry(geom,initialTemp),agentInitial=initialRegionalAgents(geom,initialTemp);
+ const columns=makeColumns({count:n,area:1,airDepth:50,initialTemp,humidity:.65,waterDepths,biology,mechanics:true,terrainGeometry:{elevation:geom.elevation,cloudHeight:800,roofHeight:built.roofHeight},builtInitial:{...built.initial,...agentInitial.initial}}),hydrology=createRegionalHydrology({columns,schema:COLUMN_SCHEMA,terrain:geom}),buildings=createRegionalBuildings({columns,schema:COLUMN_SCHEMA,geometry:built});columns.buildingTemperature=buildings.temperature;const agents=createRegionalAgents({terrain:geom,columns,schema:COLUMN_SCHEMA,initial:agentInitial});
  if(enableBeams)columns.airMechanics.registerBeams(treeSpecs);
  let time=0,intervals=0,last=null;
  function advance(dt=60,forcing={},{surfaceSubsteps=1,mechanical=true,meanFlow=true}={}){
@@ -31,14 +32,14 @@ export function createRegionalWorld({seed=12138,terrain=null,checkpoint=null,ini
    // water transport, then resolved elastic mechanics at physical substeps.
    const begin=performance.now();if(meanFlow)columns.airMechanics.advectUniform(geom.graph,{dt,windX,windZ,regionalTemp:forcing.regionalTemp??15,regionalRH:forcing.regionalRH??.65,regionalCO2ppm:forcing.regionalCO2ppm??420,regionalCloudKg:forcing.regionalCloudKg??0,regionalCloudIceFraction:forcing.regionalCloudIceFraction??0});
    const advectionMs=performance.now()-begin,startClimate=performance.now();columns.advanceBatch(dt,{...forcing,windX,windZ,windSpeed},{surfaceOnly:1,poolCover:geom.poolCover,conductivity:geom.conductivity,roofCover:built.cover});const building=buildings.advance(dt);
-   const climateMs=performance.now()-startClimate,startHydro=performance.now(),flow=hydrology.step(dt,{surfaceSubsteps}),hydrologyMs=performance.now()-startHydro,startMechanics=performance.now(),mechanics=enableBeams&&mechanical?columns.airMechanics.stepBeams(dt):null,mechanicsMs=performance.now()-startMechanics;
-   time+=dt;intervals++;last={flow,mechanics,building,performance:{advectionMs,climateMs,hydrologyMs,mechanicsMs,totalMs:performance.now()-begin}};return last;
+   const climateMs=performance.now()-startClimate,startHydro=performance.now(),flow=hydrology.step(dt,{surfaceSubsteps}),hydrologyMs=performance.now()-startHydro,startMechanics=performance.now(),mechanics=enableBeams&&mechanical?columns.airMechanics.stepBeams(dt):null,mechanicsMs=performance.now()-startMechanics,startAgents=performance.now(),agentViews=agents.step(dt,forcing),agentsMs=performance.now()-startAgents;
+   time+=dt;intervals++;last={flow,mechanics,building,agentViews,performance:{advectionMs,climateMs,hydrologyMs,mechanicsMs,agentsMs,totalMs:performance.now()-begin}};return last;
  }
  function audit(){
-   const a=columns.ledger.audit(),physical={gravityError:columns.gravity.maxError(),kineticError:columns.airMechanics.maxKineticError()};return {time,intervals,...a,physical};
+   const a=columns.ledger.audit(),physical={gravityError:columns.gravity.maxError(),kineticError:columns.airMechanics.maxKineticError(),agents:agents.audit()};return {time,intervals,...a,physical};
  }
- function save({typed=false}={}){return {version:REGION_VERSION,seed,terrainSignature:geom.terrainSignature,count:n,time,intervals,enableBeams,ledger:columns.ledger.save({typed}),beams:columns.airMechanics.beamState()};}
- function restore(s){if(!s||s.version!==REGION_VERSION||s.seed!==seed||s.terrainSignature!==geom.terrainSignature||s.count!==n||s.enableBeams!==enableBeams||!Number.isFinite(s.time)||s.time<0||!Number.isSafeInteger(s.intervals)||s.intervals<0)throw Error("Regional checkpoint mismatch");columns.ledger.restore(s.ledger);columns.airMechanics.restoreBeams(s.beams);time=s.time;intervals=s.intervals;last=null;}
+ function save({typed=false}={}){return {version:REGION_VERSION,seed,terrainSignature:geom.terrainSignature,count:n,time,intervals,enableBeams,ledger:columns.ledger.save({typed}),beams:columns.airMechanics.beamState(),agents:agents.save()};}
+ function restore(s){if(!s||s.version!==REGION_VERSION||s.seed!==seed||s.terrainSignature!==geom.terrainSignature||s.count!==n||s.enableBeams!==enableBeams||!Number.isFinite(s.time)||s.time<0||!Number.isSafeInteger(s.intervals)||s.intervals<0)throw Error("Regional checkpoint mismatch");columns.ledger.restore(s.ledger);columns.airMechanics.restoreBeams(s.beams);agents.restore(s.agents);time=s.time;intervals=s.intervals;last=null;}
  if(checkpoint)restore(checkpoint);
- return {terrain:geom,columns,hydrology,buildings,advance,audit,save,restore,get time(){return time;},get last(){return last;}};
+ return {terrain:geom,columns,hydrology,buildings,agents,advance,audit,save,restore,get time(){return time;},get last(){return last;}};
 }

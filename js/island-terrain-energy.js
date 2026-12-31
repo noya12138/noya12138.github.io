@@ -36,10 +36,10 @@ export function createTerrainEnergy({geometry,ledger,schema}){
  // require unresolved uphill work. Other processes (evaporation, moist air
  // pressure lifting, molecular/biological transport) explicitly exchange
  // this work with the corresponding internal enthalpy node.
- function reconcile({boundary=false,heat="airH",passive=false,only=null}={}){
+ function reconcile({boundary=false,heat="airH",passive=false,only=null,cells=null}={}){
   let maxRise=0,netWork=0;
   const media=only??geometry.medium,fieldNames=media.map(p=>p+"G");
-   for(let i=0;i<count;i++){keys.length=q.length=0;let d=0,norm=0;
+   for(let ii=0;ii<(cells?.length??count);ii++){const i=cells?cells[ii]:ii;keys.length=q.length=0;let d=0,norm=0;
    for(let j=0;j<media.length;j++){const p=media[j],name=fieldNames[j],v=geometry.value(f,i,p),change=v-f[name][i];norm+=Math.max(Math.abs(v),Math.abs(f[name][i]));if(change){keys.push(k[name]);q.push(change);d+=change;}}
    if(!keys.length)continue;const tol=1e-10*Math.max(1,norm);if(passive&&d>tol)throw Error("Passive water route would require uphill work "+d);
    maxRise=Math.max(maxRise,d);netWork+=d;

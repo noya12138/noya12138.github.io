@@ -16,13 +16,13 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,g
  const past=species.map(()=>new Float64Array(count)),keys=[],q=[];
  function mass(i){let m=0;for(const s of species)m+=f[s][i];return m;}
  function velocity(i){const m=mass(i);return m>0?[f.airPx[i]/m,f.airPz[i]/m]:[0,0];}
- function snapshot(){for(let j=0;j<species.length;j++)past[j].set(f[species[j]]);}
+ function snapshot(cells=null){for(let j=0;j<species.length;j++){if(cells){for(const i of cells)past[j][i]=f[species[j]][i];}else past[j].set(f[species[j]]);}}
  function add(a,b,terms,tag){keys.length=q.length=0;for(const [name,v] of Object.entries(terms))if(v!==0){keys.push(k[name]);q.push(v);}if(keys.length)batch.add(a,b,keys,q,tag);}
  function commit(){if(batch.view().size)ledger.stepBatch(batch);batch.reset();}
  function windAt(w,i){return typeof w==="number"?w:w?.[i]??0;}
- function reconcileMixing(){
+ function reconcileMixing(cells=null){
   let maxResidual=0;
-  for(let i=0;i<count;i++){const m=mass(i),expected=m>0?sq(f.airPx[i],f.airPz[i])/(2*m):0,loss=f.airK[i]-expected,tol=1e-10*Math.max(1,f.airK[i],expected);
+  for(let ii=0;ii<(cells?.length??count);ii++){const i=cells?cells[ii]:ii;const m=mass(i),expected=m>0?sq(f.airPx[i],f.airPz[i])/(2*m):0,loss=f.airK[i]-expected,tol=1e-10*Math.max(1,f.airK[i],expected);
     if(loss< -tol)throw Error("Parcel mixing would create kinetic energy");
     if(loss>0)add(i,i,{airK:-loss,airH:loss});
     else maxResidual=Math.max(maxResidual,-loss);
@@ -32,14 +32,14 @@ export function createAirMechanics({ledger,schema,count,airVolume,saturationKg,g
  // gas carries its original local velocity. Incoming matter from the fixed
  // ground (evaporation, respiration etc.) has zero horizontal momentum.
  // External incoming parcels carry specified regional velocity.
- function massExchange({boundary=false,windX=0,windZ=0}={}){
-  for(let i=0;i<count;i++){
+ function massExchange({boundary=false,windX=0,windZ=0,cells=null}={}){
+  for(let ii=0;ii<(cells?.length??count);ii++){const i=cells?cells[ii]:ii;
    let old=0,input=0,output=0;for(let j=0;j<species.length;j++){const m=past[j][i],dm=f[species[j]][i]-m;old+=m;if(dm>0)input+=dm;else output-=dm;}
    if(!input&&!output)continue;if(output>old+1e-10)throw Error("Invalid gas exchange");
    const fraction=old>0?Math.min(1,output/old):0,px=f.airPx[i]*fraction,pz=f.airPz[i]*fraction,K=f.airK[i]*fraction,ux=windAt(windX,i),uz=windAt(windZ,i);
    if(boundary){add(i,BOUNDARY,{airPx:px,airPz:pz,airK:K},"advective-wind-out");add(BOUNDARY,i,{airPx:input*ux,airPz:input*uz,airK:.5*input*sq(ux,uz)},"advective-wind-in");}
    else add(i,i,{airPx:-px,airPz:-pz,airK:-K,groundPx:px,groundPz:pz,airH:K});
-  }commit();return reconcileMixing();
+  }commit();return reconcileMixing(cells);
  }
  function regionalWind(dt,{windX=0,windZ=0,renewalSeconds=120,cells=null,port="regional-wind-work"}={}){
   if(!Number.isFinite(dt)||dt<0||!Number.isFinite(renewalSeconds)||renewalSeconds<=0)throw Error("Invalid wind renewal");

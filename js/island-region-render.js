@@ -42,6 +42,32 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
  if(t.buildings.length&&typeof document!=="undefined"){const b=t.buildings[0],c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle="#e4dbc1";ctx.fillRect(0,0,512,160);ctx.fillStyle="#354d3f";ctx.font="90px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("noya",256,78);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.06),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));sign.position.set(b.x,t.elevation[b.cell]+b.height-1,b.z+b.depth/2+.17);scene.add(sign);}
  const cloud=makeInst(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.68,depthWrite:false,roughness:1}),480);
  const rainGeo=new THREE.BufferGeometry(),rainArray=new Float32Array(2400*6);rainGeo.setAttribute("position",new THREE.BufferAttribute(rainArray,3).setUsage(THREE.DynamicDrawUsage));rainGeo.setDrawRange(0,0);const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0x7b9ca5,transparent:true,opacity:.55}));rain.frustumCulled=false;scene.add(rain);
+ // Anatomical dimensions are in metres; at the overview scale animals
+ // are intentionally tiny. Zoom/pan reveals the original duck and residents.
+ const agentVisuals=new Map(),agentMaterial=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.88});
+ const yellow=agentMaterial(0xe9b648),beak=agentMaterial(0xd88835),dark=agentMaterial(0x202a24),skin=agentMaterial(0xbd8d67),trouser=agentMaterial(0x394d58);
+ function ell(parent,sx,sy,sz,x,y,z,mat){const o=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
+ function buildAgent(a){
+   const group=new THREE.Group(),limbs=[];scene.add(group);group.userData.kind=a.kind;
+   if(a.kind==="duck"){
+     ell(group,.14,.16,.25,0,.24,0,yellow);ell(group,.105,.12,.105,0,.43,.14,yellow);ell(group,.073,.034,.10,0,.415,.24,beak);
+     ell(group,.018,.019,.018,-.078,.45,.175,dark);ell(group,.018,.019,.018,.078,.45,.175,dark);
+     ell(group,.057,.09,.16,-.12,.25,-.025,yellow);ell(group,.057,.09,.16,.12,.25,-.025,yellow);ell(group,.06,.07,.10,0,.27,-.22,yellow);
+     for(const x of [-.07,.07]){const limb=new THREE.Group();limb.position.set(x,.12,0);ell(limb,.035,.035,.075,0,-.08,.018,beak);group.add(limb);limbs.push(limb);}
+   }else{
+     const seed=Number(a.id.split("-").at(-1))||1,shirt=agentMaterial(new THREE.Color().setHSL(.13+random(seed,71)*.48,.36,.32));ell(group,.23,.36,.14,0,1.13,0,shirt);ell(group,.13,.16,.125,0,1.61,0,skin);
+     for(const x of [-.105,.105]){const leg=new THREE.Group();leg.position.set(x,.79,0);ell(leg,.087,.36,.085,0,-.34,0,trouser);ell(leg,.10,.065,.145,0,-.72,.035,dark);group.add(leg);limbs.push(leg);}
+     for(const x of [-.26,.26]){const arm=new THREE.Group();arm.position.set(x,1.35,0);ell(arm,.07,.26,.07,0,-.21,0,shirt);ell(arm,.065,.08,.055,0,-.46,0,skin);group.add(arm);limbs.push(arm);}
+   }
+   return {group,limbs,from:null,state:null,at:0,trail:[],duration:0};
+ }
+ function syncAgents(s){const now=performance.now();for(const a of s.agents??[]){let v=agentVisuals.get(a.id);if(!v){v=buildAgent(a);agentVisuals.set(a.id,v);v.group.position.set(a.x,a.y,a.z);}const prev=v.state;v.state=a;v.trail=a.trail?.length?a.trail:[[a.x,a.y,a.z]];v.at=now;v.duration=prev&&v.trail.length>1&&!reducedMotion()?Math.min(2800,Math.max(400,v.trail.length*90)):0;v.group.visible=a.alive&&(!a.away||v.duration>0);}}
+ function poseAgents(now){
+   for(const v of agentVisuals.values()){const a=v.state;if(!a)continue;const progress=v.duration>0?clamp((now-v.at)/v.duration,0,1):1;let p=[a.x,a.y,a.z],yaw=a.yaw;
+     if(v.trail.length>1&&progress<1){const u=progress*(v.trail.length-1),i=Math.min(v.trail.length-2,Math.floor(u)),t=u-i,p0=v.trail[i],p1=v.trail[i+1];p=p0.map((x,k)=>x+(p1[k]-x)*t);yaw=Math.atan2(p1[0]-p0[0],p1[2]-p0[2]);}
+     v.group.position.set(p[0],p[1],p[2]);v.group.rotation.y=yaw;v.group.visible=a.alive&&(!a.away||progress<1);const walking=progress<1&&!reducedMotion(),swing=walking?Math.sin(now*.008)*.34:0;for(let j=0;j<v.limbs.length;j++)v.limbs[j].rotation.x=(j%2?1:-1)*swing;
+   }
+ }
  let latest=null,zoom=1,angle=32,w=1,h=1,frames=0,wetCount=0,cloudTiles=[];
  function coord(i){const cell=t.cellGrid[i];return [cell%t.width+.5-t.width/2,Math.floor(cell/t.width)+.5-t.height/2];}
  function transform(mesh,i,x,y,z,sx,sy,sz,rotation=null){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.quaternion.copy(rotation??identityQuat);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
@@ -58,7 +84,7 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
  function pan(dx,dz){const a=angle*Math.PI/180,scale=(camera.right-camera.left)/Math.max(1,w),right=new THREE.Vector3(Math.cos(a),0,-Math.sin(a)),front=new THREE.Vector3(Math.sin(a),0,Math.cos(a));center.addScaledVector(right,-dx*scale).addScaledVector(front,-dz*scale);center.x=clamp(center.x,-t.width*.5,t.width*.5);center.z=clamp(center.z,-t.height*.5,t.height*.5);cameraUpdate();}
  function reset(){center.set(0,8,0);angle=32;zoom=1;cameraUpdate();}
  function update(s){
-  latest=s;wetCount=0;for(let i=0;i<t.count;i++){
+  latest=s;syncAgents(s);wetCount=0;for(let i=0;i<t.count;i++){
     const cell=t.cellGrid[i],j=cell*4,hab=t.habitat[i],depth=s.water[i]+s.ice[i],p=s.plant[i];col.copy(palette[hab]??palette[0]);if(hab<5){const stress=clamp(1-p/Math.max(.12,hab===1?1.2:.3),0,1);col.lerp(brown,stress*.45);}const tint=.88+.22*random(i,21);col.multiplyScalar(tint);if(s.ice[i]>.005)col.lerp(iceColor,.35);col.convertLinearToSRGB();data[j]=Math.round(clamp(col.r,0,1)*255);data[j+1]=Math.round(clamp(col.g,0,1)*255);data[j+2]=Math.round(clamp(col.b,0,1)*255);data[j+3]=255;
     if(depth>.008){const [x,z]=coord(i);transform(water,wetCount,x,t.elevation[i]+depth+.015,z,1,1,1);col.copy(waterColor).lerp(iceColor,clamp(s.ice[i]/Math.max(.001,depth),0,1));water.setColorAt(wetCount++,col);}
   }texture.needsUpdate=true;water.count=wetCount;water.instanceMatrix.needsUpdate=true;if(water.instanceColor)water.instanceColor.needsUpdate=true;
@@ -70,10 +96,10 @@ export function createRegionRenderer(canvas,t,{reducedMotion=()=>false}={}){
   const tileSize=15,tiles=new Map();for(let i=0;i<t.count;i++)if(s.cloud[i]>.005||s.precipLiquid[i]+s.precipIce[i]>.00001){const c=t.cellGrid[i],r=Math.floor(c/t.width),x=c%t.width,key=Math.floor(x/tileSize)+Math.floor(r/tileSize)*1000,q=tiles.get(key)??{x:0,z:0,cloud:0,rain:0,snow:0,n:0};q.x+=x+.5-t.width/2;q.z+=r+.5-t.height/2;q.cloud+=s.cloud[i];q.rain+=s.precipLiquid[i];q.snow+=s.precipIce[i];q.n++;tiles.set(key,q);}
   cloudTiles=[...tiles.values()].map(q=>({...q,x:q.x/q.n,z:q.z/q.n}));let ci=0;for(const q of cloudTiles){if(ci>=cloud.instanceMatrix.count)break;const density=clamp(q.cloud/q.n,0,1);if(density<.005)continue;const width=5+5*Math.sqrt(density);transform(cloud,ci,q.x,50+5*random(ci,30),q.z,width,2+2*density,width*.7);col.setRGB(.75-.25*density,.79-.25*density,.81-.23*density);cloud.setColorAt(ci++,col);}cloud.count=ci;cloud.instanceMatrix.needsUpdate=true;if(cloud.instanceColor)cloud.instanceColor.needsUpdate=true;
   const daylight=clamp((s.weather.solar.cosZenith??0)*2.8,0,1);scene.background.copy(nightBg).lerp(bg,daylight);hemi.intensity=.4+2.0*daylight;sun.intensity=.07+2.7*daylight;const v=s.weather.solar.vector;if(Array.isArray(v))sun.position.set(v[0]*350,Math.max(.1,v[1])*350,v[2]*350);
-  canvas.dataset.regionWaterCells=String(wetCount);canvas.dataset.regionTreeCount=String(t.trees.length);canvas.dataset.regionCells=String(t.count);canvas.dataset.regionCloudTiles=String(cloud.count);canvas.dataset.auditPassed=String(s.audit.ok);canvas.dataset.regionTime=String(s.time);
+  canvas.dataset.regionWaterCells=String(wetCount);canvas.dataset.regionTreeCount=String(t.trees.length);canvas.dataset.regionCells=String(t.count);canvas.dataset.regionCloudTiles=String(cloud.count);canvas.dataset.auditPassed=String(s.audit.ok);canvas.dataset.regionTime=String(s.time);canvas.dataset.regionAgents=String((s.agents??[]).filter(a=>a.alive&&!a.away).length);
  }
  function rainFrame(now){if(!latest||reducedMotion()){rainGeo.setDrawRange(0,0);return;}let n=0;for(let j=0;j<cloudTiles.length&&n<2400;j++){const q=cloudTiles[j],amount=q.rain+q.snow;if(amount<=.000001)continue;const count=Math.min(15,Math.max(1,Math.round(amount*15))),snow=q.snow>q.rain;for(let k=0;k<count&&n<2400;k++){const seed=j*31+k,t=(now*(snow?.012:.045)+random(seed,78))%1,x=q.x+(random(seed,28)-.5)*12,z=q.z+(random(seed,32)-.5)*12,y=53*(1-t);if(y<0)continue;rainArray.set([x,y,z,x+(latest.weather.windX||0)*.04,y+(snow?.12:1.3),z+(latest.weather.windZ||0)*.04],n*6);n++;}}rainGeo.setDrawRange(0,n*2);rainGeo.attributes.position.needsUpdate=true;}
- function render(now=performance.now()){rainFrame(now/1000);renderer.render(scene,camera);frames++;canvas.dataset.renderedFrames=String(frames);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);}
+ function render(now=performance.now()){rainFrame(now/1000);poseAgents(now);renderer.render(scene,camera);frames++;canvas.dataset.renderedFrames=String(frames);canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);}
  function pick(clientX,clientY){const rect=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),camera);const hit=ray.intersectObject(ground)[0];if(!hit)return null;const c=Math.floor(hit.point.x+t.width/2),r=Math.floor(hit.point.z+t.height/2),id=t.ids[r*t.width+c];return id>=0?id:null;}
  function dispose(){scene.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}});texture.dispose();renderer.dispose();}
  resize();return {resize,orbit,setZoom,pan,reset,update,render,pick,dispose,get angle(){return angle;},get zoom(){return zoom;},get renderer(){return renderer;}};

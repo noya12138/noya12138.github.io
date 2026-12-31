@@ -34,14 +34,14 @@ export function createRegionalBuildings({columns,schema,geometry}){
     const q1=(a-b)/(1/cap+1/airCap)*Math.min(.4,-Math.expm1(-2.8*(1/cap+1/airCap)*dt)),q2=(a-s.T)/(1/cap+1/soilCap)*Math.min(.4,-Math.expm1(-.7*(1/cap+1/soilCap)*dt));
     reaction(i,"buildingH","airH",q1);reaction(i,"buildingH","surfaceH",q2);sensible+=q1;
     const roofCap=CP*f.roofWater[i]+CI*f.roofIce[i];if(roofCap>0){const r=roofTemperature(i),q=(a-r)/(1/cap+1/roofCap)*Math.min(.2,-Math.expm1(-8*(1/cap+1/roofCap)*dt));reaction(i,"buildingH","roofH",q);}
-   }commit();columns.equilibrate();
-   columns.airMechanics?.snapshot();
+   }commit();columns.equilibrate(cells);
+   columns.airMechanics?.snapshot(cells);
    for(const i of cells){const m=f.roofWater[i],r=roofTemperature(i),a=columns.airTemp(i);if(m<=0||r<=0)continue;
      // Retain only a small water film; vaporization is energy limited.
      const deficit=Math.max(0,(610.94*Math.exp(17.625*a/(243.04+a)))/(461.5*(a+273.15))*columns.airVolume-f.vapor[i]),kg=Math.min(m,deficit,m*CP*r/(LV+CV*r),dt*.00008*Math.max(0,r-a+3)),h=kg*(LV+CV*r);if(kg>0){transfer(i,"roofWater","vapor","roofH","airH",kg,h);evaporationKg+=kg;}
-   }commit();columns.airMechanics?.massExchange();columns.gravity?.reconcile({heat:"airH",only:["roof","air"]});columns.equilibrate();
+   }commit();columns.airMechanics?.massExchange({cells});columns.gravity?.reconcile({heat:"airH",only:["roof","air"],cells});columns.equilibrate(cells);
    for(const i of cells){const m=Math.max(0,f.roofWater[i]-.2)*(-Math.expm1(-dt/80)),h=m*CP*roofTemperature(i);transfer(i,"roofWater","surfaceWater","roofH","surfaceH",m,h);drainKg+=m;}
-   commit();columns.gravity?.reconcile({heat:"surfaceH",only:["roof","surface"],passive:true});columns.equilibrate();
+   commit();columns.gravity?.reconcile({heat:"surfaceH",only:["roof","surface"],passive:true,cells});columns.equilibrate(cells);
    return {count:geometry.count,roofArea:geometry.area,sensibleJ:sensible,evaporationKg,drainKg};
  }
  return {geometry,cells,temperature,roofTemperature,advance};
