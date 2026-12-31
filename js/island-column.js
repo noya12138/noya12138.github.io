@@ -3,7 +3,7 @@
 // as an unrelated state. Liquid water at 0 C is the common enthalpy datum.
 // No empirical energy resets. Air is an effective fixed-depth local column;
 // its boundary exchange is an explicit external flux, not closed atmosphere CFD.
-import {createVolumeLedger,BOUNDARY} from "./island-control-volume.js?v=control-1";
+import {createVolumeLedger,createFluxBatch,BOUNDARY} from "./island-control-volume.js?v=control-1";
 export const THERMO=Object.freeze({water:4186,ice:2100,dryAir:1005,vapor:1850,fusion:333700,vaporization:2450000,gravity:9.81});
 export const MEDIA=Object.freeze(["surface","root","vadose","aquifer","pool"]);
 export const COLUMN_SCHEMA=Object.freeze([
@@ -94,6 +94,73 @@ export function makeColumns({count,area=1,airDepth=50,initialTemp=13,humidity=.6
   for(let j=0;j<amounts.length;j++){const q=amounts[j];if(!Number.isFinite(q))throw Error("Invalid face volume");if(q===0)continue;const from=q>0?faces.from[j]:faces.to[j],to=q>0?faces.to[j]:faces.from[j],m=Math.abs(q),t=local(p,from).T;packets.push({from,to,q:vector({[p+"Water"]:m,[p+"H"]:m*CP*t})});}
   ledger.step(packets);
  }
+ // Batched physical column interval. Adjacent processes are split by
+ // physically defined transfer type; each pass uses one immutable donor
+ // snapshot, commits once, and then updates the next process. Never call
+ // a full-volume ledger commit separately for every cell in a large grid.
+ const batch=createFluxBatch(COLUMN_SCHEMA.length,Math.max(64,count*2),Math.max(128,count*4));
+ const single=[0],singleQ=[0],double=[0,0],doubleQ=[0,0],quad=[0,0,0,0],quadQ=[0,0,0,0],heatKeys=Object.fromEntries(MEDIA.map(p=>[p,indexes[p+"H"]]));
+ const waterKeys=Object.fromEntries(MEDIA.map(p=>[p,indexes[p+"Water"]])),iceKeys=Object.fromEntries(MEDIA.map(p=>[p,indexes[p+"Ice"]]));
+ const xfer1=(i,k,q,port)=>{if(q===0)return;single[0]=k;singleQ[0]=q;batch.add(BOUNDARY,i,single,singleQ,port);};
+ const reaction2=(i,k1,k2,q)=>{if(q===0)return;double[0]=k1;double[1]=k2;doubleQ[0]=-q;doubleQ[1]=q;batch.add(i,i,double,doubleQ);};
+ const reaction4=(i,k1,k2,k3,k4,m,h)=>{if(m===0)return;quad[0]=k1;quad[1]=k2;quad[2]=k3;quad[3]=k4;quadQ[0]=-m;quadQ[1]=m;quadQ[2]=-h;quadQ[3]=h;batch.add(i,i,quad,quadQ);};
+ function commit(){if(batch.view().size)ledger.stepBatch(batch);batch.reset();}
+ function phaseBatch(){for(const p of MEDIA){const liq=f[p+"Water"],ice=f[p+"Ice"],H=f[p+"H"];for(let i=0;i<count;i++){const m=liq[i]+ice[i],h=H[i];if(ice[i]===0&&h>=0||liq[i]===0&&h<=-LF*m)continue;const d=clamp(-h/LF,0,m)-ice[i];reaction2(i,waterKeys[p],iceKeys[p],d);}}commit();}
+ function advanceBatch(dt,forcing={},geometry={}){
+  if(!Number.isFinite(dt)||dt<=0)throw Error("Invalid physical interval");
+  const value=(k,i,defaultValue)=>{const v=forcing[k],n=v===undefined?defaultValue:typeof v==="number"?v:v[i];if(!Number.isFinite(n))throw Error("Nonfinite forcing "+k);return n;};
+  const geo=(k,i,defaultValue)=>{const v=geometry[k],n=v===undefined?defaultValue:typeof v==="number"?v:v[i];if(!Number.isFinite(n))throw Error("Nonfinite geometry "+k);return n;};
+  const absorption=i=>geo("poolCover",i,0)>.5?"pool":"surface";
+  // Boundary radiation in W/m² (net reflected shortwave and longwave supplied
+  // by renderer-independent atmosphere). External advective exchange is tied
+  // to a physical renewal timescale, with signed sensible/vapor energy.
+  const renew=-Math.expm1(-dt/1800);
+  for(let i=0;i<count;i++){
+    const p=absorption(i),a=airTemp(i),T=value("regionalTemp",i,a),rh=clamp(value("regionalRH",i,.6),0,1),v=get("vapor",i),target=saturationKg(T,airVolume)*rh,change=(target-v)*renew,sw=value("shortwave",i,0),lw=value("longwave",i,0);
+    if(sw<0)throw Error("Absorbed shortwave cannot be negative");
+    xfer1(i,heatKeys[p],sw*area*dt,"shortwave");xfer1(i,heatKeys[p],lw*area*dt,"longwave");
+    if(change!==0){const h=LV+CV*(change>0?T:a);double[0]=indexes.vapor;double[1]=indexes.airH;doubleQ[0]=Math.abs(change);doubleQ[1]=Math.abs(change)*h;batch.add(change>0?BOUNDARY:i,change>0?i:BOUNDARY,double,doubleQ,"regional-vapor");}
+    xfer1(i,indexes.airH,(CA*get("dryAir",i)+CV*v)*(T-a)*renew,"regional-sensible");
+  }
+  commit();phaseBatch();
+  // Conductive and turbulent sensible exchanges. Each face uses at most
+  // 1/4 of its two-node equilibration transfer, guaranteeing a bounded
+  // temperature update when several faces simultaneously meet one node.
+  // This under-relaxes unresolved thermal coupling at large time steps.
+  const nodes=["root","vadose","aquifer"];
+  for(let i=0;i<count;i++){
+    const p=absorption(i),a=airTemp(i),airC=CA*get("dryAir",i)+CV*get("vapor",i),s=local(p,i),sC=mat[p]+CP*s.liquid+CI*s.ice,wind=Math.max(0,value("windSpeed",i,0));
+    if(sC>0&&airC>0){const inv=1/sC+1/airC,q=(a-s.T)/inv*Math.min(.25,-Math.expm1(-(12+7*Math.min(wind,18))*area*inv*dt));reaction2(i,indexes.airH,heatKeys[p],q);}
+    if(p==="surface"){
+      let last="surface";for(const next of nodes){const x=local(last,i),y=local(next,i),capX=mat[last]+CP*x.liquid+CI*x.ice,capY=mat[next]+CP*y.liquid+CI*y.ice,inv=1/capX+1/capY,conductance=area*geo("conductivity",i,1)/(next==="root"?.36:next==="vadose"?.7:1.2),q=(x.T-y.T)/inv*Math.min(.25,-Math.expm1(-conductance*inv*dt));reaction2(i,heatKeys[last],heatKeys[next],q);last=next;}
+    }
+  }
+  commit();phaseBatch();
+  // Evaporation flux uses a bulk aerodynamic water-vapor deficit; its
+  // enthalpy comes from the wet donor, not an independent prescribed cooling.
+  for(let i=0;i<count;i++){
+    const p=absorption(i),s=local(p,i),a=airTemp(i),v=get("vapor",i),rhoV=v/airVolume,wind=Math.max(.1,value("windSpeed",i,0)),surfaceSat=saturationKg(s.T,1),humidityLimit=Math.max(0,saturationKg(a,airVolume)-v),demand=Math.max(0,surfaceSat-rhoV)*.0015*wind*area*dt,enthalpy=LV+CV*s.T,available=(mat[p]+CP*s.liquid)*Math.max(0,s.T);
+    const m=Math.min(s.liquid,demand,humidityLimit,available/enthalpy);
+    if(m>0)reaction4(i,waterKeys[p],indexes.vapor,heatKeys[p],indexes.airH,m,enthalpy*m);
+  }
+  commit();
+  // Moist-air equilibrium condensation with an explicit cloud reservoir.
+  // It is a local column closure, not a vertically resolved cloud microphysics
+  // model. Cloud water is not emitted as rain until a subsequent fallout pass.
+  for(let i=0;i<count;i++){
+    const T=airTemp(i),v=get("vapor",i),excess=v-saturationKg(T,airVolume);if(excess<=0)continue;
+    const dry=CA*get("dryAir",i),H=get("airH",i),cloudSpecific=CP*T;let lo=0,hi=Math.min(v,excess);
+    for(let n=0;n<32;n++){const m=(lo+hi)*.5,t=(H-cloudSpecific*m-LV*(v-m))/(dry+CV*(v-m));if(v-m>saturationKg(t,airVolume))lo=m;else hi=m;}
+    const m=lo*(-Math.expm1(-dt/180));reaction4(i,indexes.vapor,indexes.cloud,indexes.airH,indexes.cloudH,m,cloudSpecific*m);
+  }
+  commit();
+  const fall=-Math.expm1(-dt/1200);
+  for(let i=0;i<count;i++){
+    const p=absorption(i),mass=get("cloud",i);
+    if(mass>0){const m=mass*fall,h=get("cloudH",i)*fall;reaction4(i,indexes.cloud,waterKeys[p],indexes.cloudH,heatKeys[p],m,h);}
+  }
+  commit();phaseBatch();
+ }
  function domainCheck(){for(let i=0;i<count;i++){if(!Number.isFinite(airTemp(i)))throw Error("Invalid air temperature");for(const p of MEDIA)if(!Number.isFinite(local(p,i).T))throw Error("Invalid "+p+" temperature");}}
- return {ledger,mat,area,airVolume,airTemp,local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,domainCheck};
+ return {ledger,mat,area,airVolume,airTemp,local,equilibrate,radiation,moveWater,exchangeHeat,evaporate,condense,rain,vaporBoundary,lateralWater,advanceBatch,domainCheck};
 }

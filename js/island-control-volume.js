@@ -62,7 +62,7 @@ export function createVolumeLedger(count,schema,initial={}){
   const outgoing=names.map(()=>new Float64Array(count)),delta=names.map(()=>new Float64Array(count)),factors=new Float64Array(count);
   let steps=0;
   function checkId(i){if(!Number.isSafeInteger(i)||i<BOUNDARY||i>=count)throw Error("Invalid control volume");}
-  const buffer=createFluxBatch(names.length),groupIndex=groups.map(g=>groupNames.indexOf(g)),sums=new Float64Array(groupNames.length),magnitudes=new Float64Array(groupNames.length);
+  const buffer=createFluxBatch(names.length),groupIndex=groups.map(g=>groupNames.indexOf(g)),sums=new Float64Array(groupNames.length),magnitudes=new Float64Array(groupNames.length),active=new Uint8Array(names.length),activeList=[];
   function step(packets,reactions=[]){
     buffer.reset();
     for(const p of packets){if(p.from===p.to||p.q.length!==names.length)throw Error("Invalid transfer packet");const keys=[],q=[];for(let k=0;k<names.length;k++){if(!Number.isFinite(p.q[k]))throw Error("Invalid transfer amount");if(p.q[k]!==0){keys.push(k);q.push(p.q[k]);}}checkId(p.from);checkId(p.to);if(keys.length)buffer.add(p.from,p.to,keys,q,p.port);}
@@ -72,11 +72,12 @@ export function createVolumeLedger(count,schema,initial={}){
   function stepBatch(batch){
     const {from,to,port,offset,indices,values,size,ports:tags,fieldCount}=batch.view();
     if(fieldCount!==names.length)throw Error("Batch schema mismatch");
-    for(const a of outgoing)a.fill(0);for(const a of delta)a.fill(0);factors.fill(1);
+    active.fill(0);activeList.length=0;factors.fill(1);
     for(let op=0;op<size;op++){
       const a=from[op],b=to[op],reaction=a===b;checkId(a);checkId(b);if(reaction){if(a<0)throw Error("Invalid local conversion");sums.fill(0);magnitudes.fill(0);}
       for(let j=offset[op];j<offset[op+1];j++){
         const k=indices[j],q=values[j];
+        if(!active[k]){active[k]=1;activeList.push(k);delta[k].fill(0);if(nonnegative[k])outgoing[k].fill(0);}
         if(!Number.isFinite(q)||!reaction&&nonnegative[k]&&q<0)throw Error("Invalid transfer amount");
         if(reaction){const g=groupIndex[k];sums[g]+=q;magnitudes[g]+=Math.abs(q);}
         const demand=reaction?-q:q;
@@ -84,12 +85,12 @@ export function createVolumeLedger(count,schema,initial={}){
       }
       if(reaction)for(let g=0;g<groupNames.length;g++)if(!Number.isFinite(magnitudes[g])||Math.abs(sums[g])>8*Number.EPSILON*magnitudes[g])throw Error("Unbalanced conversion "+groupNames[g]);
     }
-    for(let k=0;k<names.length;k++)if(nonnegative[k]){const source=fields[names[k]],demand=outgoing[k];for(let i=0;i<count;i++)if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}
+    for(const k of activeList)if(nonnegative[k]){const source=fields[names[k]],demand=outgoing[k];for(let i=0;i<count;i++)if(demand[i]>source[i])factors[i]=Math.min(factors[i],source[i]/demand[i]);}
     for(let op=0;op<size;op++){
       const a=from[op],b=to[op],f=a===BOUNDARY?1:factors[a];
       for(let j=offset[op];j<offset[op+1];j++){const d=delta[indices[j]],q=values[j]*f;if(a===b)d[a]+=q;else pairFlux(d,a,b,q);}
     }
-    for(let k=0;k<names.length;k++)for(let i=0;i<count;i++){
+    for(const k of activeList)for(let i=0;i<count;i++){
       const a=fields[names[k]][i],d=delta[k][i],v=a+d,scale=Math.max(Math.abs(a),Math.abs(d),Number.MIN_VALUE);
       if(!Number.isFinite(v)||(nonnegative[k]&&v< -16*Number.EPSILON*scale))throw Error("Invalid resulting stock "+names[k]);
     }
@@ -100,7 +101,7 @@ export function createVolumeLedger(count,schema,initial={}){
       const totals=reaction?conversion:ports[tag],correction=reaction?conversionCorrection:corrections[tag],sign=reaction||a===BOUNDARY?1:-1;
       for(let j=offset[op];j<offset[op+1];j++)compensatedAdd(totals,correction,names[indices[j]],sign*f*values[j]);
     }
-    for(let k=0;k<names.length;k++)for(let i=0;i<count;i++){const a=fields[names[k]],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
+    for(const k of activeList)for(let i=0;i<count;i++){const a=fields[names[k]],v=a[i]+delta[k][i];a[i]=nonnegative[k]?Math.max(0,v):v;}
     steps++;return factors;
   }
   function audit(){
